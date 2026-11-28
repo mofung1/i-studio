@@ -81,14 +81,37 @@ func TestDetailPagePlatformUsesDetailProfile(t *testing.T) {
 	}
 	for platform, wanted := range map[string]string{
 		"taobao": "竖版长图切片",
-		"douyin": "避开底部文案与界面安全区",
-		"smart":  "商品避开画面四边",
+		"douyin": "非特写模块的商品位于画面主要区域并避开底部文案与界面安全区",
+		"smart":  "非特写模块的商品主体避开画面四边",
 		"jd":     "适配目标平台：京东",
 	} {
 		prompt := promptForInput(detailPlanInput("scene", platform))
 		if !strings.Contains(prompt, wanted) {
 			t.Fatalf("%s detail platform missing %q: %s", platform, wanted, prompt)
 		}
+	}
+}
+
+func TestDetailCloseupModulesOverridePlatformSafeMargins(t *testing.T) {
+	for _, module := range []string{"material", "detail"} {
+		for _, platform := range []string{"smart", "amazon", "douyin"} {
+			prompt := promptForInput(detailPlanInput(module, platform))
+			for _, wanted := range []string{"允许画框裁切商品", "平台安全边距只约束文字与信息区", "不要为了展示完整商品而拉远镜头"} {
+				if !strings.Contains(prompt, wanted) {
+					t.Fatalf("%s/%s close-up lost %q: %s", module, platform, wanted, prompt)
+				}
+			}
+			if strings.Contains(prompt, "同一任务的多张图片") {
+				t.Fatalf("%s/%s single-module prompt should not include group consistency: %s", module, platform, prompt)
+			}
+		}
+	}
+
+	multi := detailPlanInput("material", "smart")
+	multi["moduleCounts"] = map[string]any{"hero": float64(1), "material": float64(1)}
+	multi["moduleOrder"] = []any{"hero", "material"}
+	if prompt := promptForInput(multi); !strings.Contains(prompt, "除材质、细节等局部特写模块外，商品比例保持一致") {
+		t.Fatalf("multi-image detail prompt lost scoped consistency: %s", prompt)
 	}
 }
 

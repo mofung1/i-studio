@@ -171,7 +171,12 @@ func TestLegacyAIImportIsIdempotentAndKeepsTemplates(t *testing.T) {
 
 func TestPromptDefaultUpgradesPreserveCustomContentAndDisabledState(t *testing.T) {
 	defaults := map[string]string{"rewrite": promptRewriteSystemPrompt}
-	for _, key := range []string{"image.product-main", "module.product-main.detail", "image.detail-page", "module.detail-page.hero", "module.detail-page.material"} {
+	for _, key := range []string{
+		"image.product-main", "image.commerce.consistency",
+		"module.product-main.detail", "image.detail-page",
+		"platform.smart.detail", "platform.amazon.detail", "platform.douyin.detail",
+		"module.detail-page.hero", "module.detail-page.detail", "module.detail-page.material",
+	} {
 		defaults[key] = generationDefaults[key]
 	}
 	for _, test := range []struct {

@@ -584,9 +584,9 @@ func (a *aiConfigStore) migrateLegacy() error {
 					if t.Content == t.DefaultContent {
 						switch t.Key {
 						case "rewrite",
-							"image.commerce.common", "image.product-main", "image.product-retouch",
+							"image.commerce.common", "image.commerce.consistency", "image.product-main", "image.product-retouch",
 							"module.product-main.hero", "module.product-main.white", "module.product-main.scene", "module.product-main.detail",
-							"image.detail-page",
+							"image.detail-page", "platform.smart.detail", "platform.amazon.detail", "platform.douyin.detail",
 							"module.detail-page.hero", "module.detail-page.selling", "module.detail-page.scene",
 							"module.detail-page.detail", "module.detail-page.spec", "module.detail-page.feedback",
 							"module.detail-page.package", "module.detail-page.brand", "module.detail-page.certificate",

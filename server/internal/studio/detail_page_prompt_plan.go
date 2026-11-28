@@ -51,8 +51,36 @@ func detailPagePromptForInput(input map[string]any) string {
 	if key, text := commerceTextPolicy(input); text != "" {
 		plan.add(key, text, 0, true)
 	}
-	plan.add("image.commerce.consistency", generationText(input, "image.commerce.consistency"), 2, false)
+	// 单张详情任务没有“整组”可对齐，附加一致性约束反而会压过局部特写取景。
+	if detailPagePlannedImageCount(input) > 1 {
+		plan.add("image.commerce.consistency", generationText(input, "image.commerce.consistency"), 2, false)
+	}
 	return plan.render()
+}
+
+// detailPagePlannedImageCount 返回本次详情任务计划生成的图片总数。
+func detailPagePlannedImageCount(input map[string]any) int {
+	counts, ok := input["moduleCounts"].(map[string]any)
+	if !ok || len(counts) == 0 {
+		return 1
+	}
+	total := 0
+	for _, raw := range counts {
+		switch count := raw.(type) {
+		case float64:
+			if count > 0 {
+				total += int(count)
+			}
+		case int:
+			if count > 0 {
+				total += count
+			}
+		}
+	}
+	if total < 1 {
+		return 1
+	}
+	return total
 }
 
 // detailPageModule 取当前图片所属模块与模块说明。
