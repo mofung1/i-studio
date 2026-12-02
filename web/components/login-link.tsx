@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useRef, type ComponentProps } from 'react'
 import { prepareGuestDraftLogin } from '@/lib/creation-drafts'
+import { defaultReturnPath } from '@/lib/navigation'
 import { useActionConfirmation } from './use-action-confirmation'
 
 type LoginLinkProps = Omit<ComponentProps<typeof Link>, 'href'> & { returnTo?: string }
@@ -69,16 +70,16 @@ function DraftLoginLink({
 }
 
 function CurrentPageLoginLink(props: Omit<LoginLinkProps, 'returnTo'>) {
-  const pathname = usePathname() ?? '/home'
+  const pathname = usePathname()
   const search = useSearchParams()?.toString()
-  const next = pathname + (search ? `?${search}` : '')
+  const next = pathname ? pathname + (search ? `?${search}` : '') : defaultReturnPath
   return <DraftLoginLink {...props} next={next} />
 }
 
 export function LoginLink({ returnTo, ...props }: LoginLinkProps) {
   if (returnTo) return <DraftLoginLink {...props} next={returnTo} />
   return (
-    <Suspense fallback={<Link {...props} href="/login?next=%2Fhome" />}>
+    <Suspense fallback={<Link {...props} href="/login" />}>
       <CurrentPageLoginLink {...props} />
     </Suspense>
   )

@@ -20,7 +20,8 @@ export function creditHelpHref(pathname: string | null, query?: StudioQuery | nu
 }
 
 export function creditReturnPath(value: string | null) {
-  if (!value) return '/studio'
-  const target = new URL(safeReturnPath(value), 'https://istudio.local')
+  const safePath = safeReturnPath(value)
+  if (!safePath) return '/studio'
+  const target = new URL(safePath, 'https://istudio.local')
   return creationReturnPath(target.pathname, target.searchParams) ?? '/studio'
 }

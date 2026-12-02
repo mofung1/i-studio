@@ -10,6 +10,7 @@ import {
 } from '@/lib/creation-draft-schema'
 import { creationDraftContext, draftEntrySource } from '@/lib/creation-drafts'
 import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
+import { readLegacyHomeDraft } from '@/lib/home-composer'
 import type { InspirationTemplate } from '@/lib/inspiration-handoff'
 
 import { useCreationDraft } from './use-creation-draft'
@@ -21,6 +22,20 @@ import {
   type ReferenceStrength,
   type WorkbenchMode,
 } from './shared'
+
+function migrateLegacyHomeDraft(defaultValue: StandardCreationDraft) {
+  const legacyDraft = readLegacyHomeDraft()
+  if (!legacyDraft) return null
+  const { prompt, endpointId, aspectRatio, resolution } = legacyDraft.value
+  const result = standardCreationDraftSchema.safeParse({
+    ...defaultValue,
+    prompt,
+    endpointId,
+    aspectRatio,
+    resolution,
+  })
+  return result.success ? { value: result.data, complete: legacyDraft.complete } : null
+}
 
 interface DraftSearchParams {
   get(name: string): string | null
@@ -200,11 +215,12 @@ export function useStandardDraft({
     enhancements: [],
     inspirationTemplate: null,
   }
+  const projectId = searchParams.get('projectId') ?? ''
   const draft = useCreationDraft({
     owner,
     context: creationDraftContext(
       mode === 'general' ? 'general' : `commerce:${task}`,
-      searchParams.get('projectId') ?? '',
+      projectId,
       recipe?.id,
     ),
     source: draftEntrySource(searchParams),
@@ -213,6 +229,7 @@ export function useStandardDraft({
     defaultValue: defaultDraft,
     emptyValue: { ...defaultDraft, prompt: '', requirements: recipe?.requirements ?? '' },
     parse: (value) => standardCreationDraftSchema.parse(value),
+    migrateLegacyDraft: mode === 'general' && !projectId ? migrateLegacyHomeDraft : undefined,
     onRestore: (value) => {
       setPrompt(value.prompt)
       setRequirements(value.requirements)

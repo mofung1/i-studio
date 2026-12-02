@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowDown, ArrowUpRight } from 'lucide-react'
 import { heroArtwork } from '@/lib/marketing-assets'
+import { studioToolUrl } from '@/lib/studio-navigation'
 import { HeroCanvas } from './hero-canvas'
 
 const titleLines = ['想象，', '不止于画面。']
@@ -53,7 +54,7 @@ export function EditorialHero() {
                 写下描述或上传参考图，创作图片、商品主图与服装模特图。
               </p>
               <div className="editorial-hero-actions">
-                <Link className="marketing-button" href="/home">
+                <Link className="marketing-button" href={studioToolUrl('general')}>
                   开始 AI 创作 <ArrowUpRight size={17} aria-hidden="true" />
                 </Link>
                 <Link

@@ -7,6 +7,10 @@ import { Menu, X } from 'lucide-react'
 import { Brand } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useAccount } from '@/components/account-provider'
+import { studioToolUrl } from '@/lib/studio-navigation'
+
+const workbenchUrl = studioToolUrl('general')
+const loginUrl = `/login?next=${encodeURIComponent(workbenchUrl)}`
 
 export function MarketingNavigation() {
   const [open, setOpen] = useState(false)
@@ -69,7 +73,7 @@ export function MarketingNavigation() {
           <Link href="/inspiration">灵感广场</Link>
           <Link
             className="marketing-mobile-login"
-            href={account.authenticated ? '/home' : '/login?next=%2Fhome'}
+            href={account.authenticated ? workbenchUrl : loginUrl}
           >
             {account.authenticated ? '我的工作台' : '登录 / 注册'}
           </Link>
@@ -77,11 +81,11 @@ export function MarketingNavigation() {
         <div className="marketing-header-actions">
           <ThemeToggle />
           {!account.authenticated && (
-            <Link className="marketing-login" href="/login?next=%2Fhome">
+            <Link className="marketing-login" href={loginUrl}>
               登录 / 注册
             </Link>
           )}
-          <Link href="/home" className="marketing-button marketing-button-small">
+          <Link href={workbenchUrl} className="marketing-button marketing-button-small">
             {account.authenticated ? '进入工作台' : '开始创作'}
           </Link>
           <button

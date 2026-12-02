@@ -63,7 +63,7 @@ export function Brand({ href = '/' }: { href?: string }) {
     <Link
       className="brand"
       href={href}
-      aria-label={`${branding.name}，返回首页`}
+      aria-label={`${branding.name}，${href === '/' ? '返回首页' : '返回工作台'}`}
       title={branding.name}
     >
       <BrandLogo src={siteLogoUrl(branding.logoPath)} className="brand-mark" size={30} />

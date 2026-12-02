@@ -1,16 +1,6 @@
-/**
- * 首页创作输入暂存。
- *
- * 未登录用户点「登录」会整页跳转，React 状态随之丢失；把未提交的文字与参数
- * 写进 sessionStorage，登录返回 /home 后恢复。参考图不暂存：未登录无法上传，
- * 登录态离开页面后重新选择即可。
- */
-
-export type HomeComposerMode = 'text' | 'img2img'
-
-export interface HomeComposerDraft {
+interface HomeComposerDraft {
   prompt: string
-  mode: HomeComposerMode
+  mode: 'text' | 'img2img'
   endpointId: string
   aspectRatio: string
   resolution: string
@@ -30,32 +20,25 @@ function isDraft(value: unknown): value is HomeComposerDraft {
   )
 }
 
-export function readHomeComposerDraft(): HomeComposerDraft | null {
-  if (typeof window === 'undefined') return null
+/** Load a draft from the retired home page. Keep it until the workbench has saved it. */
+export function readLegacyHomeDraft() {
   try {
     const raw = window.sessionStorage.getItem(homeComposerStorageKey)
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
-    return isDraft(parsed) ? parsed : null
+    if (!isDraft(parsed) || !parsed.prompt.trim()) return null
+    return {
+      value: parsed,
+      complete: () => {
+        try {
+          if (window.sessionStorage.getItem(homeComposerStorageKey) === raw)
+            window.sessionStorage.removeItem(homeComposerStorageKey)
+        } catch {
+          /* Optional browser storage. */
+        }
+      },
+    }
   } catch {
     return null
-  }
-}
-
-export function writeHomeComposerDraft(draft: HomeComposerDraft) {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(homeComposerStorageKey, JSON.stringify(draft))
-  } catch {
-    // 隐私模式或配额不足时放弃暂存，不影响正常输入与提交。
-  }
-}
-
-export function clearHomeComposerDraft() {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.removeItem(homeComposerStorageKey)
-  } catch {
-    // 清理失败同样不影响跳转，下次进入会覆盖为新的输入。
   }
 }

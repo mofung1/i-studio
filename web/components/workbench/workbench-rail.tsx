@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Copy,
   Folder,
-  Home,
   Image as ImageIcon,
   Images,
   LayoutGrid,
@@ -31,7 +30,6 @@ import { preserveStudioProject, studioToolUrl } from '@/lib/studio-navigation'
 import { commerceTasks, type WorkbenchMode } from './shared'
 
 export type StudioSection =
-  | 'home'
   | 'general'
   | 'commerce'
   | 'inspire'
@@ -49,7 +47,6 @@ interface WorkbenchRailProps {
   projectId?: string | null
   onChangeMode?: (mode: WorkbenchMode) => void
   onChangeTask?: (task: CommerceTaskType) => void
-  onOpenFeedback?: () => void
 }
 
 const taskIcons = {
@@ -67,9 +64,9 @@ export function WorkbenchRail({
   projectId,
   onChangeMode,
   onChangeTask,
-  onOpenFeedback,
 }: WorkbenchRailProps) {
   const project = projectId ? new URLSearchParams({ projectId }) : undefined
+  const generalUrl = studioToolUrl('general', undefined, project)
   const inCommerce = section === 'commerce'
   const [collapsed, setCollapsed] = useState(false)
   const [commerceExpanded, setCommerceExpanded] = useState(true)
@@ -122,7 +119,7 @@ export function WorkbenchRail({
     >
       <div className="studio-rail-heading">
         <div className="workbench-rail-brand">
-          <Brand href="/home" />
+          <Brand href={generalUrl} />
         </div>
         <button
           ref={navigationToggle}
@@ -157,12 +154,7 @@ export function WorkbenchRail({
           {collapsed ? '展开侧边栏' : '收起侧边栏'}
         </span>
       </button>
-      <a
-        className="studio-new"
-        href={studioToolUrl('general', undefined, project)}
-        aria-label="新建创作"
-        title="新建创作"
-      >
+      <a className="studio-new" href={generalUrl} aria-label="新建创作" title="新建创作">
         <Plus size={18} />
         <span>新建创作</span>
       </a>
@@ -178,16 +170,6 @@ export function WorkbenchRail({
           }
         }}
       >
-        <Link
-          href="/home"
-          className={section === 'home' ? 'active' : ''}
-          aria-label="首页"
-          title="首页"
-          aria-current={section === 'home' ? 'page' : undefined}
-        >
-          <Home size={18} />
-          <span>首页</span>
-        </Link>
         {onChangeMode ? (
           <button
             type="button"
@@ -202,7 +184,7 @@ export function WorkbenchRail({
           </button>
         ) : (
           <Link
-            href={studioToolUrl('general', undefined, project)}
+            href={generalUrl}
             className={section === 'general' ? 'active' : ''}
             aria-label="AI 生图"
             title="AI 生图"
@@ -346,7 +328,7 @@ export function WorkbenchRail({
         className="studio-rail-footer"
         onClick={() => setNavigationOpen(false)}
       >
-        <FeedbackButton onClick={onOpenFeedback} />
+        <FeedbackButton />
         <Link
           href="/account"
           aria-label="个人中心"

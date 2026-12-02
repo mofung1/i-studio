@@ -9,6 +9,7 @@ import { useAccount } from './account-provider'
 import { LoginLink } from './login-link'
 import { FeedbackButton } from './feedback-provider'
 import { formatCredits, refreshAccount } from '@/lib/credits'
+import { defaultReturnPath } from '@/lib/navigation'
 
 export function AccountMenu() {
   const router = useRouter()
@@ -44,7 +45,7 @@ export function AccountMenu() {
     window.localStorage.removeItem('istudio-access-token')
     refreshAccount()
     setMenuOpen(false)
-    router.push('/home')
+    router.push(defaultReturnPath)
     router.refresh()
   }
 

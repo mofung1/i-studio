@@ -11,10 +11,11 @@ import { Brand } from './brand'
 
 export function TopNavigation() {
   const [navOpen, setNavOpen] = useState(false)
+  const studioUrl = studioToolUrl('general')
 
   return (
     <header className="top-navigation">
-      <Brand href="/home" />
+      <Brand href={studioUrl} />
       <button
         className="nav-toggle"
         type="button"
@@ -26,7 +27,7 @@ export function TopNavigation() {
         {navOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
       <nav id="primary-navigation" aria-label="主导航" data-open={navOpen}>
-        <Link href="/studio?mode=general" onClick={() => setNavOpen(false)}>
+        <Link href={studioUrl} onClick={() => setNavOpen(false)}>
           AI 生图
         </Link>
         <Link href={studioToolUrl('commerce')} onClick={() => setNavOpen(false)}>

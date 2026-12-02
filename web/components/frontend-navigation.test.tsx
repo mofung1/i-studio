@@ -8,6 +8,7 @@ import { WorkbenchHeader } from './workbench/workbench-header'
 import { CreatorPanel } from './workbench/creator-panel'
 import { CreationStarter } from './workbench/creation-starter'
 import CommercePage from '@/app/commerce/page'
+import LegacyHomePage from '@/app/home/page'
 import { getCommerceRecipeForTask } from '@/lib/commerce-recipe'
 
 const { redirect } = vi.hoisted(() => ({
@@ -134,12 +135,19 @@ it('redirects the retired commerce page to product main with its existing projec
   ).rejects.toThrow(destination)
   expect(redirect).toHaveBeenLastCalledWith(`${destination}&projectId=Demo+%26+01`)
 })
-it('opens with the creation home as the first rail destination', async () => {
-  await act(async () => root.render(<WorkbenchRail section="home" />))
+it('redirects the retired homepage to the AI image workbench and exposes it first in the rail', async () => {
+  const destination = '/studio?mode=general'
+  expect(LegacyHomePage).toThrow(destination)
+  expect(redirect).toHaveBeenLastCalledWith(destination)
+
+  await act(async () => root.render(<WorkbenchRail section="general" />))
   const navigation = host.querySelector<HTMLElement>('#studio-navigation')!
-  expect(navigation.querySelector('a')?.getAttribute('href')).toBe('/home')
-  expect(navigation.querySelector('a')?.getAttribute('aria-label')).toBe('首页')
-  expect(navigation.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('首页')
+  expect(navigation.querySelector('a')?.getAttribute('href')).toBe(destination)
+  expect(navigation.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe(
+    'AI 生图',
+  )
+  expect(navigation.querySelector('[aria-label="首页"]')).toBeNull()
+  expect(host.querySelector('.workbench-rail-brand a')?.getAttribute('href')).toBe(destination)
 })
 
 it.each(['assets', 'history'] as const)(

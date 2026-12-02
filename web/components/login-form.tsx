@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { apiBaseUrl } from '@/lib/api'
-import { safeReturnPath } from '@/lib/navigation'
+import { defaultReturnPath, safeReturnPath } from '@/lib/navigation'
 import { formatCredits } from '@/lib/credits'
 
 export function LoginForm() {
@@ -52,7 +52,7 @@ export function LoginForm() {
       if (!response.ok || !data.accessToken) throw new Error(data.message ?? '登录失败')
       window.localStorage.setItem('istudio-access-token', data.accessToken)
       const next = safeReturnPath(searchParams.get('next'))
-      window.location.href = next.startsWith('/admin') ? '/home' : next
+      window.location.href = next && !next.startsWith('/admin') ? next : defaultReturnPath
     } catch (error) {
       setNotice(error instanceof Error ? error.message : '请求失败，请稍后重试')
     } finally {
@@ -65,9 +65,9 @@ export function LoginForm() {
     <main className="auth-page auth-page-public">
       <ThemeToggle />
       <form className="auth-card" onSubmit={submit} aria-busy={isSubmitting}>
-        <Link href="/home" className="auth-back">
+        <Link href={defaultReturnPath} className="auth-back">
           <ArrowLeft size={16} aria-hidden="true" />
-          返回首页
+          返回工作台
         </Link>
         <div className="auth-mark">
           <UserRound size={20} aria-hidden="true" />

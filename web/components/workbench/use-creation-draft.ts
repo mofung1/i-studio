@@ -12,6 +12,7 @@ import {
 } from '@/lib/creation-drafts'
 
 export type DraftStatus = 'loading' | 'saving' | 'saved' | 'error'
+type LegacyDraft<T> = { value: T; complete: () => void }
 interface DraftSession<T> {
   key: string
   owner: string
@@ -28,6 +29,7 @@ interface DraftSession<T> {
   dirty: boolean
   pendingWrites: number
   pausedValue: string | null
+  completeMigration?: () => void
 }
 
 export function useCreationDraft<T>({
@@ -39,6 +41,7 @@ export function useCreationDraft<T>({
   defaultValue,
   emptyValue = defaultValue,
   parse,
+  migrateLegacyDraft,
   onRestore,
 }: {
   owner: string
@@ -49,6 +52,7 @@ export function useCreationDraft<T>({
   defaultValue: T
   emptyValue?: T
   parse: (value: unknown) => T
+  migrateLegacyDraft?: (defaultValue: T) => LegacyDraft<T> | null
   onRestore: (value: T) => void
 }) {
   const key = creationDraftKey(owner, context)
@@ -59,8 +63,16 @@ export function useCreationDraft<T>({
   const [attempt, setAttempt] = useState(0)
   const [entryRevision, setEntryRevision] = useState(0)
   const session = useRef<DraftSession<T> | null>(null)
-  const latest = useRef({ value, defaultValue, emptyValue, parse, onRestore, source })
-  latest.current = { value, defaultValue, emptyValue, parse, onRestore, source }
+  const latest = useRef({
+    value,
+    defaultValue,
+    emptyValue,
+    parse,
+    migrateLegacyDraft,
+    onRestore,
+    source,
+  })
+  latest.current = { value, defaultValue, emptyValue, parse, migrateLegacyDraft, onRestore, source }
   if (session.current?.key === key && session.current.ready) {
     session.current.value = value
     session.current.dirty = creationDraftFingerprint(value) !== session.current.baseline
@@ -85,6 +97,8 @@ export function useCreationDraft<T>({
     return writing
       .then(() => {
         if (current.queue === writing) {
+          current.completeMigration?.()
+          current.completeMigration = undefined
           current.readFailed = false
           current.baseline = creationDraftFingerprint(next)
           if (current.active) setStatus('saved')
@@ -149,9 +163,12 @@ export function useCreationDraft<T>({
         const restore =
           record &&
           (!explicitEntry || record.source === initial.source || hasAsyncDraftEntry(initial.source))
-        const next = restore ? record.value : initial.defaultValue
         // A slower browser read must not replace edits made by a still-mounted caller.
         if (latest.current.value === initial.value) {
+          const legacyDraft =
+            !record && !explicitEntry ? initial.migrateLegacyDraft?.(initial.defaultValue) : null
+          const next = restore ? record.value : (legacyDraft?.value ?? initial.defaultValue)
+          current.completeMigration = legacyDraft?.complete
           current.value = next
           latest.current.onRestore(next)
           if (restore) {

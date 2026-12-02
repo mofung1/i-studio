@@ -28,12 +28,14 @@ function Harness({
   source = '{}',
   enabled = true,
   initial = '',
+  migrateLegacyDraft,
 }: {
   owner?: string
   context?: string
   source?: string
   enabled?: boolean
   initial?: string
+  migrateLegacyDraft?: Parameters<typeof useCreationDraft<Value>>[0]['migrateLegacyDraft']
 }) {
   const defaults = useMemo<Value>(() => ({ text: initial, images: [] }), [initial])
   const empty = useMemo<Value>(() => ({ text: '', images: [] }), [])
@@ -47,6 +49,7 @@ function Harness({
     defaultValue: defaults,
     emptyValue: empty,
     parse: (value) => value as Value,
+    migrateLegacyDraft,
     onRestore: edit,
   })
   editor = { value, draft, edit }
@@ -196,6 +199,32 @@ it('does not overwrite a failed read during unmount', async () => {
   await act(async () => root.unmount())
   root = createRoot(container)
   expect(storage.write).not.toHaveBeenCalled()
+})
+
+it('migrates a legacy draft only into an empty editor and keeps it until saving succeeds', async () => {
+  const complete = vi.fn()
+  const migrateLegacyDraft = vi.fn(() => ({ value: { text: '首页描述', images: [] }, complete }))
+  await render({
+    source: JSON.stringify({ prompt: '显式提示词' }),
+    initial: '显式提示词',
+    migrateLegacyDraft,
+  })
+  expect(migrateLegacyDraft).not.toHaveBeenCalled()
+  expect(editor.value.text).toBe('显式提示词')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render({ migrateLegacyDraft })
+  expect(migrateLegacyDraft).not.toHaveBeenCalled()
+  expect(editor.value.text).toBe('显式提示词')
+
+  await render({ owner: 'bob', migrateLegacyDraft })
+  expect(editor.value.text).toBe('首页描述')
+  storage.write.mockRejectedValueOnce(new Error('无法保存'))
+  await settle()
+  expect(complete).not.toHaveBeenCalled()
+  await act(async () => editor.draft.retry())
+  expect(complete).toHaveBeenCalledOnce()
+  expect(records.get(creationDraftKey('bob', 'general'))?.value.text).toBe('首页描述')
 })
 
 it('shows quota errors and preserves the edit until saving succeeds', async () => {
