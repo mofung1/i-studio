@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { tools } from '@/lib/marketing-content'
 import { showcaseTools } from '@/lib/tool-showcase'
+import { ProductSuiteShowcase } from './product-suite-showcase'
 import { BottomCta } from './sections'
 import { ToolPage } from './tool-page'
 import { ToolShowcase } from './tool-showcase'
@@ -41,4 +42,24 @@ it('renders one native link around the title, description, artwork and action in
     expect(link?.querySelector('.tool-showcase-visual')).toBeTruthy()
     expect(link?.querySelector('.tool-showcase-cta')?.textContent?.trim()).toBe(tool.cta)
   }
+})
+
+it('shows one original and three outputs with a direct link to the featured suite', () => {
+  const document = new DOMParser().parseFromString(
+    renderToStaticMarkup(<ProductSuiteShowcase />),
+    'text/html',
+  )
+  const photos = [...document.querySelectorAll('figure')]
+  expect(photos.map((photo) => photo.querySelector('figcaption')?.textContent)).toEqual([
+    '商品原图',
+    '白底主图',
+    '场景主图',
+    '细节主图',
+  ])
+  expect(photos.every((photo) => photo.querySelector('img')?.getAttribute('alt'))).toBe(true)
+  const link = document.querySelector('a')
+  expect(link?.textContent?.trim()).toBe('用我的商品做同款')
+  expect(link?.getAttribute('href')).toBe(
+    '/studio?mode=commerce&task=product-main&recipe=product-main-trio',
+  )
 })

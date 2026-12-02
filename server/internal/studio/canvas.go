@@ -24,6 +24,75 @@ type canvas struct {
 
 const canvasColumns = "id,name,viewport,graph,created_at,updated_at"
 
+type canvasSummary struct {
+	ID        string                `json:"id"`
+	Name      string                `json:"name"`
+	UpdatedAt time.Time             `json:"updatedAt"`
+	NodeCount int                   `json:"nodeCount"`
+	EdgeCount int                   `json:"edgeCount"`
+	Preview   *canvasSummaryPreview `json:"preview,omitempty"`
+}
+
+type canvasSummaryPreview struct {
+	ThumbnailPath string          `json:"thumbnailPath,omitempty"`
+	Nodes         json.RawMessage `json:"nodes"`
+	Edges         json.RawMessage `json:"edges"`
+}
+
+// Project only layout fields for list cards. Choose the newest owned image
+// across all results, even if its node falls outside the topology preview.
+const listCanvasesSQL = `
+	SELECT c.id, c.name, c.updated_at, jsonb_array_length(g.nodes), jsonb_array_length(g.edges),
+	       COALESCE(latest_image.id, ''), preview.nodes, preview.edges
+	FROM canvases AS c
+	CROSS JOIN LATERAL (
+		SELECT CASE WHEN jsonb_typeof(c.graph->'nodes') = 'array' THEN c.graph->'nodes' ELSE '[]'::jsonb END AS nodes,
+		       CASE WHEN jsonb_typeof(c.graph->'edges') = 'array' THEN c.graph->'edges' ELSE '[]'::jsonb END AS edges
+	) AS g
+	LEFT JOIN LATERAL (
+		SELECT a.id
+		FROM jsonb_array_elements(g.nodes) AS n(node)
+		CROSS JOIN LATERAL jsonb_array_elements_text(
+			CASE WHEN n.node->>'type' = 'image' AND jsonb_typeof(n.node->'result'->'images') = 'array'
+			     THEN n.node->'result'->'images' ELSE '[]'::jsonb END
+		) AS p(path)
+		JOIN assets AS a ON a.id = substring(p.path FROM '^/v1/assets/([A-Za-z0-9_-]+)/content$')
+			AND a.user_id = c.user_id AND a.task_id IS NOT NULL AND a.mime LIKE 'image/%'
+		ORDER BY a.created_at DESC, a.id DESC
+		LIMIT 1
+	) AS latest_image ON true
+	CROSS JOIN LATERAL (
+		WITH selected_nodes AS (
+			SELECT value AS node, value->>'id' AS id, ordinality
+			FROM jsonb_array_elements(g.nodes) WITH ORDINALITY
+			WHERE jsonb_typeof(value->'id') = 'string' AND value->>'id' <> ''
+			  AND value->>'type' IN ('text', 'image', 'video')
+			  AND jsonb_typeof(value->'x') = 'number' AND jsonb_typeof(value->'y') = 'number'
+			  AND jsonb_typeof(value->'w') = 'number' AND jsonb_typeof(value->'h') = 'number'
+			ORDER BY ordinality
+			LIMIT 16
+		)
+		SELECT COALESCE((
+			SELECT jsonb_agg(jsonb_build_object(
+				'id', id, 'type', node->'type', 'x', node->'x', 'y', node->'y', 'w', node->'w', 'h', node->'h'
+			) ORDER BY ordinality)
+			FROM selected_nodes
+		), '[]'::jsonb) AS nodes,
+		COALESCE((
+			SELECT jsonb_agg(jsonb_build_object('source', source, 'target', target) ORDER BY ordinality)
+			FROM (
+				SELECT value->>'source' AS source, value->>'target' AS target, ordinality
+				FROM jsonb_array_elements(g.edges) WITH ORDINALITY
+				WHERE value->>'source' IN (SELECT id FROM selected_nodes)
+				  AND value->>'target' IN (SELECT id FROM selected_nodes)
+				ORDER BY ordinality
+				LIMIT 24
+			) AS selected_edges
+		), '[]'::jsonb) AS edges
+	) AS preview
+	WHERE c.user_id = $1
+	ORDER BY c.updated_at DESC, c.id DESC`
+
 func defaultCanvasViewport() map[string]any {
 	return map[string]any{"x": float64(0), "y": float64(0), "zoom": float64(1)}
 }
@@ -221,26 +290,32 @@ func (s *Service) canvases(w http.ResponseWriter, r *http.Request) {
 		s.error(w, 405, "METHOD_NOT_ALLOWED", "不支持的请求方法")
 		return
 	}
-	rows, err := s.db.Query(
-		"SELECT id,name,updated_at,COALESCE(jsonb_array_length(graph->'nodes'),0),COALESCE(jsonb_array_length(graph->'edges'),0) FROM canvases WHERE user_id=$1 ORDER BY updated_at DESC, id DESC",
-		uid,
-	)
+	rows, err := s.db.QueryContext(r.Context(), listCanvasesSQL, uid)
 	if err != nil {
 		s.error(w, 500, "CANVAS_STORAGE_ERROR", "画布列表读取失败")
 		return
 	}
 	defer rows.Close()
-	list := []map[string]any{}
+	list := []canvasSummary{}
 	for rows.Next() {
-		var id, name string
-		var updated time.Time
-		var nodeCount, edgeCount int
-		if rows.Scan(&id, &name, &updated, &nodeCount, &edgeCount) == nil {
-			list = append(list, map[string]any{
-				"id": id, "name": name, "updatedAt": updated,
-				"nodeCount": nodeCount, "edgeCount": edgeCount,
-			})
+		var summary canvasSummary
+		var assetID string
+		var nodes, edges []byte
+		if err := rows.Scan(&summary.ID, &summary.Name, &summary.UpdatedAt, &summary.NodeCount, &summary.EdgeCount, &assetID, &nodes, &edges); err != nil {
+			s.error(w, 500, "CANVAS_STORAGE_ERROR", "画布列表读取失败")
+			return
 		}
+		if summary.NodeCount > 0 {
+			summary.Preview = &canvasSummaryPreview{Nodes: nodes, Edges: edges}
+			if assetID != "" {
+				summary.Preview.ThumbnailPath = "/v1/assets/" + assetID + "/thumbnail"
+			}
+		}
+		list = append(list, summary)
+	}
+	if rows.Err() != nil {
+		s.error(w, 500, "CANVAS_STORAGE_ERROR", "画布列表读取失败")
+		return
 	}
 	s.json(w, 200, map[string]any{"canvases": list})
 }

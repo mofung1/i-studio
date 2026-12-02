@@ -1,0 +1,43 @@
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'intro action'
+    'photos photos';
+  align-items: end;
+  gap: 24px;
+}
+
+.intro {
+  grid-area: intro;
+  display: grid;
+  gap: 8px;
+}
+
+.intro p {
+  color: var(--foreground-2);
+  font-size: 14px;
+}
+
+.section .photos {
+  grid-area: photos;
+  gap: 16px;
+}
+
+.action {
+  grid-area: action;
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'intro' 'photos' 'action';
+    gap: 20px;
+  }
+
+  .section .photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+}

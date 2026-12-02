@@ -970,7 +970,8 @@
 .canvas-card {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  min-height: 86px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -988,10 +989,74 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border-radius: inherit;
+  text-decoration: none;
+}
+
+.canvas-card-open:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+
+.canvas-card-preview {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.canvas-card-graph {
+  width: 100%;
+  height: 100%;
+}
+
+.canvas-card-graph line {
+  stroke: var(--muted);
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+
+.canvas-card-graph rect {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-width: 0.85;
+}
+
+.canvas-card-graph rect[data-node-type='image'],
+.canvas-card-graph rect[data-node-type='video'] {
+  fill: var(--control-hover);
+}
+
+.canvas-card-thumbnail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface-subtle);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.canvas-card-thumbnail[data-loaded='true'] {
+  opacity: 1;
+}
+
+.canvas-card-copy {
+  display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 16px;
-  text-decoration: none;
+  min-width: 0;
 }
 
 .canvas-card-name {
@@ -1004,11 +1069,15 @@
 }
 
 .canvas-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
   color: var(--muted);
   font-size: var(--text-caption);
 }
 
 .canvas-card-delete {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -1038,6 +1107,7 @@
 }
 
 .canvas-card-rename {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -1088,6 +1158,50 @@
   color: var(--danger);
   font-size: var(--text-caption);
   text-align: center;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .canvas-card-delete,
+  .canvas-card-rename {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .canvas-manager {
+    padding: 16px 12px 32px;
+  }
+
+  .canvas-card {
+    gap: 0;
+    min-height: 72px;
+  }
+
+  .canvas-card-open {
+    gap: 10px;
+    padding: 8px;
+  }
+
+  .canvas-card-preview {
+    width: 78px;
+    height: 54px;
+  }
+
+  .canvas-card-delete,
+  .canvas-card-rename {
+    width: 44px;
+    height: 44px;
+  }
+
+  .canvas-card-delete {
+    margin-right: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-card-thumbnail {
+    transition: none;
+  }
 }
 
 /* 顶栏里的画布名称输入与切换下拉 */

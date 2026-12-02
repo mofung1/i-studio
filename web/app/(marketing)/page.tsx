@@ -6,6 +6,7 @@ import { marketingMetadata, serializeJsonLd, siteStructuredData } from '@/lib/se
 import { getSiteBranding } from '@/lib/site-settings-server'
 import { legacyStudioQuery } from '@/lib/studio-navigation'
 import { EditorialHero } from '@/components/marketing/editorial-hero'
+import { ProductSuiteShowcase } from '@/components/marketing/product-suite-showcase'
 import { CreativeGallery } from '@/components/marketing/visual-sections'
 import { ToolShowcase } from '@/components/marketing/tool-showcase'
 import { WorkbenchPreview } from '@/components/marketing/workbench-preview'
@@ -40,6 +41,7 @@ export default async function HomePage({
       <main id="marketing-main" className="marketing-home" tabIndex={-1}>
         <EditorialHero />
         <div className="marketing-container">
+          <ProductSuiteShowcase />
           <ToolShowcase />
           <WorkbenchPreview />
           <CreativeGallery />

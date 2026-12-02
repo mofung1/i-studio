@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AccountBoundary } from '@/components/account-access'
+import { useProtectedImageUrl } from '@/components/authenticated-image'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StudioShell } from '@/components/studio-shell'
 import { formatLibraryDate } from '@/lib/library'
@@ -14,8 +15,110 @@ import {
   deleteCanvas,
   listCanvases,
   renameCanvas,
+  type CanvasPreview,
   type CanvasSummary,
 } from '@/lib/canvas'
+
+const PREVIEW_WIDTH = 104
+const PREVIEW_HEIGHT = 64
+const PREVIEW_INSET = 8
+
+function CanvasPreviewGraph({ nodes, edges }: CanvasPreview) {
+  const left = Math.min(...nodes.map((node) => node.x))
+  const top = Math.min(...nodes.map((node) => node.y))
+  const width = Math.max(...nodes.map((node) => node.x + node.w)) - left
+  const height = Math.max(...nodes.map((node) => node.y + node.h)) - top
+  const scale = Math.min(
+    (PREVIEW_WIDTH - PREVIEW_INSET * 2) / width,
+    (PREVIEW_HEIGHT - PREVIEW_INSET * 2) / height,
+  )
+  const insetX = (PREVIEW_WIDTH - width * scale) / 2
+  const insetY = (PREVIEW_HEIGHT - height * scale) / 2
+  const boxes = nodes.map((node) => ({
+    id: node.id,
+    type: node.type,
+    x: insetX + (node.x - left) * scale,
+    y: insetY + (node.y - top) * scale,
+    width: Math.max(2, node.w * scale),
+    height: Math.max(2, node.h * scale),
+  }))
+  const boxesById = new Map(boxes.map((box) => [box.id, box]))
+
+  return (
+    <svg className="canvas-card-graph" viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}>
+      {edges?.map((edge, index) => {
+        const source = boxesById.get(edge.source)
+        const target = boxesById.get(edge.target)
+        if (!source || !target) return null
+        return (
+          <line
+            key={`${edge.source}:${edge.target}:${index}`}
+            x1={source.x + source.width / 2}
+            y1={source.y + source.height}
+            x2={target.x + target.width / 2}
+            y2={target.y}
+          />
+        )
+      })}
+      {boxes.map(({ id, type, ...rect }) => (
+        <rect key={id} data-node-type={type} rx={2} {...rect} />
+      ))}
+    </svg>
+  )
+}
+
+function CanvasCardPreview({ preview }: { preview?: CanvasPreview }) {
+  const previewRef = useRef<HTMLSpanElement>(null)
+  const [nearViewport, setNearViewport] = useState(false)
+  const candidatePath = preview?.thumbnailPath ?? ''
+  const thumbnailPath = /^\/v1\/assets\/[\w-]+\/thumbnail$/.test(candidatePath) ? candidatePath : ''
+
+  useEffect(() => {
+    const element = previewRef.current
+    if (!element || !thumbnailPath || nearViewport) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        setNearViewport(true)
+        observer.disconnect()
+      },
+      { rootMargin: '144px 0px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [thumbnailPath, nearViewport])
+
+  return (
+    <span className="canvas-card-preview" ref={previewRef} aria-hidden="true">
+      {preview?.nodes?.length ? <CanvasPreviewGraph {...preview} /> : <Layers size={19} />}
+      {nearViewport && thumbnailPath && <CanvasCardThumbnail path={thumbnailPath} />}
+    </span>
+  )
+}
+
+function CanvasCardThumbnail({ path }: { path: string }) {
+  const { source } = useProtectedImageUrl(path, path)
+  const [loadedSource, setLoadedSource] = useState('')
+  if (!source) return null
+
+  return (
+    <img
+      className="canvas-card-thumbnail"
+      data-loaded={loadedSource === source}
+      alt=""
+      src={source}
+      decoding="async"
+      draggable={false}
+      onLoad={() => setLoadedSource(source)}
+      onError={() => setLoadedSource('')}
+    />
+  )
+}
 
 export function CanvasList() {
   return (
@@ -160,10 +263,17 @@ function CanvasListContent() {
                 ) : (
                   <>
                     <Link href={`/canvas/${item.id}`} className="canvas-card-open">
-                      <span className="canvas-card-name">{item.name}</span>
-                      <span className="canvas-card-meta">
-                        更新于 {formatLibraryDate(item.updatedAt)} · {item.nodeCount} 节点 ·{' '}
-                        {item.edgeCount} 连线
+                      <CanvasCardPreview preview={item.preview} />
+                      <span className="canvas-card-copy">
+                        <span className="canvas-card-name" title={item.name}>
+                          {item.name}
+                        </span>
+                        <span className="canvas-card-meta">
+                          <span>更新于 {formatLibraryDate(item.updatedAt)}</span>
+                          <span>
+                            {item.nodeCount} 节点 · {item.edgeCount} 连线
+                          </span>
+                        </span>
                       </span>
                     </Link>
                     <button

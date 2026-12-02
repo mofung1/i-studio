@@ -2,6 +2,7 @@ package studio
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -44,11 +45,7 @@ func TestCanvasListIncludesNodeEdgeCounts(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	var list struct {
-		Canvases []struct {
-			ID        string `json:"id"`
-			NodeCount int    `json:"nodeCount"`
-			EdgeCount int    `json:"edgeCount"`
-		} `json:"canvases"`
+		Canvases []canvasSummary `json:"canvases"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
@@ -58,10 +55,104 @@ func TestCanvasListIncludesNodeEdgeCounts(t *testing.T) {
 			if c.NodeCount != 3 || c.EdgeCount != 2 {
 				t.Fatalf("expected 3 nodes / 2 edges, got %d / %d", c.NodeCount, c.EdgeCount)
 			}
+			if c.Preview == nil || c.Preview.ThumbnailPath != "" {
+				t.Fatalf("expected a graph preview without an output thumbnail: %+v", c.Preview)
+			}
 			return
 		}
 	}
 	t.Fatal("canvas not in list", w.Body.String())
+}
+
+func TestCanvasListPreviewProjectsTopologyAndSelectsNewestOwnedOutput(t *testing.T) {
+	s, member, id := canvasFixture(t)
+	other := s.testToken(domain.User{ID: "other"})
+	if _, err := s.db.Exec(`
+		INSERT INTO assets (id, user_id, task_id, filename, storage_key, mime, size_bytes, created_at) VALUES
+		('own-old', 'member', 'older', 'old.png', 'old.png', 'image/png', 1, '2026-01-01'),
+		('own-new', 'member', 'newer', 'new.png', 'new.png', 'image/png', 1, '2026-01-02'),
+		('foreign', 'other', 'foreign', 'foreign.png', 'foreign.png', 'image/png', 1, '2026-01-03'),
+		('upload', 'member', NULL, 'upload.png', 'upload.png', 'image/png', 1, '2026-01-04'),
+		('external', 'member', 'external', 'external.png', 'external.png', 'image/png', 1, '2026-01-05')
+	`); err != nil {
+		t.Fatal(err)
+	}
+
+	nodes := make([]map[string]any, 18)
+	for index := range nodes {
+		nodes[index] = map[string]any{
+			"id": fmt.Sprintf("n%d", index), "type": "image",
+			"x": index * 400, "y": -10, "w": 360, "h": 260,
+			"data": map[string]any{"prompt": "private prompt"},
+		}
+	}
+	nodes[0]["result"] = map[string]any{"images": "invalid legacy result"}
+	nodes[16]["result"] = map[string]any{"images": []string{
+		"/v1/assets/own-new/content",
+		"/v1/assets/foreign/content",
+		"/v1/assets/upload/content",
+		"/v1/assets/deleted/content",
+		"https://example.com/v1/assets/external/content",
+	}}
+	nodes[17]["result"] = map[string]any{"images": []string{"/v1/assets/own-old/content"}}
+	edges := []map[string]string{{"id": "outside-preview", "source": "n0", "target": "n16"}}
+	for index := range 30 {
+		source := index % 15
+		target := (source + index/15 + 1) % 16
+		edges = append(edges, map[string]string{
+			"id":     fmt.Sprintf("e%d", index),
+			"source": fmt.Sprintf("n%d", source),
+			"target": fmt.Sprintf("n%d", target),
+		})
+	}
+	payload, err := json.Marshal(map[string]any{"graph": map[string]any{"nodes": nodes, "edges": edges}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := operationRequest(s, "PUT", "/v1/canvases/"+id, string(payload), member, s.router().ServeHTTP); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+
+	w := operationRequest(s, "GET", "/v1/canvases", "", member, s.router().ServeHTTP)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "private prompt") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	var list struct {
+		Canvases []canvasSummary `json:"canvases"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list.Canvases) != 1 {
+		t.Fatal(w.Body.String(), err)
+	}
+	got := list.Canvases[0]
+	if got.ID != id || got.NodeCount != len(nodes) || got.EdgeCount != len(edges) {
+		t.Fatalf("unexpected summary: %+v", got)
+	}
+	if got.Preview == nil || got.Preview.ThumbnailPath != "/v1/assets/own-new/thumbnail" {
+		t.Fatalf("unexpected preview: %+v", got.Preview)
+	}
+	var previewNodes []map[string]any
+	if err := json.Unmarshal(got.Preview.Nodes, &previewNodes); err != nil || len(previewNodes) != 16 {
+		t.Fatal(string(got.Preview.Nodes), err)
+	}
+	if first := previewNodes[0]; len(first) != 6 || first["id"] != "n0" || first["type"] != "image" ||
+		first["x"] != float64(0) || first["y"] != float64(-10) || first["w"] != float64(360) || first["h"] != float64(260) {
+		t.Fatalf("unexpected projected node: %+v", first)
+	}
+	var previewEdges []map[string]string
+	if err := json.Unmarshal(got.Preview.Edges, &previewEdges); err != nil || len(previewEdges) != 24 {
+		t.Fatal(string(got.Preview.Edges), err)
+	}
+	if first := previewEdges[0]; len(first) != 2 || first["source"] != "n0" || first["target"] != "n1" {
+		t.Fatalf("unexpected projected edge: %+v", first)
+	}
+	for _, edge := range previewEdges {
+		if edge["source"] == "n16" || edge["target"] == "n16" {
+			t.Fatalf("edge has endpoint outside the preview: %+v", edge)
+		}
+	}
+	if w := operationRequest(s, "GET", "/v1/canvases", "", other, s.router().ServeHTTP); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"canvases":[]}` {
+		t.Fatal(w.Code, w.Body.String())
+	}
 }
 
 func TestRenameCanvas(t *testing.T) {

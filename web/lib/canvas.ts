@@ -39,12 +39,19 @@ export interface CanvasRecord {
   updatedAt: string
 }
 
+export interface CanvasPreview {
+  thumbnailPath?: string
+  nodes: Pick<CanvasNode, 'id' | 'type' | 'x' | 'y' | 'w' | 'h'>[]
+  edges: Pick<CanvasEdge, 'source' | 'target'>[]
+}
+
 export interface CanvasSummary {
   id: string
   name: string
   updatedAt: string
   nodeCount: number
   edgeCount: number
+  preview?: CanvasPreview
 }
 
 export interface CanvasSaveInput {

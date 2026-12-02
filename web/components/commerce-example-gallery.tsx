@@ -8,10 +8,12 @@ export function CommerceExampleGallery({
   recipeId,
   sizes,
   eager = false,
+  className = '',
 }: {
   recipeId: CommerceRecipe['id']
   sizes: string
   eager?: boolean
+  className?: string
 }) {
   const { source, outputs } = commerceRecipeExamples[recipeId]
   const { width, height } = outputs[0]
@@ -22,7 +24,7 @@ export function CommerceExampleGallery({
 
   return (
     <div
-      className={styles.gallery}
+      className={className ? `${styles.gallery} ${className}` : styles.gallery}
       data-case-outputs={outputs.length}
       style={layout}
       role="group"
