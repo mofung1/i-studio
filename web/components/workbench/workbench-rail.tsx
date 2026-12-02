@@ -3,6 +3,7 @@
 import {
   BookMarked,
   Box,
+  Check,
   ChevronDown,
   Copy,
   Folder,
@@ -265,6 +266,9 @@ export function WorkbenchRail({
                 <>
                   <Icon size={15} aria-hidden="true" />
                   <span>{meta.title}</span>
+                  {task === id && (
+                    <Check className="studio-task-current-icon" size={14} aria-hidden="true" />
+                  )}
                 </>
               )
               return onChangeTask ? (

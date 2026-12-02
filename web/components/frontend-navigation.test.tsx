@@ -107,7 +107,12 @@ it('retains the project in the default product tool, other tools and workbench h
   const subnav = host.querySelector('[aria-label="电商任务"]')!
   const tools = [...subnav.querySelectorAll<HTMLAnchorElement>('a')]
   expect(tools).toHaveLength(5)
-  expect(subnav.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('商品主图')
+  const currentTool = subnav.querySelector('[aria-current="page"]')
+  expect(currentTool?.getAttribute('aria-label')).toBe('商品主图')
+  expect(subnav.querySelectorAll('.studio-task-current-icon')).toHaveLength(1)
+  expect(currentTool?.querySelector('.studio-task-current-icon')?.getAttribute('aria-hidden')).toBe(
+    'true',
+  )
   for (const tool of tools) expect(new URL(tool.href).searchParams.get('projectId')).toBe(projectId)
   const clothing = new URL(
     subnav.querySelector<HTMLAnchorElement>('a[aria-label="服装组图"]')!.href,
@@ -168,6 +173,12 @@ it('opens product main and toggles the children without changing the current too
   expect(subnav.hidden).toBe(false)
   expect(subnav.querySelectorAll('button')).toHaveLength(5)
   expect(subnav.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('商品详情')
+
+  const retouch = subnav.querySelector<HTMLButtonElement>('button[aria-label="产品精修"]')!
+  await act(async () => retouch.click())
+  expect(changeTask).toHaveBeenLastCalledWith('product-retouch')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(toggle)
 })
 
 it('redirects the retired commerce page to product main with its existing project context', async () => {
