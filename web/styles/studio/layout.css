@@ -323,6 +323,61 @@
   }
 }
 
+/* The responsive commerce switch retains the mounted editor and result workspace. */
+.commerce-view-switch {
+  display: none;
+}
+@media (max-width: 780px) {
+  .commerce-view-switch {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--radius-control);
+    background: var(--surface-subtle);
+  }
+  .commerce-view-switch button {
+    min-height: 44px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-small);
+    cursor: pointer;
+  }
+  .commerce-view-switch button[aria-pressed='true'] {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .commerce-view-switch button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .workbench-shell[data-mobile-commerce-view='create'] > .result-workspace,
+  .workbench-shell[data-mobile-commerce-view='create']
+    > .result-workspace
+    > :is(.result-head, .form-notice, .result-layout) {
+    display: none;
+  }
+  /* The history drawer is available from the editor even when the result canvas is hidden. */
+  .workbench-shell[data-mobile-commerce-view='create']
+    > .result-workspace:has(> .history-drawer.is-open) {
+    display: contents;
+  }
+}
+@media (max-width: 780px) and (prefers-reduced-motion: no-preference) {
+  .commerce-view-switch button {
+    transition:
+      background-color var(--motion-feedback) var(--motion-ease-out),
+      color var(--motion-feedback) var(--motion-ease-out),
+      border-color var(--motion-feedback) var(--motion-ease-out);
+  }
+}
+
 /* Keep the commerce toolbar inside the smallest phone viewport. */
 @media (max-width: 380px) {
   .mode-commerce .workbench-nav-actions button.panel-toggle {

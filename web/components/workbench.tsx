@@ -3,6 +3,7 @@
 import type { CreationImage } from '@/lib/creation-images'
 import { commerceRecipeUrl, getCommerceRecipe, type CommerceRecipe } from '@/lib/commerce-recipe'
 import { creditHelpHref } from '@/lib/credit-navigation'
+import type { CreationExample } from '@/lib/creation-examples'
 import { studioToolUrl } from '@/lib/studio-navigation'
 import { creationDraftContext, prepareGuestDraftLogin } from '@/lib/creation-drafts'
 import type { InspirationTemplate } from '@/lib/inspiration-handoff'
@@ -31,6 +32,7 @@ import { CreationStarter } from './workbench/creation-starter'
 import { WorkbenchHeader } from './workbench/workbench-header'
 import { WorkbenchRail } from './workbench/workbench-rail'
 import { useCreatorPreferences } from './workbench/use-creator-preferences'
+import { useCommerceMobileView } from './workbench/use-commerce-mobile-view'
 import { useGenerationTask } from './workbench/use-generation-task'
 import { useGenerationFlow } from './workbench/use-generation-flow'
 import { useModelCatalog } from './workbench/use-model-catalog'
@@ -229,6 +231,16 @@ function StandardWorkbench({
       : `${mode}:${task}`,
     { restoreLatest: !recipe },
   )
+  const hasResults = Boolean(generationTask || activeResult || historyTask)
+  const { view: commerceView, showView: showCommerceView } = useCommerceMobileView(
+    mode === 'commerce' && !creatorLayout.desktop,
+    hasResults,
+  )
+
+  function openConfiguration(open: boolean) {
+    setPanelOpen(open)
+    if (open) showCommerceView('create')
+  }
 
   const { draft, inspiration, restoreHandoff, templateBlockedReason } = useStandardDraft({
     owner: account.user?.id ?? 'guest',
@@ -499,16 +511,18 @@ function StandardWorkbench({
     enhancements,
     submit,
     onLogin: () => void login(),
+    onSubmitted: () => showCommerceView('results', true),
     setNotice,
     setHistoryTask,
     setHistoryOpen,
     setConfigCollapsed,
-    setPanelOpen,
+    setPanelOpen: openConfiguration,
   })
 
   const revealConfig = (nextMode: WorkbenchMode) => {
     const targetLayout = nextMode === 'general' ? generalLayout : commerceLayout
     targetLayout.setCollapsed(false)
+    if (nextMode === 'commerce') showCommerceView('create')
   }
   const insertResultAsReference = useImageAsReference({
     mode,
@@ -520,7 +534,7 @@ function StandardWorkbench({
     setProductFiles,
     setReferenceFiles,
     setConfigCollapsed,
-    setPanelOpen,
+    setPanelOpen: openConfiguration,
     setNotice,
   })
   const {
@@ -617,12 +631,30 @@ function StandardWorkbench({
     if (mounted.current) router.replace(currentToolUrl, { scroll: false })
   }
 
+  function applyCreationExample(example: CreationExample) {
+    if (isGenerating || isSubmitting || (mode === 'general' ? prompt : requirements).trim()) return
+    if (mode === 'general') setPrompt(example.prompt)
+    else setRequirements(example.prompt)
+    setConfigCollapsed(false)
+    openConfiguration(true)
+    setNotice({
+      kind: 'success',
+      message: `已填入“${example.title}”，可编辑后确认参数与积分`,
+    })
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLTextAreaElement>('.configuration-panel textarea.prompt-input')
+        ?.focus(),
+    )
+  }
+
   if (!draft.ready) return <WorkbenchSkeleton mode={mode} />
 
   return (
     <main className="workbench-page">
       <section
         data-commerce-recipe={recipe?.id}
+        data-mobile-commerce-view={mode === 'commerce' ? commerceView : undefined}
         className={`workbench-shell floating-workbench mode-${mode} config-${creatorLayout.side} ${panelOpen ? 'panel-open' : ''} ${configCollapsed ? 'creator-config-collapsed' : ''}`}
       >
         <WorkbenchRail
@@ -656,6 +688,15 @@ function StandardWorkbench({
           task={task}
           panelOpen={!configCollapsed}
           jumpToSettings={mode === 'commerce' && !creatorLayout.desktop}
+          commerceView={
+            mode === 'commerce'
+              ? {
+                  view: commerceView,
+                  resultLabel: hasResults ? '生成结果' : '效果示例',
+                  onChange: showCommerceView,
+                }
+              : undefined
+          }
           historyOpen={historyOpen}
           onShowDetails={openDetails}
           onToggleHistory={() => setHistoryOpen((open) => !open)}
@@ -663,6 +704,7 @@ function StandardWorkbench({
         />
         <CreatorSidebar
           settingsRef={settingsRef}
+          onApplyExample={applyCreationExample}
           recipeTitle={recipe?.title}
           templateBlockedReason={templateBlockedReason}
           referenceRequired={inspirationTemplate?.requiresReference}
@@ -773,29 +815,7 @@ function StandardWorkbench({
               canApply={!(mode === 'general' ? prompt : requirements).trim()}
               disabled={isGenerating || isSubmitting}
               onOpenRecipe={(href) => void navigateTool('commerce', href)}
-              onApply={(example) => {
-                if (
-                  isGenerating ||
-                  isSubmitting ||
-                  (mode === 'general' ? prompt : requirements).trim()
-                )
-                  return
-                if (mode === 'general') setPrompt(example.prompt)
-                else setRequirements(example.prompt)
-                setConfigCollapsed(false)
-                setPanelOpen(true)
-                setNotice({
-                  kind: 'success',
-                  message: `已填入“${example.title}”，可编辑后确认参数与积分`,
-                })
-                requestAnimationFrame(() =>
-                  document
-                    .querySelector<HTMLTextAreaElement>(
-                      '.configuration-panel textarea.prompt-input',
-                    )
-                    ?.focus(),
-                )
-              }}
+              onApply={applyCreationExample}
             />
           }
           mode={mode}
@@ -817,6 +837,7 @@ function StandardWorkbench({
           onSelectHistory={(nextTask) => {
             setHistoryTask(nextTask)
             setHistoryOpen(false)
+            showCommerceView('results', true)
           }}
           onExitHistoryView={() => setHistoryTask(null)}
           onLoadHistoryConfig={(record) => void loadHistoryConfig(record)}

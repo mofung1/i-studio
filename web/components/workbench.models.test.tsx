@@ -620,15 +620,16 @@ it.each(commerceTrioCases)(
 )
 
 it.each([
-  ['general', 'product-main'],
-  ['commerce', 'product-main'],
-  ['commerce', 'detail-page'],
-  ['commerce', 'viral-recreate'],
-  ['commerce', 'product-retouch'],
-  ['commerce', 'clothing-set'],
+  ['general', 'product-main', 'canvas'],
+  ['general', 'product-main', 'editor'],
+  ['commerce', 'product-main', 'case'],
+  ['commerce', 'detail-page', 'case'],
+  ['commerce', 'viral-recreate', 'case'],
+  ['commerce', 'product-retouch', 'case'],
+  ['commerce', 'clothing-set', 'case'],
 ] as const)(
-  'applies a %s/%s starter without generating or replacing the selected model',
-  async (mode, task) => {
+  'applies a %s/%s starter from the %s without generating or replacing the selected model',
+  async (mode, task, placement) => {
     fetcher.mockImplementation(async (url) => {
       if (String(url).endsWith('/capabilities'))
         return new Response(
@@ -655,9 +656,11 @@ it.each([
       task === 'clothing-set' ? '#clothing-requirements' : '.prompt-input',
     )!
     expect(target.value).toBe('')
-    if (mode === 'commerce') {
+    if (placement !== 'canvas') {
       const menuTrigger = container.querySelector<HTMLButtonElement>(
-        '.commerce-description-trigger',
+        placement === 'editor'
+          ? '.prompt-mobile-examples-trigger'
+          : '.commerce-description-trigger',
       )!
       expect(menuTrigger.getAttribute('aria-expanded')).toBe('false')
       await act(async () =>
@@ -666,18 +669,24 @@ it.each([
         ),
       )
       expect(menuTrigger.getAttribute('aria-expanded')).toBe('true')
-      expect(container.querySelector('.commerce-description-menu')).toBeNull()
+      expect(container.querySelector('.creation-description-menu')).toBeNull()
     }
     const example =
-      mode === 'commerce'
-        ? document.querySelector<HTMLElement>('.commerce-description-menu [role="menuitem"]')!
-        : container.querySelector<HTMLButtonElement>('.creation-example-list button')!
+      placement === 'canvas'
+        ? container.querySelector<HTMLButtonElement>('.creation-example-list button')!
+        : document.querySelector<HTMLElement>('.creation-description-menu [role="menuitem"]')!
     expect(example).not.toBeNull()
+    if (mode === 'general') expect(example.querySelector('img')).not.toBeNull()
     await act(async () => example.click())
+    if (mode === 'general') {
+      await act(async () => vi.advanceTimersByTimeAsync(25))
+      expect(document.activeElement).toBe(target)
+    }
     expect(target.value.length).toBeGreaterThan(20)
     expect(container.querySelector('.creation-example-list')).toBeNull()
     expect(container.querySelector('.commerce-description-trigger')).toBeNull()
-    expect(document.querySelector('.commerce-description-menu')).toBeNull()
+    expect(container.querySelector('.prompt-mobile-examples-trigger')).toBeNull()
+    expect(document.querySelector('.creation-description-menu')).toBeNull()
     expect(container.textContent).toContain('以后更换的模型')
     expect(container.textContent).toContain('可配置的使用建议')
     expect(
@@ -719,6 +728,7 @@ it('keeps an existing draft and parameters instead of offering an overwrite shor
     '这是已经填写的创作需求',
   )
   expect(container.querySelector('.creation-example-list')).toBeNull()
+  expect(container.querySelector('.prompt-mobile-examples-trigger')).toBeNull()
   expect(container.querySelector('[aria-label="图片参数配置"]')?.textContent).toContain(
     '3:4 · 1K · 2 张',
   )

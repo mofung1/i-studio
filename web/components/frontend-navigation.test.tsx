@@ -6,6 +6,7 @@ import { WorkbenchRail } from './workbench/workbench-rail'
 import { AccountMenu } from './account-menu'
 import { WorkbenchHeader } from './workbench/workbench-header'
 import { CreatorPanel } from './workbench/creator-panel'
+import { CreationDraftStatus } from './workbench/creation-draft-status'
 import { CreationStarter } from './workbench/creation-starter'
 import CommercePage from '@/app/commerce/page'
 import LegacyHomePage from '@/app/home/page'
@@ -46,6 +47,49 @@ afterEach(async () => {
   host.remove()
   vi.unstubAllGlobals()
 })
+
+it('confirms draft clearing from the overflow menu and returns focus on cancellation', async () => {
+  vi.useFakeTimers()
+  const clear = vi.fn(async () => {})
+  try {
+    await act(async () =>
+      root.render(
+        <CreationDraftStatus status="saved" error="" onClear={clear} onRetry={async () => {}} />,
+      ),
+    )
+    const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="更多草稿操作"]')!
+
+    async function openConfirmation() {
+      await act(async () =>
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
+      )
+      const action = document.querySelector<HTMLElement>('[role="menuitem"]')!
+      expect(action.textContent).toBe('清空草稿')
+      await act(async () => action.click())
+      await act(async () => vi.runOnlyPendingTimersAsync())
+      return document.querySelector<HTMLElement>('.confirm-dialog')!
+    }
+
+    const dialog = await openConfirmation()
+    expect(clear).not.toHaveBeenCalled()
+    const cancel = dialog.querySelector<HTMLButtonElement>('.confirm-dialog-cancel')!
+    expect(document.activeElement).toBe(cancel)
+    await act(async () => cancel.click())
+    await act(async () => vi.runOnlyPendingTimersAsync())
+    expect(document.activeElement).toBe(trigger)
+    expect(clear).not.toHaveBeenCalled()
+
+    const reopened = await openConfirmation()
+    await act(async () =>
+      reopened.querySelector<HTMLButtonElement>('.confirm-dialog-primary')!.click(),
+    )
+    expect(clear).toHaveBeenCalledOnce()
+    await act(async () => vi.runOnlyPendingTimersAsync())
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('retains the project in the default product tool, other tools and workbench header', async () => {
   const projectId = '商品项目 & 01'
   await act(async () => root.render(<WorkbenchRail section="general" projectId={projectId} />))
@@ -163,6 +207,7 @@ it.each(['assets', 'history'] as const)(
 )
 it('links to the focusable settings region on mobile and keeps the desktop disclosure', async () => {
   const toggle = vi.fn()
+  const changeView = vi.fn()
   const render = (jumpToSettings: boolean) => (
     <>
       <WorkbenchHeader
@@ -170,6 +215,11 @@ it('links to the focusable settings region on mobile and keeps the desktop discl
         task="product-main"
         panelOpen
         jumpToSettings={jumpToSettings}
+        commerceView={
+          jumpToSettings
+            ? { view: 'results', resultLabel: '效果示例', onChange: changeView }
+            : undefined
+        }
         historyOpen={false}
         onShowDetails={() => {}}
         onToggleHistory={() => {}}
@@ -194,6 +244,17 @@ it('links to the focusable settings region on mobile and keeps the desktop discl
   const settings = host.querySelector<HTMLElement>(jump.hash)!
   expect(settings.getAttribute('aria-label')).toBe('创作设置')
   expect(settings.getAttribute('tabindex')).toBe('-1')
+  await act(async () => jump.click())
+  expect(changeView).toHaveBeenCalledWith('create', true)
+
+  const views = host.querySelector('[aria-label="电商工作区视图"]')!
+  const showCreate = views.querySelector<HTMLButtonElement>(
+    'button[aria-controls="creation-settings"]',
+  )!
+  expect(showCreate.getAttribute('aria-pressed')).toBe('false')
+  expect(views.querySelector('button[aria-pressed="true"]')?.textContent).toBe('效果示例')
+  await act(async () => showCreate.click())
+  expect(changeView).toHaveBeenLastCalledWith('create')
 
   await act(async () => root.render(render(false)))
   expect(host.querySelector('a[href="#creation-settings"]')).toBeNull()

@@ -432,7 +432,7 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .mode-commerce:not(.clothing-workbench) .configuration-panel:focus-visible {
+  .mode-commerce .configuration-panel:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
@@ -447,6 +447,9 @@
     height: auto;
     max-height: none;
     overflow: hidden;
+  }
+  .workbench-shell.floating-workbench[data-mobile-commerce-view='results'] > .configuration-panel {
+    display: none;
   }
   .workbench-shell.floating-workbench .configuration-scroll,
   .workbench-shell.floating-workbench.config-right .configuration-scroll {

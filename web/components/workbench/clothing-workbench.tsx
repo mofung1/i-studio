@@ -20,7 +20,6 @@ import { addCreationImage } from '@/lib/creation-images'
 import { studioToolUrl } from '@/lib/studio-navigation'
 import { modelCompatibilityIssue, type PublicImageModel } from '@/lib/generation-models'
 import { ModelCompatibilityNotice } from './model-compatibility-notice'
-import { X } from 'lucide-react'
 import { apiBaseUrl, deleteGenerationTask, getAccessToken, readApiError } from '@/lib/api'
 import {
   analyzeClothing,
@@ -31,7 +30,6 @@ import {
 } from '@/lib/clothing'
 import type { ClothingPlan, ClothingShot } from '@/lib/contracts'
 import { InfoDialog } from '@/components/info-dialog'
-import { lockBodyScroll } from '@/components/use-scroll-lock'
 import {
   resolvePresetEndpoint,
   type CreationPreset,
@@ -43,6 +41,7 @@ import { ClothingSettings, type ClothingSettingsValue } from './clothing-setting
 import { ClothingPlanDialog } from './clothing-plan-dialog'
 import { CreatorPanel } from './creator-panel'
 import { useCreatorPreferences } from './use-creator-preferences'
+import { useCommerceMobileView } from './use-commerce-mobile-view'
 import { GenerateBar } from './generate-bar'
 import { ResultWorkspace } from './result-workspace'
 import { CreationStarter } from './creation-starter'
@@ -97,8 +96,6 @@ export function ClothingWorkbench({
   useEffect(() => {
     if (recipe) setCollapsed(false)
   }, [recipe, setCollapsed])
-  const [panelOpen, setPanelOpen] = useState(false)
-  const [mobile, setMobile] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [endpoints, setEndpoints] = useState<PublicImageModel[]>([])
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null)
@@ -145,6 +142,11 @@ export function ClothingWorkbench({
       ? `commerce:clothing-set:${recipe.id}:${search.get('projectId') ?? ''}`
       : 'commerce:clothing-set',
     { restoreLatest: !recipe },
+  )
+  const hasResults = Boolean(generationTask || activeResult || historyTask)
+  const { view: commerceView, showView: showCommerceView } = useCommerceMobileView(
+    !creatorLayout.desktop,
+    hasResults,
   )
   const draft = useCreationDraft({
     owner: account.user?.id ?? 'guest',
@@ -237,7 +239,7 @@ export function ClothingWorkbench({
     change(patch)
     draft.markEntryApplied()
     setCollapsed(false)
-    setPanelOpen(true)
+    showCommerceView('create')
     setNotice({
       kind: 'success',
       message: restore ? '已撤销应用' : `已应用“${application.title}”，请选择素材并确认规划`,
@@ -303,54 +305,6 @@ export function ClothingWorkbench({
       revision.current++
     }
   }, [initialModel, draft.ready, draft.restorationFailed])
-  useEffect(() => {
-    const query = window.matchMedia('(max-width: 780px)')
-    const update = () => setMobile(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  useEffect(() => {
-    if (recipe || !mobile || !panelOpen) return
-    const panel = document.getElementById('creation-settings')
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const releaseScrollLock = lockBodyScroll()
-    function controls() {
-      return Array.from(
-        panel?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), a[href], textarea, input:not([hidden]), [tabindex="0"]',
-        ) ?? [],
-      ).filter((element) => element.getClientRects().length > 0)
-    }
-    controls()[0]?.focus()
-    function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
-      if (event.key === 'Escape') {
-        if (panel?.querySelector('.settings-chip-output[aria-expanded="true"]')) return
-        event.preventDefault()
-        setPanelOpen(false)
-      }
-      if (event.key !== 'Tab') return
-      const elements = controls()
-      const first = elements[0]
-      const last = elements.at(-1)
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last?.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first?.focus()
-      }
-    }
-    document.addEventListener('keydown', keyboard)
-    return () => {
-      releaseScrollLock()
-      document.removeEventListener('keydown', keyboard)
-      previousFocus?.focus()
-    }
-  }, [mobile, panelOpen, recipe])
-
   function change(patch: Partial<ClothingSettingsValue>) {
     revision.current++
     analysisRequest.current?.abort()
@@ -505,7 +459,6 @@ export function ClothingWorkbench({
     const confirmed = shots.map((shot) => ({ ...shot }))
     const snapshot = { ...settings, counts: { ...counts } }
     setPlan(null)
-    setPanelOpen(false)
     setSubmittedCount(confirmed.length)
     setHistoryTask(null)
     setHistoryOpen(false)
@@ -537,10 +490,7 @@ export function ClothingWorkbench({
         consistencyProtection: true,
       }),
       onAuthRequired: login,
-      onSubmitted: () => {
-        if (recipe && mobile)
-          document.querySelector('.result-workspace')?.scrollIntoView({ block: 'start' })
-      },
+      onSubmitted: () => showCommerceView('results', true),
     })
   }
 
@@ -609,7 +559,7 @@ export function ClothingWorkbench({
       setHistoryTask(null)
       setHistoryOpen(false)
       setCollapsed(false)
-      setPanelOpen(true)
+      showCommerceView('create')
       const restored = makeClothingPlan(
         next.mode,
         next.mode === 'model' ? { 'clothing-model': next.modelCount } : next.counts,
@@ -662,7 +612,7 @@ export function ClothingWorkbench({
       const file = await imageFile(path, '服装参考')
       if (!mounted.current || current !== referenceEpoch.current) return
       setCollapsed(false)
-      setPanelOpen(true)
+      showCommerceView('create')
       const addition = addCreationImage(latestSettings.current.garments, file, 6)
       if (addition.status === 'full') {
         setNotice({ kind: 'error', message: '服装素材已达到 6 张，请先移除一张再添加参考图' })
@@ -714,7 +664,8 @@ export function ClothingWorkbench({
     <div className="workbench-page">
       <div
         data-commerce-recipe={recipe?.id}
-        className={`workbench-shell floating-workbench mode-commerce ${recipe ? '' : 'clothing-workbench'} config-${side} ${collapsed ? 'creator-config-collapsed' : ''} ${panelOpen ? 'panel-open' : ''}`}
+        data-mobile-commerce-view={commerceView}
+        className={`workbench-shell floating-workbench mode-commerce config-${side} ${collapsed ? 'creator-config-collapsed' : ''}`}
       >
         <WorkbenchRail
           mode="commerce"
@@ -761,22 +712,17 @@ export function ClothingWorkbench({
           }
           mode="commerce"
           task="clothing-set"
-          panelOpen={mobile ? panelOpen : !collapsed}
-          jumpToSettings={!!recipe && mobile}
+          panelOpen={!collapsed}
+          jumpToSettings={!creatorLayout.desktop}
+          commerceView={{
+            view: commerceView,
+            resultLabel: hasResults ? '生成结果' : '效果示例',
+            onChange: showCommerceView,
+          }}
           onShowDetails={() => setDetailsOpen(true)}
           historyOpen={historyOpen}
           onToggleHistory={() => setHistoryOpen((value) => !value)}
-          onTogglePanel={() =>
-            mobile ? setPanelOpen((value) => !value) : setCollapsed((value) => !value)
-          }
-        />
-        <button
-          type="button"
-          className="clothing-panel-backdrop"
-          hidden={!!recipe || !panelOpen}
-          onClick={() => setPanelOpen(false)}
-          aria-label="关闭服装设置"
-          tabIndex={-1}
+          onTogglePanel={() => setCollapsed((value) => !value)}
         />
         <CreatorPanel
           className="commerce-settings"
@@ -793,7 +739,6 @@ export function ClothingWorkbench({
           isSubmitting={isSubmitting || planning}
           isGenerating={isGenerating}
           taskStatus={generationTask?.status}
-          dialog={!recipe && mobile && panelOpen}
         >
           <div
             ref={settingsRef}
@@ -801,12 +746,6 @@ export function ClothingWorkbench({
             className="configuration-scroll"
             hidden={collapsed}
           >
-            <div className="creator-sheet-head">
-              <span>服装组图设置</span>
-              <button type="button" aria-label="收起服装设置" onClick={() => setPanelOpen(false)}>
-                <X size={18} aria-hidden="true" />
-              </button>
-            </div>
             <ClothingSettings
               recipeTitle={recipe?.title}
               value={settings}
@@ -868,7 +807,7 @@ export function ClothingWorkbench({
                 if (planning || isGenerating || isSubmitting || settings.requirements.trim()) return
                 change({ requirements: example.prompt })
                 setCollapsed(false)
-                setPanelOpen(true)
+                showCommerceView('create')
                 setNotice({
                   kind: 'success',
                   message: `已填入“${example.title}”，请补充素材并核对生成规划`,
@@ -896,7 +835,13 @@ export function ClothingWorkbench({
           loadingHistoryConfigId={loadingHistoryId}
           isRegeneratingHistory={!!loadingHistoryId}
           onToggleHistory={() => setHistoryOpen((value) => !value)}
-          onSelectHistory={setHistoryTask}
+          onSelectHistory={(record) => {
+            setHistoryTask(record)
+            if (!creatorLayout.desktop) {
+              setHistoryOpen(false)
+              showCommerceView('results', true)
+            }
+          }}
           onExitHistoryView={() => setHistoryTask(null)}
           onLoadHistoryConfig={(record) => void loadHistory(record)}
           onRegenerateFromHistory={(record) => void loadHistory(record, true)}
@@ -907,6 +852,7 @@ export function ClothingWorkbench({
           onRegenerate={() => {
             if (!recipe) return void prepare()
             setCollapsed(false)
+            showCommerceView('create')
             setNotice({ kind: 'success', message: '请核对服装图和积分后确认生成。' })
             requestAnimationFrame(() =>
               document.querySelector<HTMLElement>('.generate-button')?.focus(),
@@ -918,8 +864,11 @@ export function ClothingWorkbench({
               ? undefined
               : () => {
                   setCollapsed(false)
-                  setPanelOpen(true)
-                  document.getElementById('creation-settings')?.scrollIntoView({ block: 'nearest' })
+                  if (creatorLayout.desktop) {
+                    document
+                      .getElementById('creation-settings')
+                      ?.scrollIntoView({ block: 'nearest' })
+                  } else showCommerceView('create', true)
                 }
           }
         />

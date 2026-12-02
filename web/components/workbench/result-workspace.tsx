@@ -35,6 +35,7 @@ import { ImageLightbox } from './image-lightbox'
 import { ImageViewport } from './image-viewport'
 import { RedoImageDialog } from './redo-image-dialog'
 import { moduleLabel, taskMeta, type WorkbenchMode } from './shared'
+import { commercePanelIds } from './use-commerce-mobile-view'
 import { activeTaskStatuses, taskModeLabel, type HistoryTask } from './use-task-history'
 import {
   generationStatusLabels,
@@ -544,7 +545,12 @@ export const ResultWorkspace = memo(function ResultWorkspace({
   )
 
   return (
-    <section className="creation-canvas result-workspace">
+    <section
+      className="creation-canvas result-workspace"
+      id={mode === 'commerce' ? commercePanelIds.results : undefined}
+      tabIndex={mode === 'commerce' ? -1 : undefined}
+      aria-label={mode === 'commerce' ? '电商效果与生成结果' : undefined}
+    >
       <header className="result-head" ref={resultHeader} tabIndex={-1}>
         <div className="result-meta">
           {isHistoryView && historyTask ? (

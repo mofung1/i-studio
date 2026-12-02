@@ -452,9 +452,6 @@
   line-height: 1.8;
   resize: vertical;
 }
-.clothing-panel-backdrop {
-  display: none;
-}
 .clothing-parameter-details {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -645,49 +642,6 @@
   border-top: 1px solid var(--border-soft);
 }
 @media (max-width: 780px) {
-  .workbench-shell.floating-workbench.clothing-workbench .configuration-panel {
-    display: none;
-  }
-  .workbench-shell.floating-workbench.clothing-workbench.panel-open .configuration-panel {
-    display: flex;
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 80;
-    height: min(90dvh, 900px);
-    margin: 0;
-    width: 100%;
-    border-radius: 16px 16px 0 0;
-  }
-  .workbench-shell.clothing-workbench .configuration-scroll {
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
-  }
-  .workbench-shell.clothing-workbench .creator-sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-    font-size: var(--text-small);
-  }
-  .clothing-workbench .creator-sheet-head button {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-  }
-  .clothing-workbench .configuration-footer {
-    position: static;
-    flex-shrink: 0;
-  }
-  .clothing-panel-backdrop:not([hidden]) {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 79;
-    background: rgb(0 0 0 / 0.4);
-  }
   .clothing-plan-dialog {
     width: calc(100vw - 20px);
     max-height: calc(100dvh - 20px);

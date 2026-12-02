@@ -49,6 +49,7 @@ export interface UseGenerationFlowOptions {
   // 外部动作
   submit: (params: SubmitParams) => Promise<void>
   onLogin: () => void
+  onSubmitted?: () => void
   setNotice: (notice: GenerationNotice | null) => void
   setHistoryTask: (task: HistoryTask | null) => void
   setHistoryOpen: (open: boolean) => void
@@ -96,6 +97,7 @@ export function useGenerationFlow({
   enhancements,
   submit,
   onLogin,
+  onSubmitted,
   setNotice,
   setHistoryTask,
   setHistoryOpen,
@@ -242,11 +244,7 @@ export function useGenerationFlow({
       confirmedQuote,
       buildPayload,
       onAuthRequired: onLogin,
-      onSubmitted: () => {
-        if (hasRecipe && window.matchMedia('(max-width: 780px)').matches) {
-          document.querySelector('.result-workspace')?.scrollIntoView({ block: 'start' })
-        }
-      },
+      onSubmitted,
     })
   }
 

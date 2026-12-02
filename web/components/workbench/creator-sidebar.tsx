@@ -16,6 +16,7 @@ import { applyReverseText } from '@/lib/prompt-reverse'
 
 import type { GenerationModel } from '@/lib/contracts'
 import type { GenerationQuote } from '@/lib/credits'
+import { generalCreationExamples, type CreationExample } from '@/lib/creation-examples'
 import { modelCompatibilityIssue, type PublicImageModel } from '@/lib/generation-models'
 import { ModelCompatibilityNotice } from './model-compatibility-notice'
 
@@ -26,6 +27,7 @@ import { downscaleImageFiles } from '@/lib/image-file'
 
 import { AdvancedSettings } from './advanced-settings'
 import { BasicSettings } from './basic-settings'
+import { DescriptionExamplesMenu } from './description-examples-menu'
 import { GenerateBar } from './generate-bar'
 import type { CreditHelpNavigation } from '../generation-cost'
 import { PromptEditor } from './prompt-editor'
@@ -99,6 +101,7 @@ interface CreatorSidebarProps {
   onSetProductFiles: (files: CreationImage[]) => void
   onSetReferenceFiles: (files: CreationImage[]) => void
   onSetPrompt: (prompt: string) => void
+  onApplyExample?: (example: CreationExample) => void
   onSetRequirements: (requirements: string) => void
   onSetPlatform: (platform: string) => void
   onSetOutputLanguage: (language: string) => void
@@ -390,6 +393,16 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   }
                   helper={enhanceHelper}
                   enhanceLabel={promptEnhanceEnabled ? 'AI 优化' : '整理描述'}
+                  inlineAction={
+                    !prompt.trim() && props.onApplyExample ? (
+                      <DescriptionExamplesMenu
+                        examples={generalCreationExamples}
+                        disabled={isGenerating || isSubmitting}
+                        compact
+                        onApply={props.onApplyExample}
+                      />
+                    ) : undefined
+                  }
                   actions={
                     <>
                       {reverseUndo && (

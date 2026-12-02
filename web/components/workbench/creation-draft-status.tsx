@@ -1,8 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { Ellipsis, Trash2 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
+import { useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import type { DraftStatus } from './use-creation-draft'
+import styles from './creation-draft-status.module.css'
 
 export function CreationDraftStatus({
   status,
@@ -18,10 +21,13 @@ export function CreationDraftStatus({
   disabled?: boolean
 }) {
   const [confirming, setConfirming] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const confirmAfterClose = useRef(false)
+
   return (
     <>
       <span
-        className="library-count"
+        className={`library-count ${status === 'error' ? styles.error : styles.status}`}
         role="status"
         title={error || '文字、参数和素材仅保存在当前浏览器'}
       >
@@ -42,14 +48,46 @@ export function CreationDraftStatus({
           重试保存
         </button>
       )}
-      <button
-        type="button"
-        className="studio-secondary"
-        disabled={disabled || status === 'loading'}
-        onClick={() => setConfirming(true)}
-      >
-        清空草稿
-      </button>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <button
+            ref={menuTrigger}
+            type="button"
+            className={`studio-secondary ${styles.trigger}`}
+            aria-label="更多草稿操作"
+            title="更多草稿操作"
+            disabled={disabled || status === 'loading'}
+          >
+            <Ellipsis size={17} aria-hidden="true" />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            className={styles.menu}
+            align="end"
+            sideOffset={6}
+            collisionPadding={12}
+            onCloseAutoFocus={(event) => {
+              if (!confirmAfterClose.current) return
+              event.preventDefault()
+              confirmAfterClose.current = false
+              // Let the confirmation dialog capture the menu trigger as its return target.
+              menuTrigger.current?.focus({ preventScroll: true })
+              setConfirming(true)
+            }}
+          >
+            <DropdownMenu.Item
+              className={styles.clear}
+              onSelect={() => {
+                confirmAfterClose.current = true
+              }}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              清空草稿
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
       {confirming && (
         <ConfirmDialog
           title="清空当前草稿？"

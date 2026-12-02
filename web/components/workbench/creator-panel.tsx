@@ -40,7 +40,6 @@ interface CreatorPanelProps {
   isSubmitting: boolean
   isGenerating: boolean
   taskStatus?: string | null
-  dialog?: boolean
 }
 
 /** Shared inspector chrome. Collapsing hides the mounted editor so drafts and uploads survive. */
@@ -57,7 +56,6 @@ export function CreatorPanel({
   isSubmitting,
   isGenerating,
   taskStatus,
-  dialog = false,
 }: CreatorPanelProps) {
   const dock = usePanelDock({
     enabled: !!onSetSide,
@@ -65,7 +63,7 @@ export function CreatorPanel({
     side,
     onDock: onSetSide,
   })
-  const orb = useCreatorOrb({ panelRef: dock.panelRef, enabled: collapsed && !dialog, side })
+  const orb = useCreatorOrb({ panelRef: dock.panelRef, enabled: collapsed, side })
   const previousSide = useRef(side)
   useEffect(() => {
     if (collapsed || previousSide.current !== side) {
@@ -105,8 +103,6 @@ export function CreatorPanel({
       tabIndex={-1}
       className={`configuration-panel creator-sidebar ${className} ${dock.preview ? 'is-panel-dragging' : ''}`}
       aria-label="创作设置"
-      role={dialog ? 'dialog' : undefined}
-      aria-modal={dialog || undefined}
     >
       <div className="creator-panel-head">
         <button

@@ -3,22 +3,26 @@ import type { CommerceTaskType } from './contracts'
 export interface CreationExample {
   title: string
   prompt: string
+  preview?: { src: string; position?: string }
 }
-const generalExamples: CreationExample[] = [
+export const generalCreationExamples = [
   {
     title: '自然光静物',
     prompt:
       '一只透明玻璃花瓶与几枝白色雏菊，放在浅色木桌上。午后自然光从左侧窗户照入，柔和阴影，背景简洁，写实静物摄影，不出现文字。',
+    preview: { src: '/images/marketing/sunny/gallery/flower-still-life.webp', position: '50% 65%' },
   },
   {
     title: '手绘故事场景',
     prompt:
       '雨后的小镇书店，门口一只橘猫安静地看着水洼，窗内透出暖光。手绘插画风格，柔和色彩，细节丰富，营造安静温暖的氛围，不出现文字。',
+    preview: { src: '/images/marketing/sunny/gallery/little-art-shop.webp', position: '50% 60%' },
   },
   {
     title: '海报留白背景',
     prompt:
       '以蓝色海面和白色浪花为主题的简洁海报背景，俯视构图，阳光明亮。主体集中在画面下半部，上方保留干净留白，方便后续自行排版，不生成任何文字或标志。',
+    preview: { src: '/images/marketing/hero/coastal-creator-2x.webp', position: 'left center' },
   },
 ]
 const commerceExamples: Record<CommerceTaskType, CreationExample[]> = {
@@ -75,5 +79,5 @@ const commerceExamples: Record<CommerceTaskType, CreationExample[]> = {
 }
 
 export function creationExamples(mode: 'general' | 'commerce', task: CommerceTaskType) {
-  return mode === 'general' ? generalExamples : commerceExamples[task]
+  return mode === 'general' ? generalCreationExamples : commerceExamples[task]
 }

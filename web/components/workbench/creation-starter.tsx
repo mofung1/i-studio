@@ -1,7 +1,6 @@
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { DropdownMenu } from 'radix-ui'
-import { useRef } from 'react'
 import { CommerceExampleGallery } from '@/components/commerce-example-gallery'
 import {
   commerceRecipeUrl,
@@ -9,63 +8,14 @@ import {
   type CommerceRecipe,
 } from '@/lib/commerce-recipe'
 import type { CommerceTaskType } from '@/lib/contracts'
-import { creationExamples, type CreationExample } from '@/lib/creation-examples'
+import {
+  creationExamples,
+  generalCreationExamples,
+  type CreationExample,
+} from '@/lib/creation-examples'
 import { CommerceCasePreview } from './commerce-case-preview'
+import { DescriptionExamplesMenu } from './description-examples-menu'
 import { taskMeta } from './shared'
-
-function DescriptionExamplesMenu({
-  examples,
-  disabled,
-  onApply,
-}: {
-  examples: CreationExample[]
-  disabled?: boolean
-  onApply: (example: CreationExample) => void
-}) {
-  const applied = useRef(false)
-
-  return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="studio-secondary commerce-description-trigger"
-          disabled={disabled}
-        >
-          填入描述示例
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="commerce-description-menu"
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          onCloseAutoFocus={(event) => {
-            // The workbench moves focus to the editor after an example is applied.
-            if (applied.current) event.preventDefault()
-            applied.current = false
-          }}
-        >
-          {examples.map((example) => (
-            <DropdownMenu.Item
-              key={example.title}
-              className="commerce-description-option"
-              disabled={disabled}
-              onSelect={() => {
-                applied.current = true
-                onApply(example)
-              }}
-            >
-              {example.title}
-            </DropdownMenu.Item>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  )
-}
 
 export function CreationStarter({
   mode,
@@ -99,8 +49,6 @@ export function CreationStarter({
     )
   }
 
-  const examples = creationExamples(mode, task)
-
   if (mode === 'commerce') {
     const recipe = getCommerceRecipeForTask(task)
     const project = projectId ? new URLSearchParams({ projectId }) : undefined
@@ -129,7 +77,11 @@ export function CreationStarter({
               </Link>
             )}
             {canApply && (
-              <DescriptionExamplesMenu examples={examples} disabled={disabled} onApply={onApply} />
+              <DescriptionExamplesMenu
+                examples={creationExamples(mode, task)}
+                disabled={disabled}
+                onApply={onApply}
+              />
             )}
           </div>
         )}
@@ -138,7 +90,7 @@ export function CreationStarter({
   }
 
   return (
-    <section className="creation-starter" aria-label="创作入门">
+    <section className="creation-starter creation-starter-general" aria-label="创作入门">
       <h2>{canApply ? '从一个想法开始' : '继续完善这次创作'}</h2>
       <p className="creation-starter-lead">
         {canApply
@@ -146,21 +98,33 @@ export function CreationStarter({
           : '描述可继续编辑，也可以按需添加参考图片；准备好后再确认参数与积分。'}
       </p>
       {canApply && (
-        <div className="creation-example-list" aria-label="描述示例">
-          {examples.map((example) => (
+        <div className="creation-example-list" role="group" aria-label="描述示例">
+          {generalCreationExamples.map((example) => (
             <button
               key={example.title}
               type="button"
+              aria-label={`填入描述 ${example.title}`}
               disabled={disabled}
               onClick={() => onApply(example)}
             >
-              <span>{example.title}</span>
-              <ArrowUpRight size={16} aria-hidden="true" />
+              <span className="creation-example-art">
+                <Image
+                  src={example.preview.src}
+                  alt=""
+                  fill
+                  sizes="(max-width: 1080px) 134px, 196px"
+                  style={{ objectPosition: example.preview.position }}
+                />
+              </span>
+              <span className="creation-example-label">
+                <strong>{example.title}</strong>
+                <span>填入描述</span>
+              </span>
             </button>
           ))}
         </div>
       )}
-      {canApply && <p className="creation-starter-note">点击示例只填入描述，确认后再生成。</p>}
+      {canApply && <p className="creation-starter-note">图片为风格示意，填入描述后可继续编辑。</p>}
     </section>
   )
 }

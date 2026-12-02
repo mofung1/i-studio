@@ -10,6 +10,7 @@ import { AccountMenu } from '@/components/account-menu'
 import type { CommerceTaskType } from '@/lib/contracts'
 
 import { taskMeta, type WorkbenchMode } from './shared'
+import { commercePanelIds, type CommerceMobileView } from './use-commerce-mobile-view'
 
 interface WorkbenchHeaderProps {
   collectionTools?: ReactNode
@@ -18,6 +19,11 @@ interface WorkbenchHeaderProps {
   projectId?: string | null
   panelOpen: boolean
   jumpToSettings?: boolean
+  commerceView?: {
+    view: CommerceMobileView
+    resultLabel: string
+    onChange: (view: CommerceMobileView, focusPanel?: boolean) => void
+  }
   onShowDetails: () => void
   historyOpen: boolean
   onToggleHistory: () => void
@@ -32,6 +38,7 @@ export function WorkbenchHeader({
   projectId,
   panelOpen,
   jumpToSettings = false,
+  commerceView,
   historyOpen,
   onShowDetails,
   onToggleHistory,
@@ -90,7 +97,16 @@ export function WorkbenchHeader({
           历史记录
         </button>
         {jumpToSettings ? (
-          <a className="panel-toggle" href="#creation-settings">
+          <a
+            className="panel-toggle"
+            href={`#${commercePanelIds.create}`}
+            onClick={(event) => {
+              if (!commerceView || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+                return
+              event.preventDefault()
+              commerceView.onChange('create', true)
+            }}
+          >
             <SlidersHorizontal size={16} aria-hidden="true" />
             跳到创作设置
           </a>
@@ -111,6 +127,26 @@ export function WorkbenchHeader({
         <ThemeToggle />
         <AccountMenu />
       </div>
+      {commerceView && (
+        <div className="commerce-view-switch" role="group" aria-label="电商工作区视图">
+          <button
+            type="button"
+            aria-controls={commercePanelIds.create}
+            aria-pressed={commerceView.view === 'create'}
+            onClick={() => commerceView.onChange('create')}
+          >
+            创作
+          </button>
+          <button
+            type="button"
+            aria-controls={commercePanelIds.results}
+            aria-pressed={commerceView.view === 'results'}
+            onClick={() => commerceView.onChange('results')}
+          >
+            {commerceView.resultLabel}
+          </button>
+        </div>
+      )}
     </header>
   )
 }

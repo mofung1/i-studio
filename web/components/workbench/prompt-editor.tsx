@@ -30,6 +30,7 @@ interface PromptEditorProps {
   compact?: boolean
   collapsed?: boolean
   actions?: ReactNode
+  inlineAction?: ReactNode
   draftStatus?: DraftStatus
   draftError?: string
   onRetryDraft?: () => Promise<void>
@@ -192,6 +193,7 @@ export function PromptEditor({
   compact = false,
   collapsed = false,
   actions,
+  inlineAction,
   draftStatus,
   draftError,
   onRetryDraft,
@@ -310,9 +312,12 @@ export function PromptEditor({
     </span>
   )
   const note = error || (blockedHint && enhanceDisabledReason)
-  const toolbar = (
+  const toolbar = (extraAction?: ReactNode) => (
     <div className={styles.toolbar}>
-      <div className={styles.secondaryActions}>{actions}</div>
+      <div className={styles.secondaryActions}>
+        {extraAction}
+        {actions}
+      </div>
       <div className={styles.primaryActions}>
         {previousValue !== null && (
           <button
@@ -423,7 +428,7 @@ export function PromptEditor({
         />
         {!expanded && (
           <>
-            {toolbar}
+            {toolbar(inlineAction)}
             {feedback}
           </>
         )}
@@ -447,7 +452,7 @@ export function PromptEditor({
           }
           footer={
             <>
-              {toolbar}
+              {toolbar()}
               {feedback}
               <p
                 className={`${styles.note}${draftStatus === 'error' ? ` ${styles.error}` : ''}`}
