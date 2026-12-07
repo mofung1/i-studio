@@ -9,7 +9,7 @@ import {
 import { loadProtectedImage } from '@/components/authenticated-image'
 
 import { RotateCcw, ScanText, X } from 'lucide-react'
-import { Fragment, memo, useEffect, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, memo, useEffect, useState, type ReactNode } from 'react'
 import { CreatorPanel } from './creator-panel'
 import { usePromptReverse } from '@/components/prompt-reverse-provider'
 import { applyReverseText } from '@/lib/prompt-reverse'
@@ -51,7 +51,6 @@ import noticeStyles from '../inspiration-template.module.css'
 
 interface CreatorSidebarProps {
   mode: WorkbenchMode
-  settingsRef?: Ref<HTMLDivElement>
   recipeTitle?: string
   templateNotice?: ReactNode
   templateBlockedReason?: string
@@ -79,7 +78,6 @@ interface CreatorSidebarProps {
   moduleCounts: Record<string, number>
   recreateStrength: 'style' | 'high'
   enhancements: string[]
-  count: number
   model: GenerationModel
   aspectRatio: string
   resolution: string
@@ -98,6 +96,7 @@ interface CreatorSidebarProps {
   isSubmitting: boolean
   isGenerating: boolean
   generationStatus: string | null
+  hasDeliveredImages: boolean
   onSetProductFiles: (files: CreationImage[]) => void
   onSetReferenceFiles: (files: CreationImage[]) => void
   onSetPrompt: (prompt: string) => void
@@ -112,7 +111,6 @@ interface CreatorSidebarProps {
   onSetRecreateStrength: (strength: 'style' | 'high') => void
   onSetEnhancements: (enhancements: string[]) => void
   onSetCount: (count: number) => void
-  onSetModel: (model: GenerationModel) => void
   onSetAspectRatio: (ratio: string) => void
   onSetResolution: (resolution: string) => void
   onCloseSheet: () => void
@@ -130,7 +128,7 @@ const ASSET_LABELS: Record<CommerceTaskType, string> = {
 }
 
 /**
- * 创作控制区。画面参数可按需展开，生成按钮固定在面板底部。
+ * 创作控制区。常用生成参数直接显示，生成按钮固定在面板底部。
  */
 export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebarProps) {
   const {
@@ -150,7 +148,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     moduleCounts,
     recreateStrength,
     enhancements,
-    count,
     model,
     aspectRatio,
     resolution,
@@ -173,7 +170,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     onSetRecreateStrength,
     onSetEnhancements,
     onSetCount,
-    onSetModel,
     onSetAspectRatio,
     onSetResolution,
     onCloseSheet,
@@ -214,7 +210,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
   const assetFiles = isGeneral ? referenceFiles : productFiles
   const maxFiles = referenceLimit(mode, task)
   const needsSingleReference = !isGeneral && task === 'viral-recreate'
-  const outputSummary = expectedCount > 0 ? `${expectedCount} 张` : '未选模块'
 
   // 主图 / 详情页是按模块成套产出的，把用户选中的模块（含张数）交给 AI，
   // 否则详情页只能拿到一段与详情页无关的通用商品图描述。
@@ -300,8 +295,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     <BasicSettings
       mode={mode}
       task={task}
+      moduleMode={moduleMode}
       resolution={resolution}
-      count={count}
+      expectedCount={expectedCount}
       imageEndpoints={props.imageEndpoints}
       modelsLoading={props.modelsLoading}
       modelsError={props.modelsError}
@@ -311,7 +307,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       onSetResolution={onSetResolution}
       onSetCount={onSetCount}
       aspectRatio={aspectRatio}
-      outputSummary={outputSummary}
       platform={platform}
       onSetPlatform={onSetPlatform}
       outputLanguage={outputLanguage}
@@ -327,6 +322,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
   return (
     <CreatorPanel
       className={isGeneral ? 'general-composer' : 'commerce-settings'}
+      title={isGeneral ? undefined : props.title}
       side={props.configSide ?? 'left'}
       collapsed={!!props.configCollapsed}
       onSetSide={props.onSetConfigSide}
@@ -340,9 +336,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       isSubmitting={isSubmitting}
       isGenerating={isGenerating}
       taskStatus={props.generationStatus}
+      hasDeliveredImages={props.hasDeliveredImages}
     >
       <div
-        ref={props.settingsRef}
         id="creation-settings-body"
         className="configuration-scroll"
         hidden={Boolean(props.configCollapsed)}
@@ -369,8 +365,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
           )}
           {isGeneral ? (
             <div className="composer-input-grid">
-              <fieldset className="form-section config-card config-card-prompt">
-                <legend className="sr-only">画面描述</legend>
+              <div className="form-section config-card config-card-prompt">
                 <PromptEditor
                   draftStatus={props.draftStatus}
                   draftError={props.draftError}
@@ -483,7 +478,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   compact
                   collapsed={props.configCollapsed}
                 />
-              </fieldset>
+              </div>
               <div className="composer-media" aria-label="参考图片">
                 <div className="composer-media-heading">
                   <span>参考图片</span>
@@ -563,19 +558,33 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
             </fieldset>
           )}
 
-          {props.recipeTitle && parameterSettings}
+          {isGeneral ? (
+            <div className="composer-control-row">{parameterSettings}</div>
+          ) : (
+            parameterSettings
+          )}
 
-          <SettingsGroup>
-            {recipeSettingsCollapsible && (
-              <summary className="recipe-settings-summary">
-                调整套图设置
-                {(compatibilityIssue || props.modelsError || aiEnabled === false) &&
-                  '（查看模型设置）'}
-              </summary>
-            )}
-            {!isGeneral && (
-              <fieldset className="form-section config-card config-card-prompt">
-                <legend className="sr-only">{requirementsLabel}</legend>
+          {!isGeneral && (
+            <SettingsGroup>
+              {recipeSettingsCollapsible && (
+                <summary className="recipe-settings-summary">
+                  调整套图设置
+                  {(compatibilityIssue || props.modelsError || aiEnabled === false) &&
+                    '（查看模型设置）'}
+                </summary>
+              )}
+              <div className="commerce-form-settings">
+                <AdvancedSettings
+                  task={task}
+                  moduleMode={moduleMode}
+                  moduleCounts={moduleCounts}
+                  recreateStrength={recreateStrength}
+                  enhancements={enhancements}
+                  onSetModuleMode={onSetModuleMode}
+                  onSetModuleCounts={onSetModuleCounts}
+                  onSetRecreateStrength={onSetRecreateStrength}
+                  onSetEnhancements={onSetEnhancements}
+                />
                 <PromptEditor
                   draftStatus={props.draftStatus}
                   draftError={props.draftError}
@@ -583,7 +592,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   value={requirements}
                   onChange={onSetRequirements}
                   ariaLabel={requirementsLabel}
-                  maxLength={task === 'product-main' || task === 'detail-page' ? 2000 : 1000}
+                  maxLength={usesModules ? 2000 : 1000}
                   placeholder={requirementsPlaceholder}
                   enhance={async (value) =>
                     promptEnhanceEnabled
@@ -600,41 +609,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   }
                   helper={enhanceHelper}
                 />
-              </fieldset>
-            )}
-
-            <div className="composer-control-row">
-              {!props.recipeTitle && parameterSettings}
-
-              {!isGeneral && (
-                <AdvancedSettings
-                  style={style}
-                  onSetStyle={onSetStyle}
-                  imageEndpoints={props.imageEndpoints}
-                  endpointId={props.endpointId}
-                  onSetEndpoint={props.onSetEndpoint}
-                  mode={mode}
-                  task={task}
-                  referenceStrength={referenceStrength}
-                  resolution={resolution}
-                  count={count}
-                  model={model}
-                  moduleMode={moduleMode}
-                  moduleCounts={moduleCounts}
-                  recreateStrength={recreateStrength}
-                  enhancements={enhancements}
-                  onSetReferenceStrength={onSetReferenceStrength}
-                  onSetResolution={onSetResolution}
-                  onSetCount={onSetCount}
-                  onSetModel={onSetModel}
-                  onSetModuleMode={onSetModuleMode}
-                  onSetModuleCounts={onSetModuleCounts}
-                  onSetRecreateStrength={onSetRecreateStrength}
-                  onSetEnhancements={onSetEnhancements}
-                />
-              )}
-            </div>
-          </SettingsGroup>
+              </div>
+            </SettingsGroup>
+          )}
           {isGeneral && notice && (
             <p className={`form-notice ${notice.kind}`} role="status">
               {notice.message}
@@ -653,6 +630,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       <GenerateBar
         modelId={props.endpointId}
         title={title}
+        buttonLabel={isGeneral ? `生成 ${expectedCount} 张` : undefined}
         expectedCount={expectedCount}
         aspectRatio={aspectRatio}
         resolution={resolution}

@@ -39,7 +39,6 @@ export function EditorialHero() {
                   </span>
                 ))}
               </h1>
-              {/* Only glyphs inside the photo change ink; the heading never masks the artwork. */}
               <div className="editorial-hero-title-ink" data-hero-ink aria-hidden="true">
                 {titleLines.map((line) => (
                   <span className="editorial-hero-title-line" key={line}>
@@ -59,7 +58,7 @@ export function EditorialHero() {
                 </Link>
                 <Link
                   className="marketing-button marketing-button-secondary"
-                  href="/studio?mode=commerce&task=product-main"
+                  href={studioToolUrl('commerce', 'product-main')}
                 >
                   制作商品图
                 </Link>

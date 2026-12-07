@@ -1,0 +1,78 @@
+.artwork {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 140px;
+  max-height: 44dvh;
+  aspect-ratio: 1.13;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+
+.artwork > :is(img, :global(.auth-image-loading), :global(.auth-image-failed)) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.zoomButton {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 8px;
+  inset-block-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--foreground);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.libraryDetails > :is(p, dl) {
+  margin-block: 0;
+}
+
+.libraryDetails :global(.library-parameters) {
+  gap: 0;
+}
+
+.libraryDetails :global(.library-parameters) > div {
+  gap: 6px 12px;
+  padding: 7px 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.libraryDetails :global(dd.asset-tags) {
+  justify-content: flex-end;
+  margin-block: 0;
+}
+
+.batchThumbnails {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--library-gap);
+}
+
+.batchThumbnails > :global(.asset-cover) {
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

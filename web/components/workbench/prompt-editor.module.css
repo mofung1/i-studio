@@ -1,4 +1,7 @@
 .editor {
+  display: flex;
+  flex: var(--prompt-editor-flex, none);
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -16,6 +19,10 @@
 
 .compact {
   --prompt-min-height: clamp(128px, calc(30dvh - 90px), 180px);
+  --prompt-editor-flex: 1 0 auto;
+  --prompt-input-flex: 1 0 0;
+  --prompt-max-height: none;
+  --prompt-surface: var(--surface-subtle);
 }
 
 .compact:has(textarea:focus-visible) {
@@ -141,7 +148,7 @@
   border-radius: 0;
   outline: none;
   color: var(--foreground);
-  background: var(--surface);
+  background: var(--prompt-surface, var(--surface));
   font-family: inherit;
   font-size: 15px;
   font-weight: 400;
@@ -155,8 +162,9 @@
 }
 
 .editor textarea.input {
+  flex: var(--prompt-input-flex, none);
   min-height: var(--prompt-min-height, 220px);
-  max-height: 360px;
+  max-height: var(--prompt-max-height, 360px);
 }
 
 .editor textarea.input:hover,
@@ -165,7 +173,7 @@
 .dialog textarea.dialogInput:focus {
   border: 0;
   outline: none;
-  background: var(--surface);
+  background: var(--prompt-surface, var(--surface));
   box-shadow: none;
 }
 

@@ -77,16 +77,6 @@
   overflow: auto;
   background: var(--app-background);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .studio-shell > .studio-content {
-    animation: studio-content-in var(--motion-content) var(--motion-ease-out);
-  }
-}
-@keyframes studio-content-in {
-  from {
-    opacity: 0.82;
-  }
-}
 .studio-back-to-top {
   position: fixed;
   z-index: 20;
@@ -197,35 +187,6 @@
   box-shadow: var(--shadow-panel);
 }
 
-.studio-page-skeleton {
-  height: 100dvh;
-  min-height: 0;
-  padding: var(--layout-padding);
-  grid-template-columns: var(--studio-rail) minmax(0, 1fr);
-  grid-template-rows: var(--studio-header) minmax(0, 1fr);
-  gap: var(--layout-gap);
-  background: var(--app-background);
-}
-.studio-page-skeleton-rail,
-.studio-page-skeleton-topbar {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sidebar);
-  box-shadow: var(--shadow-panel);
-}
-.studio-page-skeleton-rail {
-  grid-row: 1 / -1;
-  padding: 24px 18px;
-}
-.studio-page-skeleton-topbar {
-  height: auto;
-  border-radius: var(--radius-header);
-}
-.studio-page-skeleton-content {
-  min-height: 0;
-  overflow: hidden;
-  padding: 24px;
-}
-
 @media (max-width: 780px) {
   .studio-shell {
     height: auto;
@@ -238,9 +199,6 @@
     min-height: 0;
     padding: 12px;
     border-radius: var(--radius-sidebar);
-  }
-  .workbench-shell.mode-general[aria-busy='true'] > .workbench-rail {
-    min-height: 58px;
   }
   .studio-shell .studio-topbar,
   .workbench-shell .workbench-nav {
@@ -298,32 +256,14 @@
     background: transparent;
     box-shadow: none;
   }
-  .studio-page-skeleton {
-    height: auto;
-    min-height: 100dvh;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  .studio-page-skeleton-rail {
-    grid-row: auto;
-    border-radius: var(--radius-sidebar);
-  }
-  .studio-page-skeleton-topbar {
-    grid-column: 1;
-    height: 60px;
-  }
-  .studio-page-skeleton-content {
-    grid-column: 1;
-    padding: 18px 6px;
-  }
 }
 
 /* The responsive commerce switch retains the mounted editor and result workspace. */
-.commerce-view-switch {
+.workbench-view-switch {
   display: none;
 }
 @media (max-width: 780px) {
-  .commerce-view-switch {
+  .workbench-view-switch {
     display: grid;
     flex-basis: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -332,7 +272,7 @@
     border-radius: var(--radius-control);
     background: var(--surface-subtle);
   }
-  .commerce-view-switch button {
+  .workbench-view-switch button {
     min-height: 44px;
     padding: 4px 8px;
     border: 1px solid transparent;
@@ -342,30 +282,29 @@
     font-size: var(--text-small);
     cursor: pointer;
   }
-  .commerce-view-switch button[aria-pressed='true'] {
+  .workbench-view-switch button[aria-pressed='true'] {
     border-color: var(--border);
     background: var(--surface);
     color: var(--foreground);
     font-weight: 600;
   }
-  .commerce-view-switch button:focus-visible {
+  .workbench-view-switch button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
-  .workbench-shell[data-mobile-commerce-view='create'] > .result-workspace,
-  .workbench-shell[data-mobile-commerce-view='create']
+  .workbench-shell[data-mobile-view='create'] > .result-workspace,
+  .workbench-shell[data-mobile-view='create']
     > .result-workspace
-    > :is(.result-head, .form-notice, .result-layout) {
+    > :is(.result-head, .form-notice, .result-layout, .result-delivery) {
     display: none;
   }
   /* The history drawer is available from the editor even when the result canvas is hidden. */
-  .workbench-shell[data-mobile-commerce-view='create']
-    > .result-workspace:has(> .history-drawer.is-open) {
+  .workbench-shell[data-mobile-view='create'] > .result-workspace:has(> .history-drawer.is-open) {
     display: contents;
   }
 }
 @media (max-width: 780px) and (prefers-reduced-motion: no-preference) {
-  .commerce-view-switch button {
+  .workbench-view-switch button {
     transition:
       background-color var(--motion-feedback) var(--motion-ease-out),
       color var(--motion-feedback) var(--motion-ease-out),
@@ -704,7 +643,6 @@ html[data-theme='dark'] .studio-inspiration .inspire-gallery-head {
     gap: 4px;
     padding: 0;
   }
-  .workbench-rail .workbench-rail-nav:has(.studio-task-nav:not([hidden])),
   .workbench-rail.is-navigation-open .workbench-rail-nav {
     display: flex;
     flex-wrap: wrap;
@@ -720,62 +658,6 @@ html[data-theme='dark'] .studio-inspiration .inspire-gallery-head {
     gap: 10px;
     padding: 10px 12px;
     font-size: 14px;
-  }
-  .workbench-rail.is-navigation-open .workbench-rail-nav:has(> .studio-commerce-toggle) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 4px 2px;
-    max-height: 66dvh;
-    padding-bottom: 3px;
-    overflow: auto;
-  }
-  .workbench-rail.is-navigation-open
-    .workbench-rail-nav:has(> .studio-commerce-toggle)
-    > :is(a, button):not(.studio-commerce-toggle) {
-    gap: 5px;
-    padding-inline: 7px;
-    font-size: var(--text-caption);
-  }
-  .workbench-rail.is-navigation-open .workbench-rail-nav > .studio-commerce-toggle {
-    grid-column: 1 / -1;
-    margin-top: 2px;
-    gap: 9px;
-    padding-inline: 9px;
-  }
-  .workbench-rail.is-navigation-open .studio-task-nav {
-    grid-column: 1 / -1;
-    margin: -3px 1px 4px;
-  }
-  .workbench-rail .studio-task-nav :is(a, button) {
-    min-height: 44px;
-    padding-inline: 10px;
-    font-size: var(--text-ui);
-  }
-  .workbench-rail:not(.is-navigation-open) .studio-task-nav {
-    flex: 0 0 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    margin: 4px 0 0;
-    padding: 6px 0 0;
-    border: 0;
-    border-top: 1px solid var(--border-soft);
-    border-radius: 0;
-    background: transparent;
-  }
-  .workbench-rail:not(.is-navigation-open) .studio-task-nav :is(a, button) {
-    justify-content: center;
-    padding-inline: 4px;
-    font-size: var(--text-small);
-  }
-  .workbench-rail:not(.is-navigation-open) .studio-task-nav svg {
-    display: none;
-  }
-  .workbench-rail:not(.is-navigation-open)
-    .studio-task-nav
-    :is([aria-pressed='true'], [aria-current='page']) {
-    border-color: transparent;
-    background: var(--control-hover);
   }
   .workbench-rail .studio-rail-footer {
     display: none;

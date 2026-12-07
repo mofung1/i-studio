@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WorkbenchRail } from './workbench/workbench-rail'
+import { CommerceToolStrip } from './workbench/commerce-tool-strip'
 import { AccountMenu } from './account-menu'
 import { WorkbenchHeader } from './workbench/workbench-header'
 import { CreatorPanel } from './workbench/creator-panel'
@@ -10,6 +11,7 @@ import { CreationDraftStatus } from './workbench/creation-draft-status'
 import { CreationStarter } from './workbench/creation-starter'
 import CommercePage from '@/app/commerce/page'
 import LegacyHomePage from '@/app/home/page'
+import PromptsPage from '@/app/prompts/page'
 import { getCommerceRecipeForTask } from '@/lib/commerce-recipe'
 
 const { redirect } = vi.hoisted(() => ({
@@ -90,7 +92,7 @@ it('confirms draft clearing from the overflow menu and returns focus on cancella
   }
 })
 
-it('retains the project in the default product tool, other tools and workbench header', async () => {
+it('retains the project in the commerce entry and workbench header', async () => {
   const projectId = '商品项目 & 01'
   await act(async () => root.render(<WorkbenchRail section="general" projectId={projectId} />))
   const entry = new URL(host.querySelector<HTMLAnchorElement>('[aria-label="电商工具"]')!.href)
@@ -101,30 +103,17 @@ it('retains the project in the default product tool, other tools and workbench h
     projectId,
   })
 
-  await act(async () =>
-    root.render(<WorkbenchRail section="commerce" task="product-main" projectId={projectId} />),
+  await act(async () => root.render(<WorkbenchRail section="commerce" projectId={projectId} />))
+  expect(host.querySelector('#studio-navigation [aria-current="page"]')?.textContent).toBe(
+    '电商工具',
   )
-  const subnav = host.querySelector('[aria-label="电商任务"]')!
-  const tools = [...subnav.querySelectorAll<HTMLAnchorElement>('a')]
-  expect(tools).toHaveLength(5)
-  const currentTool = subnav.querySelector('[aria-current="page"]')
-  expect(currentTool?.getAttribute('aria-label')).toBe('商品主图')
-  expect(subnav.querySelectorAll('.studio-task-current-icon')).toHaveLength(1)
-  expect(currentTool?.querySelector('.studio-task-current-icon')?.getAttribute('aria-hidden')).toBe(
-    'true',
-  )
-  for (const tool of tools) expect(new URL(tool.href).searchParams.get('projectId')).toBe(projectId)
-  const clothing = new URL(
-    subnav.querySelector<HTMLAnchorElement>('a[aria-label="服装组图"]')!.href,
-  )
-  expect(clothing.searchParams.get('task')).toBe('clothing-set')
 
   await act(async () =>
     root.render(
       <WorkbenchHeader
         mode="commerce"
         task="clothing-set"
-        projectId={clothing.searchParams.get('projectId')}
+        projectId={projectId}
         panelOpen={false}
         historyOpen={false}
         onShowDetails={() => {}}
@@ -143,42 +132,35 @@ it('retains the project in the default product tool, other tools and workbench h
   expect(projectLink.textContent).toBe('当前项目')
 })
 
-it('opens product main and toggles the children without changing the current tool or closing mobile navigation', async () => {
+it('enters commerce from the rail and switches individual tools in the top strip', async () => {
   const changeTask = vi.fn()
-  const parentButton = () => host.querySelector<HTMLButtonElement>('button[aria-label="电商工具"]')!
+  const commerceEntry = () =>
+    host.querySelector<HTMLButtonElement>('#studio-navigation button[aria-label="电商工具"]')!
   await act(async () => root.render(<WorkbenchRail section="general" onChangeTask={changeTask} />))
-  await act(async () => parentButton().click())
+  await act(async () => commerceEntry().click())
   expect(changeTask).toHaveBeenCalledExactlyOnceWith('product-main')
 
   await act(async () =>
-    root.render(<WorkbenchRail section="commerce" task="detail-page" onChangeTask={changeTask} />),
+    root.render(
+      <>
+        <WorkbenchRail section="commerce" onChangeTask={changeTask} />
+        <CommerceToolStrip task="detail-page" onChangeTask={changeTask} />
+      </>,
+    ),
   )
-  const toggle = host.querySelector<HTMLButtonElement>('.studio-mobile-navigation-toggle')!
-  const parent = parentButton()
-  const subnav = document.getElementById(parent.getAttribute('aria-controls')!)!
-  expect(parent.getAttribute('aria-expanded')).toBe('true')
-  expect(subnav.hidden).toBe(false)
-  await act(async () => toggle.click())
-  await act(async () => {
-    parent.focus()
-    parent.click()
-  })
+  expect(commerceEntry().getAttribute('aria-pressed')).toBe('true')
+  expect(commerceEntry().hasAttribute('aria-expanded')).toBe(false)
+  expect(host.querySelector('#studio-navigation [aria-label="电商任务"]')).toBeNull()
+  await act(async () => commerceEntry().click())
   expect(changeTask).toHaveBeenCalledTimes(1)
-  expect(toggle.getAttribute('aria-expanded')).toBe('true')
-  expect(parent.getAttribute('aria-expanded')).toBe('false')
-  expect(document.activeElement).toBe(parent)
-  expect(subnav.hidden).toBe(true)
-  await act(async () => parent.click())
-  expect(parent.getAttribute('aria-expanded')).toBe('true')
-  expect(subnav.hidden).toBe(false)
-  expect(subnav.querySelectorAll('button')).toHaveLength(5)
-  expect(subnav.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('商品详情')
 
-  const retouch = subnav.querySelector<HTMLButtonElement>('button[aria-label="产品精修"]')!
+  const strip = host.querySelector('[aria-label="选择电商工具"]')!
+  const tools = [...strip.querySelectorAll('button')]
+  expect(tools).toHaveLength(5)
+  expect(strip.querySelector('[aria-pressed="true"] strong')?.textContent).toBe('商品详情')
+  const retouch = tools.find((tool) => tool.querySelector('strong')?.textContent === '产品精修')!
   await act(async () => retouch.click())
   expect(changeTask).toHaveBeenLastCalledWith('product-retouch')
-  expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(document.activeElement).toBe(toggle)
 })
 
 it('redirects the retired commerce page to product main with its existing project context', async () => {
@@ -205,6 +187,16 @@ it('redirects the retired homepage to the AI image workbench and exposes it firs
   expect(host.querySelector('.workbench-rail-brand a')?.getAttribute('href')).toBe(destination)
 })
 
+it.each([
+  [undefined, '/assets?view=prompts'],
+  ['preset', '/assets?view=prompts&kind=preset'],
+] as const)(
+  'redirects old prompt library links to the matching asset view (%s)',
+  async (kind, target) => {
+    await expect(PromptsPage({ searchParams: Promise.resolve({ kind }) })).rejects.toThrow(target)
+    expect(redirect).toHaveBeenLastCalledWith(target)
+  },
+)
 it.each(['assets', 'history'] as const)(
   'offers a new creation from the %s sidebar',
   async (section) => {
@@ -214,6 +206,7 @@ it.each(['assets', 'history'] as const)(
     expect(host.querySelector('a[aria-current="page"]')?.getAttribute('aria-label')).toBe(
       '我的资产',
     )
+    expect(host.querySelector('#studio-navigation [aria-label="我的提示词"]')).toBeNull()
   },
 )
 it('links to the focusable settings region on mobile and keeps the desktop disclosure', async () => {
@@ -226,7 +219,7 @@ it('links to the focusable settings region on mobile and keeps the desktop discl
         task="product-main"
         panelOpen
         jumpToSettings={jumpToSettings}
-        commerceView={
+        mobileView={
           jumpToSettings
             ? { view: 'results', resultLabel: '效果示例', onChange: changeView }
             : undefined
@@ -342,16 +335,17 @@ it.each([
     }
   },
 )
-it('closes mobile navigation after switching a task or pressing Escape and returns focus to the toggle', async () => {
+it('closes mobile navigation after selecting an entry or pressing Escape and returns focus', async () => {
   const changeTask = vi.fn()
-  await act(async () =>
-    root.render(<WorkbenchRail section="commerce" task="product-main" onChangeTask={changeTask} />),
-  )
+  await act(async () => root.render(<WorkbenchRail section="general" onChangeTask={changeTask} />))
   const toggle = host.querySelector<HTMLButtonElement>('.studio-mobile-navigation-toggle')!
   await act(async () => toggle.click())
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
-  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="商品详情"]')!.click())
-  expect(changeTask).toHaveBeenCalledExactlyOnceWith('detail-page')
+  const commerceEntry = host.querySelector<HTMLButtonElement>(
+    '#studio-navigation button[aria-label="电商工具"]',
+  )!
+  await act(async () => commerceEntry.click())
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith('product-main')
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(document.activeElement).toBe(toggle)
   await act(async () => toggle.click())

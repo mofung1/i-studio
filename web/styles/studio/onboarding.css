@@ -208,16 +208,6 @@
   }
 }
 @media (max-width: 780px) {
-  .mode-general
-    .result-workspace:has(.result-layout:not(.has-recent-history) .creation-starter-general) {
-    display: contents;
-  }
-  .mode-general
-    .result-workspace:has(.result-layout:not(.has-recent-history) .creation-starter-general)
-    > :is(.result-head, .result-layout),
-  .mode-general .result-empty:has(.creation-starter-general) {
-    display: none;
-  }
   .result-empty:has(.creation-starter) {
     min-height: 0;
     padding: 28px 16px;

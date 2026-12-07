@@ -58,7 +58,6 @@ export function CreationStarter({
         className="creation-starter creation-starter-commerce"
         aria-label={`${taskMeta[task].title}效果示例`}
       >
-        <h2>效果示例</h2>
         <CommerceCasePreview task={task} />
         {(recipeHref || canApply) && (
           <div className="commerce-starter-actions">
@@ -91,12 +90,8 @@ export function CreationStarter({
 
   return (
     <section className="creation-starter creation-starter-general" aria-label="创作入门">
-      <h2>{canApply ? '从一个想法开始' : '继续完善这次创作'}</h2>
-      <p className="creation-starter-lead">
-        {canApply
-          ? '写下主体、场景和风格，也可以从下面的描述示例开始。'
-          : '描述可继续编辑，也可以按需添加参考图片；准备好后再确认参数与积分。'}
-      </p>
+      <h2>生成后在这里查看成片</h2>
+      {canApply && <p className="creation-starter-lead">填写画面描述，或选一条示例带入创作。</p>}
       {canApply && (
         <div className="creation-example-list" role="group" aria-label="描述示例">
           {generalCreationExamples.map((example) => (

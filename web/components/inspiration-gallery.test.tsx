@@ -108,6 +108,29 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('updates the wide page preview and its direct handoff when another card is selected', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  state = {
+    ...state,
+    prompts: [
+      fixture,
+      { ...fixture, id: 'second-template', title: '玻璃温室', prompt: '温室中的橄榄树' },
+    ],
+    total: 2,
+  }
+  await act(async () => root.render(<InspirationGallery pageActions={<div />} />))
+  const panel = host.querySelector('aside[aria-labelledby="inspiration-preview-title"]')!
+  expect(panel.textContent).toContain(fixture.prompt)
+  const card = button('查看玻璃温室的提示词')
+  await act(async () => card.click())
+  expect(card.getAttribute('aria-pressed')).toBe('true')
+  expect(panel.textContent).toContain('温室中的橄榄树')
+  expect(panel.querySelector('a.studio-primary')?.getAttribute('href')).toBe(
+    '/studio?mode=general&inspirationId=second-template',
+  )
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+})
+
 it('opens the detail from the card artwork or title and restores focus on close', async () => {
   await render()
   const card = host.querySelector('article')!

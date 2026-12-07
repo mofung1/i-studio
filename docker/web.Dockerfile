@@ -3,9 +3,9 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY web ./
-ARG NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:44000
+ARG NEXT_PUBLIC_API_BASE_URL=
 ARG ADMIN_INTERNAL_BASE_URL=http://admin:8080
 ARG API_INTERNAL_BASE_URL=http://api:4000
 ARG NEXT_PUBLIC_SITE_URL=

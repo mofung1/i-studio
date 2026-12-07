@@ -1,4 +1,5 @@
-import { PersonalPromptLibrary } from '@/components/personal-prompt-library'
+import { redirect } from 'next/navigation'
+import { personalPromptLibraryUrl } from '@/lib/studio-navigation'
 
 export default async function PromptsPage({
   searchParams,
@@ -6,5 +7,5 @@ export default async function PromptsPage({
   searchParams: Promise<{ kind?: string }>
 }) {
   const { kind } = await searchParams
-  return <PersonalPromptLibrary kind={kind === 'preset' ? 'preset' : 'prompt'} />
+  redirect(personalPromptLibraryUrl(kind === 'preset' ? 'preset' : 'prompt'))
 }

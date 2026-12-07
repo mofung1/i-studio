@@ -16,6 +16,8 @@ export function ProductMaskEditor({
   modelId,
   modelName,
   submissionError,
+  inline = false,
+  hidden = false,
   onSubmit,
   onClose,
 }: {
@@ -23,6 +25,8 @@ export function ProductMaskEditor({
   modelId: string
   modelName: string
   submissionError?: string
+  inline?: boolean
+  hidden?: boolean
   onSubmit: (mask: File, instructions: string) => Promise<boolean>
   onClose: () => void
 }) {
@@ -44,7 +48,12 @@ export function ProductMaskEditor({
       if (!busy) onClose()
     },
     'button[aria-label="关闭局部修改"]',
+    undefined,
+    !inline && !hidden,
   )
+  useEffect(() => {
+    if (inline && !hidden) panel.current?.focus()
+  }, [hidden, inline])
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
     if (context) paintMask(context, size.width, size.height, marks)
@@ -111,173 +120,174 @@ export function ProductMaskEditor({
       setBusy(false)
     }
   }
-  return createPortal(
-    <div className={styles.backdrop}>
-      <div
-        className={styles.maskDialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-mask-title"
-        ref={panel}
-        tabIndex={-1}
-      >
-        <header className={styles.sectionHead}>
-          <div>
-            <h2 id="product-mask-title">局部修改</h2>
-            <p>涂抹需要修改的区域，原版本会保留。</p>
-          </div>
-          <button
-            className={styles.iconButton}
-            aria-label="关闭局部修改"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <X size={20} />
-          </button>
-        </header>
-        <div className={styles.maskBody}>
-          <div className={styles.maskImageArea}>
-            {state === 'failed' ? (
-              <div className={styles.empty}>
-                <p>图片读取失败</p>
-                <button className="studio-secondary" onClick={retry}>
-                  重新加载图片
-                </button>
-              </div>
-            ) : !source ? (
-              <p role="status">正在读取原图…</p>
-            ) : (
-              <div className={styles.maskStage}>
-                <img
-                  src={source}
-                  alt="待修改的商品图片"
-                  draggable={false}
-                  onLoad={(event) =>
-                    setSize({
-                      width: event.currentTarget.naturalWidth,
-                      height: event.currentTarget.naturalHeight,
-                    })
-                  }
-                />
-                <canvas
-                  ref={canvas}
-                  width={size.width}
-                  height={size.height}
-                  aria-label="涂抹修改区域；也可使用右侧矩形选区"
-                  onPointerDown={start}
-                  onPointerMove={move}
-                  onPointerUp={() => {
-                    drawing.current = null
-                  }}
-                  onPointerCancel={() => {
-                    drawing.current = null
-                  }}
-                />
-              </div>
-            )}
-          </div>
-          <div className={styles.maskControls}>
-            <fieldset disabled={busy || !size.width} className={styles.fields}>
-              <label>
-                <span className={styles.inlineLabel}>
-                  <Brush size={15} />
-                  画笔大小
-                </span>
-                <input
-                  type="range"
-                  min="1"
-                  max="20"
-                  value={brush}
-                  onChange={(event) => setBrush(Number(event.target.value))}
-                />
-              </label>
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  className="studio-secondary"
-                  disabled={!marks.length}
-                  onClick={() => setMarks((current) => current.slice(0, -1))}
-                >
-                  <Undo2 size={15} />
-                  撤销一笔
-                </button>
-                <button
-                  type="button"
-                  className="studio-secondary"
-                  disabled={!marks.length}
-                  onClick={() => setMarks([])}
-                >
-                  <RotateCcw size={15} />
-                  清空选区
-                </button>
-              </div>
-              <details className={styles.rectangle}>
-                <summary>用数值添加矩形选区</summary>
-                <p>以图片宽高的百分比定位，也可使用键盘填写。</p>
-                <div className={styles.twoColumns}>
-                  {(['x', 'y', 'width', 'height'] as const).map((key) => (
-                    <label key={key}>
-                      {{ x: '左侧位置', y: '顶部位置', width: '选区宽度', height: '选区高度' }[key]}
-                      （%）
-                      <input
-                        type="number"
-                        min={key === 'x' || key === 'y' ? 0 : 1}
-                        max="100"
-                        value={rectangle[key]}
-                        onChange={(event) =>
-                          setRectangle((current) => ({
-                            ...current,
-                            [key]: Number(event.target.value),
-                          }))
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-                <button type="button" className="studio-secondary" onClick={addRectangle}>
-                  添加矩形
-                </button>
-              </details>
-              <label>
-                修改说明
-                <textarea
-                  rows={5}
-                  maxLength={2000}
-                  value={instructions}
-                  placeholder="例如：将选中的桌面改成浅灰色石材。"
-                  onChange={(event) => setInstructions(event.target.value)}
-                />
-              </label>
-            </fieldset>
-            <p className={styles.muted}>{modelName} · 本次生成 1 张修改版本</p>
-          </div>
+  const content = (
+    <div
+      className={inline ? styles.maskInline : styles.maskDialog}
+      role={inline ? 'region' : 'dialog'}
+      aria-modal={inline ? undefined : true}
+      aria-labelledby="product-mask-title"
+      ref={panel}
+      tabIndex={-1}
+      hidden={hidden}
+    >
+      <header className={styles.sectionHead}>
+        <div>
+          <h2 id="product-mask-title">局部修改</h2>
+          <p>涂抹需要修改的区域，原版本会保留。</p>
         </div>
-        <footer className={styles.dialogFooter}>
-          <div className={styles.dialogFooterTools}>
-            <span aria-live="polite">
-              {marks.length ? `已添加 ${marks.length} 处选区` : '先选择需要修改的区域'}
-            </span>
-            <button type="button" className="studio-secondary" disabled={busy} onClick={onClose}>
-              取消
-            </button>
-          </div>
-          <GenerationFooter
-            cost={cost}
-            label={busy ? '正在提交…' : '生成修改版本'}
-            busy={busy}
-            disabled={busy || !marks.length || !instructions.trim()}
-            popoverContainer={panel.current}
-            onSubmit={() => void submit()}
-          >
-            {(submissionError || error) && (
-              <p role="alert" className={styles.error}>
-                {submissionError || error}
-              </p>
-            )}
-          </GenerationFooter>
-        </footer>
+        <button
+          className={styles.iconButton}
+          aria-label="关闭局部修改"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <X size={20} />
+        </button>
+      </header>
+      <div className={styles.maskBody}>
+        <div className={styles.maskImageArea}>
+          {state === 'failed' ? (
+            <div className={styles.empty}>
+              <p>图片读取失败</p>
+              <button className="studio-secondary" onClick={retry}>
+                重新加载图片
+              </button>
+            </div>
+          ) : !source ? (
+            <p role="status">正在读取原图…</p>
+          ) : (
+            <div className={styles.maskStage}>
+              <img
+                src={source}
+                alt="待修改的商品图片"
+                draggable={false}
+                onLoad={(event) =>
+                  setSize({
+                    width: event.currentTarget.naturalWidth,
+                    height: event.currentTarget.naturalHeight,
+                  })
+                }
+              />
+              <canvas
+                ref={canvas}
+                width={size.width}
+                height={size.height}
+                aria-label="涂抹修改区域，也可通过矩形选区设置"
+                onPointerDown={start}
+                onPointerMove={move}
+                onPointerUp={() => {
+                  drawing.current = null
+                }}
+                onPointerCancel={() => {
+                  drawing.current = null
+                }}
+              />
+            </div>
+          )}
+        </div>
+        <div className={styles.maskControls}>
+          <fieldset disabled={busy || !size.width} className={styles.fields}>
+            <label>
+              <span className={styles.inlineLabel}>
+                <Brush size={15} />
+                画笔大小
+              </span>
+              <input
+                type="range"
+                min="1"
+                max="20"
+                value={brush}
+                onChange={(event) => setBrush(Number(event.target.value))}
+              />
+            </label>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className="studio-secondary"
+                disabled={!marks.length}
+                onClick={() => setMarks((current) => current.slice(0, -1))}
+              >
+                <Undo2 size={15} />
+                撤销一笔
+              </button>
+              <button
+                type="button"
+                className="studio-secondary"
+                disabled={!marks.length}
+                onClick={() => setMarks([])}
+              >
+                <RotateCcw size={15} />
+                清空选区
+              </button>
+            </div>
+            <details className={styles.rectangle}>
+              <summary>用数值添加矩形选区</summary>
+              <p>以图片宽高的百分比定位，也可使用键盘填写。</p>
+              <div className={styles.twoColumns}>
+                {(['x', 'y', 'width', 'height'] as const).map((key) => (
+                  <label key={key}>
+                    {{ x: '左侧位置', y: '顶部位置', width: '选区宽度', height: '选区高度' }[key]}
+                    （%）
+                    <input
+                      type="number"
+                      min={key === 'x' || key === 'y' ? 0 : 1}
+                      max="100"
+                      value={rectangle[key]}
+                      onChange={(event) =>
+                        setRectangle((current) => ({
+                          ...current,
+                          [key]: Number(event.target.value),
+                        }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <button type="button" className="studio-secondary" onClick={addRectangle}>
+                添加矩形
+              </button>
+            </details>
+            <label>
+              修改说明
+              <textarea
+                rows={inline ? 3 : 5}
+                maxLength={2000}
+                value={instructions}
+                placeholder="例如：将选中的桌面改成浅灰色石材。"
+                onChange={(event) => setInstructions(event.target.value)}
+              />
+            </label>
+          </fieldset>
+          <p className={styles.muted}>{modelName} · 本次生成 1 张修改版本</p>
+        </div>
       </div>
-    </div>,
-    document.body,
+      <footer className={styles.dialogFooter}>
+        <div className={styles.dialogFooterTools}>
+          <span aria-live="polite">
+            {marks.length ? `已添加 ${marks.length} 处选区` : '先选择需要修改的区域'}
+          </span>
+          <button type="button" className="studio-secondary" disabled={busy} onClick={onClose}>
+            取消
+          </button>
+        </div>
+        <GenerationFooter
+          cost={cost}
+          label={busy ? '正在提交…' : '生成修改版本'}
+          busy={busy}
+          disabled={busy || !marks.length || !instructions.trim()}
+          popoverContainer={panel.current}
+          onSubmit={() => void submit()}
+        >
+          {(submissionError || error) && (
+            <p role="alert" className={styles.error}>
+              {submissionError || error}
+            </p>
+          )}
+        </GenerationFooter>
+      </footer>
+    </div>
   )
+  return inline
+    ? content
+    : createPortal(<div className={styles.backdrop}>{content}</div>, document.body)
 }

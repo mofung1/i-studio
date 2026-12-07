@@ -23,7 +23,9 @@ vi.mock('@/components/studio-shell', () => ({
   ),
 }))
 vi.mock('@/components/authenticated-image', () => ({
-  AuthenticatedImage: ({ alt }: { alt: string }) => <img alt={alt} width={640} height={480} />,
+  AuthenticatedImage: ({ alt, path }: { alt: string; path: string }) => (
+    <img alt={alt} src={path} width={640} height={480} />
+  ),
   useProtectedImageUrl: (path: string) => ({ source: path, state: 'loaded', retry: vi.fn() }),
   downloadProtectedAsset: vi.fn(),
 }))
@@ -124,4 +126,57 @@ it('keeps a single product editor and creation panel after creating, saving and 
   expect(container.querySelectorAll('[aria-label="选择用途与生成"]')).toHaveLength(1)
   expect(workflow()).toBeNull()
   expect(container.querySelector('[aria-label="商品档案"] h2')?.textContent).toBe('第一件商品')
+})
+
+it('finds a project match beyond the first result page and uses its actual adopted asset IDs', async () => {
+  const baseFetch = vi.mocked(fetch).getMockImplementation()!
+  const outside: CommerceProduct = {
+    ...productFields(),
+    id: 'outside',
+    name: '未分类商品',
+    version: 1,
+    adoptedAssetIds: {},
+    createdAt: '',
+    updatedAt: '',
+  }
+  const matched: CommerceProduct = {
+    ...outside,
+    id: 'inside',
+    name: '已分类商品',
+    projectId: 'project-1',
+    productAssetIds: ['original'],
+    adoptedAssetIds: { scene: 'adopted-scene' },
+  }
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const { pathname, searchParams } = new URL(String(url))
+    if (pathname === '/v1/projects')
+      return Response.json({ projects: [{ id: 'project-1', name: '新品' }] })
+    if (pathname === '/v1/commerce/products')
+      return searchParams.get('cursor') === 'second-page'
+        ? Response.json({ products: [matched], nextCursor: '' })
+        : Response.json({ products: [outside], nextCursor: 'second-page' })
+    return baseFetch(url, init)
+  })
+
+  await act(async () => root.render(<ProductWorkspace />))
+  const waitForList = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  await waitForList()
+  const filter = container.querySelector<HTMLSelectElement>('[aria-label="按所属项目筛选"]')!
+  await act(async () => {
+    filter.value = 'project-1'
+    filter.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await waitForList()
+  const list = container.querySelector('[aria-label="商品列表"]')!
+  expect(list.textContent).not.toContain('未分类商品')
+  const matchingButton = Array.from(list.querySelectorAll('button')).find((element) =>
+    element.textContent?.includes('已分类商品'),
+  )!
+  await act(async () => matchingButton.click())
+  const adopted = container.querySelector('[aria-label="按用途采用"]')!
+  expect(adopted.querySelectorAll('img')).toHaveLength(1)
+  expect(adopted.querySelector('img')?.getAttribute('src')).toBe(
+    '/v1/assets/adopted-scene/thumbnail',
+  )
+  expect(adopted.textContent?.match(/等待采用/g)).toHaveLength(3)
 })

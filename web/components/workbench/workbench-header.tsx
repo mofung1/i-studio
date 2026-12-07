@@ -10,24 +10,25 @@ import { AccountMenu } from '@/components/account-menu'
 import type { CommerceTaskType } from '@/lib/contracts'
 
 import { taskMeta, type WorkbenchMode } from './shared'
-import { commercePanelIds, type CommerceMobileView } from './use-commerce-mobile-view'
+import { workbenchPanelIds, type WorkbenchMobileView } from './use-workbench-mobile-view'
 
-interface WorkbenchHeaderProps {
+export interface WorkbenchHeaderProps {
   collectionTools?: ReactNode
   mode: WorkbenchMode
   task: CommerceTaskType
   projectId?: string | null
   panelOpen: boolean
   jumpToSettings?: boolean
-  commerceView?: {
-    view: CommerceMobileView
+  mobileView?: {
+    view: WorkbenchMobileView
     resultLabel: string
-    onChange: (view: CommerceMobileView, focusPanel?: boolean) => void
+    onChange?: (view: WorkbenchMobileView, focusPanel?: boolean) => void
   }
-  onShowDetails: () => void
-  historyOpen: boolean
-  onToggleHistory: () => void
-  onTogglePanel: () => void
+  onShowDetails?: () => void
+  historyOpen?: boolean
+  onToggleHistory?: () => void
+  onTogglePanel?: () => void
+  contentOnly?: boolean
 }
 
 /** 当前创作上下文与画布辅助操作。 */
@@ -38,14 +39,15 @@ export function WorkbenchHeader({
   projectId,
   panelOpen,
   jumpToSettings = false,
-  commerceView,
-  historyOpen,
+  mobileView,
+  historyOpen = false,
   onShowDetails,
   onToggleHistory,
   onTogglePanel,
+  contentOnly = false,
 }: WorkbenchHeaderProps) {
-  return (
-    <header className="workbench-nav">
+  const content = (
+    <>
       <div className="studio-breadcrumb">
         {projectId && (
           <>
@@ -67,9 +69,7 @@ export function WorkbenchHeader({
             <strong>{taskMeta[task].title}</strong>
           </>
         ) : (
-          <>
-            <strong>生图工作区</strong>
-          </>
+          <strong>AI 生图</strong>
         )}
       </div>
 
@@ -80,6 +80,7 @@ export function WorkbenchHeader({
           className="studio-secondary header-details"
           aria-label="参数详情"
           title="参数详情"
+          disabled={!onShowDetails}
           onClick={onShowDetails}
         >
           <ListFilter size={16} />
@@ -91,6 +92,7 @@ export function WorkbenchHeader({
           aria-label="历史记录"
           title="历史记录"
           aria-expanded={historyOpen}
+          disabled={!onToggleHistory}
           onClick={onToggleHistory}
         >
           <History size={16} />
@@ -99,12 +101,18 @@ export function WorkbenchHeader({
         {jumpToSettings ? (
           <a
             className="panel-toggle"
-            href={`#${commercePanelIds.create}`}
+            href={`#${workbenchPanelIds.create}`}
             onClick={(event) => {
-              if (!commerceView || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+              if (
+                !mobileView?.onChange ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
                 return
               event.preventDefault()
-              commerceView.onChange('create', true)
+              mobileView.onChange('create', true)
             }}
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
@@ -118,6 +126,7 @@ export function WorkbenchHeader({
             title={panelOpen ? '收起创作设置' : '展开创作设置'}
             aria-controls="creation-settings"
             aria-expanded={panelOpen}
+            disabled={!onTogglePanel}
             onClick={onTogglePanel}
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
@@ -125,28 +134,35 @@ export function WorkbenchHeader({
           </button>
         )}
         <ThemeToggle />
-        <AccountMenu />
+        <AccountMenu showBalance />
       </div>
-      {commerceView && (
-        <div className="commerce-view-switch" role="group" aria-label="电商工作区视图">
+      {mobileView && (
+        <div
+          className="workbench-view-switch"
+          role="group"
+          aria-label={mode === 'commerce' ? '电商工作区视图' : 'AI 生图工作区视图'}
+        >
           <button
             type="button"
-            aria-controls={commercePanelIds.create}
-            aria-pressed={commerceView.view === 'create'}
-            onClick={() => commerceView.onChange('create')}
+            aria-controls={workbenchPanelIds.create}
+            aria-pressed={mobileView.view === 'create'}
+            disabled={!mobileView.onChange}
+            onClick={() => mobileView.onChange?.('create')}
           >
-            创作
+            创作设置
           </button>
           <button
             type="button"
-            aria-controls={commercePanelIds.results}
-            aria-pressed={commerceView.view === 'results'}
-            onClick={() => commerceView.onChange('results')}
+            aria-controls={workbenchPanelIds.results}
+            aria-pressed={mobileView.view === 'results'}
+            disabled={!mobileView.onChange}
+            onClick={() => mobileView.onChange?.('results')}
           >
-            {commerceView.resultLabel}
+            {mobileView.resultLabel}
           </button>
         </div>
       )}
-    </header>
+    </>
   )
+  return contentOnly ? content : <header className="workbench-nav">{content}</header>
 }

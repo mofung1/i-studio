@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleStop,
   Download,
   Image as ImageIcon,
   Loader2,
@@ -20,14 +21,17 @@ import {
   useProtectedImageUrl,
 } from '@/components/authenticated-image'
 import { ImageComparisonButton } from '@/components/image-comparison-button'
-import { apiBaseUrl, getAccessToken, readApiError } from '@/lib/api'
+import { useAccount } from '@/components/account-provider'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { apiBaseUrl, cancelGenerationTask, getAccessToken, readApiError } from '@/lib/api'
+import { formatCredits } from '@/lib/credits'
 import { clothingModelRecipe, detailPageRecipe, productMainRecipe } from '@/lib/commerce-recipe'
 import { FrontendRequestError, frontendRequest } from '@/lib/frontend-request'
 import { comparisonCandidates, comparisonReferences } from '@/lib/image-comparison'
 
 import type { CommerceTaskType } from '@/lib/contracts'
 
-import { GenerationHistory } from './generation-history'
+import { GenerationFilmstrip } from './generation-filmstrip'
 import { GenerationLoading } from './generation-loading'
 import { FailureNotice } from './failure-notice'
 import { HistoryDrawer } from './history-drawer'
@@ -35,7 +39,7 @@ import { ImageLightbox } from './image-lightbox'
 import { ImageViewport } from './image-viewport'
 import { RedoImageDialog } from './redo-image-dialog'
 import { moduleLabel, taskMeta, type WorkbenchMode } from './shared'
-import { commercePanelIds } from './use-commerce-mobile-view'
+import { workbenchPanelIds } from './use-workbench-mobile-view'
 import { activeTaskStatuses, taskModeLabel, type HistoryTask } from './use-task-history'
 import {
   generationStatusLabels,
@@ -115,6 +119,12 @@ type ArchiveDownload = { taskId: string } & (
   | { error: string }
 )
 
+interface TaskCancellation {
+  taskId: string
+  phase: 'confirm' | 'sending' | 'requested'
+  error?: string
+}
+
 /** 结果工作区：当前任务结果、历史记录与图片查看。 */
 export const ResultWorkspace = memo(function ResultWorkspace({
   mode,
@@ -161,7 +171,8 @@ export const ResultWorkspace = memo(function ResultWorkspace({
   const [downloadGroupBusy, setDownloadGroupBusy] = useState(false)
   const [archiveDownload, setArchiveDownload] = useState<ArchiveDownload | null>(null)
   const [redoSelection, setRedoSelection] = useState<RedoSelection | null>(null)
-  const [dismissedFailedRedoId, setDismissedFailedRedoId] = useState<string | null>(null)
+  const [dismissedEmptyTaskId, setDismissedEmptyTaskId] = useState<string | null>(null)
+  const [cancellation, setCancellation] = useState<TaskCancellation | null>(null)
   const [redoOriginBusy, setRedoOriginBusy] = useState(false)
   const [redoOriginError, setRedoOriginError] = useState('')
   const redoOriginRequest = useRef<AbortController | null>(null)
@@ -169,17 +180,30 @@ export const ResultWorkspace = memo(function ResultWorkspace({
   const [loadedPreview, setLoadedPreview] = useState<LoadedPreview | null>(null)
   const [failedPreview, setFailedPreview] = useState<PreviewImage | null>(null)
 
+  const { account } = useAccount()
   const isHistoryView = Boolean(historyTask)
+  const cancellableTaskId =
+    !isHistoryView &&
+    isGenerating &&
+    generationTask &&
+    activeTaskStatuses.has(generationTask.status)
+      ? generationTask.id
+      : null
+  const currentCancellation = cancellation?.taskId === cancellableTaskId ? cancellation : null
   const failedGeneration =
     !isGenerating && generationTask?.status !== 'succeeded' ? generationTask : null
-  // 无成片的重做有自己的失败界面。主动选中旧成片时才离开这次重做。
-  const failedRedo =
-    failedGeneration?.input?.redoSourceTaskId &&
+  // 已取消且无成片的任务、失败的单张重做均显示自己的状态，直到用户选择旧成片。
+  const emptyTerminalTask =
+    failedGeneration &&
+    (failedGeneration.status === 'cancelled' || failedGeneration.input?.redoSourceTaskId) &&
     !failedGeneration.resultImages?.length &&
-    failedGeneration.id !== dismissedFailedRedoId
+    failedGeneration.id !== dismissedEmptyTaskId
       ? failedGeneration
       : null
-  const displayTask = historyTask ?? (isGenerating ? generationTask : (failedRedo ?? activeResult))
+  const failedRedo = emptyTerminalTask?.input?.redoSourceTaskId ? emptyTerminalTask : null
+  const displayTask =
+    historyTask ?? (isGenerating ? generationTask : (emptyTerminalTask ?? activeResult))
+  const isCancelled = displayTask?.status === 'cancelled'
   const displayTaskId = displayTask?.id
   const images = displayTask?.resultImages ?? []
   const displayModules = displayTask?.resultModules
@@ -233,10 +257,20 @@ export const ResultWorkspace = memo(function ResultWorkspace({
       : null
   const failureTask =
     displayedFailure ??
-    (!isHistoryView && !failedGeneration?.input?.redoSourceTaskId ? failedGeneration : null)
-  const failureMessage = failureTask
-    ? failureTask.errorMessage || '供应商未返回错误详情，请重试。'
-    : ''
+    (!isHistoryView &&
+    !failedGeneration?.input?.redoSourceTaskId &&
+    failedGeneration?.status !== 'cancelled'
+      ? failedGeneration
+      : null)
+  const failureMessage =
+    failureTask && !isCancelled ? failureTask.errorMessage || '供应商未返回错误详情，请重试。' : ''
+  const deliveryTask = displayTask ?? failureTask
+  const billing = deliveryTask?.billing
+  const requestedCount =
+    billing?.quantity ??
+    deliveryTask?.input?.count ??
+    (isGenerating && !isHistoryView ? generationTotal : undefined)
+  const deliveredCount = deliveryTask?.resultImages?.length ?? 0
   const redoInput = displayInput?.redoSourceTaskId ? displayInput : undefined
 
   // 跨工具历史重做生成的任务仍归属于原电商工具。
@@ -359,6 +393,28 @@ export const ResultWorkspace = memo(function ResultWorkspace({
     if (!isGenerating && generationTask) setRefreshKey((value) => value + 1)
   }, [generationTask?.id, generationTask?.status, isGenerating])
 
+  async function confirmCancellation() {
+    if (currentCancellation?.phase !== 'confirm') return
+    const { taskId } = currentCancellation
+    const pending: TaskCancellation = { taskId, phase: 'sending' }
+    setCancellation(pending)
+    try {
+      await cancelGenerationTask(taskId)
+      // 取消接口也会接受刚刚完成的任务，最终状态和结算仍由轮询确认。
+      setCancellation((current) => (current === pending ? { taskId, phase: 'requested' } : current))
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          resultHeader.current?.focus({ preventScroll: true })
+        }
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '取消失败，请稍后重试'
+      setCancellation((current) =>
+        current === pending ? { taskId, phase: 'confirm', error: message } : current,
+      )
+    }
+  }
+
   function downloadCurrent() {
     if (!heroReady) return
     const prefix = displayTaskId?.slice(0, 8)
@@ -474,17 +530,17 @@ export const ResultWorkspace = memo(function ResultWorkspace({
 
   const recentHistory =
     !isGenerating && resultHistory.length > 0 ? (
-      <GenerationHistory
-        placement="filmstrip"
+      <GenerationFilmstrip
+        initiallyExpanded={mode === 'general'}
         onViewAll={onToggleHistory}
         items={resultHistory}
-        activeIndex={isHistoryView || failedRedo ? -1 : activeResultIndex}
+        activeIndex={isHistoryView || emptyTerminalTask ? -1 : activeResultIndex}
         activeImageIndex={safeIndex}
         onSelect={(resultIndex, imageIndex) => {
           const result = resultHistory[resultIndex]
           if (!result) return
           cancelRedoOrigin()
-          if (failedRedo) setDismissedFailedRedoId(failedRedo.id)
+          if (emptyTerminalTask) setDismissedEmptyTaskId(emptyTerminalTask.id)
           if (result.id === displayTaskId) {
             setActiveImageIndex(imageIndex)
             pendingImageRef.current = null
@@ -494,8 +550,6 @@ export const ResultWorkspace = memo(function ResultWorkspace({
           if (isHistoryView) onExitHistoryView()
           onSetActiveResultIndex(() => resultIndex)
         }}
-        onDownload={downloadImage}
-        onUseAsReference={(path) => onUseImageAsReference(path, { mode, taskType: task })}
       />
     ) : null
 
@@ -547,11 +601,24 @@ export const ResultWorkspace = memo(function ResultWorkspace({
   return (
     <section
       className="creation-canvas result-workspace"
-      id={mode === 'commerce' ? commercePanelIds.results : undefined}
-      tabIndex={mode === 'commerce' ? -1 : undefined}
-      aria-label={mode === 'commerce' ? '电商效果与生成结果' : undefined}
+      id={workbenchPanelIds.results}
+      tabIndex={-1}
+      aria-label={mode === 'commerce' ? '电商效果与生成结果' : '生成结果'}
     >
       <header className="result-head" ref={resultHeader} tabIndex={-1}>
+        <h2 className="workbench-card-title">
+          <span>
+            <ImageIcon size={15} aria-hidden="true" />
+          </span>
+          {mode === 'commerce' &&
+          !isGenerating &&
+          !hasResults &&
+          !failureMessage &&
+          !isHistoryView &&
+          !isCancelled
+            ? '效果示例'
+            : '生成结果'}
+        </h2>
         <div className="result-meta">
           {isHistoryView && historyTask ? (
             <>
@@ -585,7 +652,7 @@ export const ResultWorkspace = memo(function ResultWorkspace({
             </>
           ) : (
             <>
-              {hasResults && !isGenerating && (
+              {hasResults && !isGenerating && !isCancelled && (
                 <span className="meta-chip is-status">
                   <Check size={12} aria-hidden="true" />
                   {displayTask?.status === 'succeeded' ? '生成完成' : '部分完成'}
@@ -601,19 +668,37 @@ export const ResultWorkspace = memo(function ResultWorkspace({
                 <>
                   <span className="meta-chip">{displayRatio}</span>
                   <span className="meta-chip">请求档位 {displayResolution}</span>
-                  <button
-                    type="button"
-                    className="meta-action is-primary"
-                    title="用当前创作设置重新生成"
-                    disabled={isSubmitting || isGenerating}
-                    onClick={onRegenerate}
-                  >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    重新生成
-                  </button>
+                  {cancellableTaskId ? (
+                    <button
+                      type="button"
+                      className="meta-action"
+                      disabled={currentCancellation?.phase === 'requested'}
+                      onClick={() =>
+                        setCancellation({ taskId: cancellableTaskId, phase: 'confirm' })
+                      }
+                    >
+                      {currentCancellation?.phase === 'requested' ? '正在取消…' : '取消任务'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="meta-action is-primary"
+                      title="用当前创作设置重新生成"
+                      disabled={isSubmitting || isGenerating}
+                      onClick={onRegenerate}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      重新生成
+                    </button>
+                  )}
                 </>
               )}
             </>
+          )}
+          {hasResults && isCancelled && (
+            <span className="meta-chip" role="status">
+              已取消
+            </span>
           )}
           {redoInput?.redoSourceTaskId && (
             <button
@@ -628,6 +713,31 @@ export const ResultWorkspace = memo(function ResultWorkspace({
         </div>
       </header>
 
+      {(requestedCount || billing) && (
+        <div className="result-delivery" role="status">
+          {requestedCount && (
+            <span>
+              已交付{' '}
+              <strong>
+                {deliveredCount} / {requestedCount}
+              </strong>{' '}
+              张
+            </span>
+          )}
+          {billing?.settled ? (
+            <span>
+              扣除 <strong>{formatCredits(billing.chargedMinor)}</strong> {account.creditName}，退回{' '}
+              <strong>{formatCredits(billing.refundedMinor)}</strong> {account.creditName}
+            </span>
+          ) : (
+            billing && (
+              <span>
+                预留 <strong>{formatCredits(billing.reservedMinor)}</strong> {account.creditName}
+              </span>
+            )
+          )}
+        </div>
+      )}
       {downloadError && downloadError.taskId === displayTaskId && (
         <p className="form-notice error" role="alert">
           {downloadError.message}
@@ -670,8 +780,8 @@ export const ResultWorkspace = memo(function ResultWorkspace({
             </p>
           )}
 
-          {!isGenerating && !hasResults && !isHistoryView && (
-            <div className="result-empty">
+          {!isGenerating && !hasResults && !isHistoryView && !isCancelled && (
+            <div className={failureMessage ? 'result-empty result-empty-message' : 'result-empty'}>
               {failureMessage ? (
                 <FailureNotice
                   message={failureMessage}
@@ -703,9 +813,17 @@ export const ResultWorkspace = memo(function ResultWorkspace({
             </div>
           )}
 
-          {/* 历史查看态但这条记录没有产出图片（例如生成失败）：给出原因，而不是留白 */}
-          {isHistoryView && !hasResults && (
-            <div className="result-empty">
+          {isCancelled && !hasResults && (
+            <div className="result-empty result-empty-message" role="status">
+              <span className="result-empty-icon">
+                <CircleStop size={22} aria-hidden="true" />
+              </span>
+              <h2>任务已取消</h2>
+            </div>
+          )}
+
+          {isHistoryView && !hasResults && !isCancelled && (
+            <div className="result-empty result-empty-message">
               <span className="result-empty-icon">
                 <AlertTriangle size={22} aria-hidden="true" />
               </span>
@@ -718,7 +836,7 @@ export const ResultWorkspace = memo(function ResultWorkspace({
               </h2>
               <p>
                 {historyTask?.status === 'failed'
-                  ? '失败原因如下，可以回到当前任务调整后重新生成。'
+                  ? '可以回到当前任务调整设置后重新生成。'
                   : '任务可能还在进行中，稍后刷新历史记录再看。'}
               </p>
               {historyTask?.errorMessage && (
@@ -976,6 +1094,18 @@ export const ResultWorkspace = memo(function ResultWorkspace({
         onRegenerate={onRegenerateFromHistory}
         onDelete={onDeleteHistoryTask}
       />
+
+      {currentCancellation && currentCancellation.phase !== 'requested' && (
+        <ConfirmDialog
+          title="取消这次生成？"
+          description={`已交付的图片可以继续下载，未交付部分的预留${account.creditName}会退回。`}
+          confirmLabel="确认取消"
+          busy={currentCancellation.phase === 'sending'}
+          error={currentCancellation.error}
+          onCancel={() => setCancellation(null)}
+          onConfirm={() => void confirmCancellation()}
+        />
+      )}
 
       {redoSelection && onRedoImage && (
         <RedoImageDialog

@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '@/components/account-provider'
+import { WorkbenchFrame } from '@/components/studio-frame'
 import {
   creationDraftContext,
   draftEntrySource,
@@ -13,7 +14,7 @@ import type { GenerationQuote } from '@/lib/credits'
 import { creditHelpHref } from '@/lib/credit-navigation'
 import { useCreationDraft } from './use-creation-draft'
 import { CreationDraftStatus } from './creation-draft-status'
-import { WorkbenchSkeleton } from './workbench-skeleton'
+import { WorkbenchLoadingPanels } from './workbench-skeleton'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { loadStoredImage } from '@/lib/library'
 import { addCreationImage } from '@/lib/creation-images'
@@ -41,12 +42,10 @@ import { ClothingSettings, type ClothingSettingsValue } from './clothing-setting
 import { ClothingPlanDialog } from './clothing-plan-dialog'
 import { CreatorPanel } from './creator-panel'
 import { useCreatorPreferences } from './use-creator-preferences'
-import { useCommerceMobileView } from './use-commerce-mobile-view'
+import { useWorkbenchMobileView } from './use-workbench-mobile-view'
 import { GenerateBar } from './generate-bar'
 import { ResultWorkspace } from './result-workspace'
 import { CreationStarter } from './creation-starter'
-import { WorkbenchHeader } from './workbench-header'
-import { WorkbenchRail } from './workbench-rail'
 import { useGenerationTask } from './use-generation-task'
 import {
   historyWorkbenchUrl,
@@ -61,13 +60,11 @@ export function ClothingWorkbench({
   initialAspectRatio,
   initialResolution,
   recipe,
-  settingsRef,
 }: {
   initialModel?: string
   initialAspectRatio?: string
   initialResolution?: string
   recipe?: typeof clothingModelRecipe
-  settingsRef?: Ref<HTMLDivElement>
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -144,7 +141,7 @@ export function ClothingWorkbench({
     { restoreLatest: !recipe },
   )
   const hasResults = Boolean(generationTask || activeResult || historyTask)
-  const { view: commerceView, showView: showCommerceView } = useCommerceMobileView(
+  const { view: mobileView, showView: showMobileView } = useWorkbenchMobileView(
     !creatorLayout.desktop,
     hasResults,
   )
@@ -239,7 +236,7 @@ export function ClothingWorkbench({
     change(patch)
     draft.markEntryApplied()
     setCollapsed(false)
-    showCommerceView('create')
+    showMobileView('create')
     setNotice({
       kind: 'success',
       message: restore ? '已撤销应用' : `已应用“${application.title}”，请选择素材并确认规划`,
@@ -490,7 +487,7 @@ export function ClothingWorkbench({
         consistencyProtection: true,
       }),
       onAuthRequired: login,
-      onSubmitted: () => showCommerceView('results', true),
+      onSubmitted: () => showMobileView('results', true),
     })
   }
 
@@ -559,7 +556,7 @@ export function ClothingWorkbench({
       setHistoryTask(null)
       setHistoryOpen(false)
       setCollapsed(false)
-      showCommerceView('create')
+      showMobileView('create')
       const restored = makeClothingPlan(
         next.mode,
         next.mode === 'model' ? { 'clothing-model': next.modelCount } : next.counts,
@@ -612,7 +609,7 @@ export function ClothingWorkbench({
       const file = await imageFile(path, '服装参考')
       if (!mounted.current || current !== referenceEpoch.current) return
       setCollapsed(false)
-      showCommerceView('create')
+      showMobileView('create')
       const addition = addCreationImage(latestSettings.current.garments, file, 6)
       if (addition.status === 'full') {
         setNotice({ kind: 'error', message: '服装素材已达到 6 张，请先移除一张再添加参考图' })
@@ -632,16 +629,20 @@ export function ClothingWorkbench({
       setNotice({ kind: 'error', message: error instanceof Error ? error.message : '图片读取失败' })
     }
   }
-  async function navigate(target: string) {
-    revision.current++
+  async function navigate(target: string, push = false) {
+    const request = ++revision.current
     referenceEpoch.current++
     try {
-      await draft.flush()
+      if (draft.ready) await draft.flush()
     } catch {
-      setNotice({ kind: 'error', message: '草稿尚未保存，请重试保存后再切换工具' })
+      if (mounted.current && request === revision.current) {
+        setNotice({ kind: 'error', message: '草稿尚未保存，请重试保存后再切换工具' })
+      }
       return
     }
-    if (mounted.current) router.replace(target)
+    if (!mounted.current || request !== revision.current) return
+    if (push) router.push(target, { scroll: false })
+    else router.replace(target, { scroll: false })
   }
   async function clearDraft() {
     referenceEpoch.current++
@@ -658,273 +659,271 @@ export function ClothingWorkbench({
         { scroll: false },
       )
   }
-  if (!draft.ready) return <WorkbenchSkeleton mode="commerce" />
-
   return (
-    <div className="workbench-page">
-      <div
-        data-commerce-recipe={recipe?.id}
-        data-mobile-commerce-view={commerceView}
-        className={`workbench-shell floating-workbench mode-commerce config-${side} ${collapsed ? 'creator-config-collapsed' : ''}`}
-      >
-        <WorkbenchRail
-          mode="commerce"
-          projectId={search.get('projectId')}
-          task="clothing-set"
-          onChangeMode={() => void navigate(studioToolUrl('general', undefined, search))}
-          onChangeTask={(task) => void navigate(studioToolUrl('commerce', task, search))}
-        />
-        <WorkbenchHeader
-          projectId={search.get('projectId')}
-          collectionTools={
-            <>
-              <CreationDraftStatus
-                status={draft.status}
-                error={draft.error}
-                onRetry={draft.retry}
-                onClear={clearDraft}
-                disabled={planning || isGenerating || isSubmitting}
-              />
-              {!recipe && (
-                <CreationLibraryTools
-                  config={currentPreset()}
-                  prompt={settings.requirements}
-                  disabled={isGenerating || isSubmitting || planning}
-                  onApply={(application) => applyCollection(application)}
-                  onUndo={
-                    collectionUndo
-                      ? () => {
-                          try {
-                            applyCollection(collectionUndo, true)
-                            setCollectionUndo(null)
-                          } catch (reason) {
-                            setNotice({
-                              kind: 'error',
-                              message: reason instanceof Error ? reason.message : '撤销失败',
-                            })
-                          }
+    <WorkbenchFrame
+      mode="commerce"
+      task="clothing-set"
+      side={side}
+      collapsed={collapsed}
+      recipeId={recipe?.id}
+      projectId={search.get('projectId')}
+      onChangeMode={() => void navigate(studioToolUrl('general', undefined, search))}
+      onChangeTask={(task) => void navigate(studioToolUrl('commerce', task, search))}
+      onNewCreation={(href) => void navigate(href, true)}
+      collectionTools={
+        draft.ready && (
+          <>
+            <CreationDraftStatus
+              status={draft.status}
+              error={draft.error}
+              onRetry={draft.retry}
+              onClear={clearDraft}
+              disabled={planning || isGenerating || isSubmitting}
+            />
+            {!recipe && (
+              <CreationLibraryTools
+                config={currentPreset()}
+                prompt={settings.requirements}
+                disabled={isGenerating || isSubmitting || planning}
+                onApply={(application) => applyCollection(application)}
+                onUndo={
+                  collectionUndo
+                    ? () => {
+                        try {
+                          applyCollection(collectionUndo, true)
+                          setCollectionUndo(null)
+                        } catch (reason) {
+                          setNotice({
+                            kind: 'error',
+                            message: reason instanceof Error ? reason.message : '撤销失败',
+                          })
                         }
-                      : undefined
-                  }
-                />
-              )}
-            </>
-          }
-          mode="commerce"
-          task="clothing-set"
-          panelOpen={!collapsed}
-          jumpToSettings={!creatorLayout.desktop}
-          commerceView={{
-            view: commerceView,
-            resultLabel: hasResults ? '生成结果' : '效果示例',
-            onChange: showCommerceView,
-          }}
-          onShowDetails={() => setDetailsOpen(true)}
-          historyOpen={historyOpen}
-          onToggleHistory={() => setHistoryOpen((value) => !value)}
-          onTogglePanel={() => setCollapsed((value) => !value)}
-        />
-        <CreatorPanel
-          className="commerce-settings"
-          side={side}
-          collapsed={collapsed}
-          onSetSide={creatorLayout.setSide}
-          onToggle={() => setCollapsed((value) => !value)}
-          onResetLayout={creatorLayout.reset}
-          currentModel={
-            endpoints.find((endpoint) => endpoint.id === settings.endpointId)?.name ??
-            settings.model
-          }
-          notice={notice}
-          isSubmitting={isSubmitting || planning}
-          isGenerating={isGenerating}
-          taskStatus={generationTask?.status}
-        >
-          <div
-            ref={settingsRef}
-            id="creation-settings-body"
-            className="configuration-scroll"
-            hidden={collapsed}
-          >
-            <ClothingSettings
-              recipeTitle={recipe?.title}
-              value={settings}
-              onChange={change}
-              endpoints={endpoints}
-              expectedCount={expectedCount}
-            />
-            <ModelCompatibilityNotice
-              model={selectedModel}
-              parameters={modelParameters}
-              onApply={change}
-            />
-            {!recipe && !canAnalyze && (
-              <p className="clothing-field-help">
-                当前使用手动规划，可逐张编辑拍摄要求；配置支持识图的 Prompt 服务后可进行 AI 分析。
-              </p>
+                      }
+                    : undefined
+                }
+              />
             )}
-          </div>
-          <GenerateBar
-            modelId={settings.endpointId}
+          </>
+        )
+      }
+      panelOpen={!collapsed}
+      jumpToSettings={!creatorLayout.desktop}
+      mobileView={{
+        view: mobileView,
+        resultLabel: hasResults ? '生成结果' : '效果示例',
+        onChange: showMobileView,
+      }}
+      onShowDetails={draft.ready ? () => setDetailsOpen(true) : undefined}
+      historyOpen={historyOpen}
+      onToggleHistory={draft.ready ? () => setHistoryOpen((value) => !value) : undefined}
+      onTogglePanel={draft.ready ? () => setCollapsed((value) => !value) : undefined}
+    >
+      {draft.ready ? (
+        <>
+          <CreatorPanel
+            className="commerce-settings"
             title="服装组图"
-            buttonLabel="查看生成规划"
-            busyLabel={planning ? '正在分析服装…' : undefined}
-            expectedCount={expectedCount}
-            aspectRatio={settings.aspectRatio}
-            resolution={settings.resolution}
+            side={side}
+            collapsed={collapsed}
+            onSetSide={creatorLayout.setSide}
+            onToggle={() => setCollapsed((value) => !value)}
+            onResetLayout={creatorLayout.reset}
+            currentModel={
+              endpoints.find((endpoint) => endpoint.id === settings.endpointId)?.name ??
+              settings.model
+            }
             notice={notice}
             isSubmitting={isSubmitting || planning}
             isGenerating={isGenerating}
-            aiEnabled={aiEnabled}
-            needsProductImage={!!recipe && !settings.garments.length}
-            productImageLabel="服装原图"
-            disabledReason={
-              compatibilityIssue ||
-              (recipe && !settings.shots?.every((shot) => shot.description.trim())
-                ? '请在套图设置中补全各角度的拍摄要求'
-                : undefined)
-            }
-            onConfirmCost={recipe ? (quote) => confirm(settings.shots ?? [], quote) : undefined}
-            creditHelp={
-              recipe
-                ? { href: creditHelpHref(pathname, search), saveDraft: draft.flush }
-                : undefined
-            }
-            onSubmit={() => void prepare()}
-          />
-        </CreatorPanel>
-        <ResultWorkspace
-          starter={
-            <CreationStarter
-              mode="commerce"
-              task="clothing-set"
-              projectId={search.get('projectId')}
-              recipePreview={recipe}
-              canApply={!settings.requirements.trim()}
-              disabled={planning || isGenerating || isSubmitting}
-              onOpenRecipe={(href) => void navigate(href)}
-              onApply={(example) => {
-                if (planning || isGenerating || isSubmitting || settings.requirements.trim()) return
-                change({ requirements: example.prompt })
-                setCollapsed(false)
-                showCommerceView('create')
-                setNotice({
-                  kind: 'success',
-                  message: `已填入“${example.title}”，请补充素材并核对生成规划`,
-                })
-                requestAnimationFrame(() =>
-                  document.getElementById('clothing-requirements')?.focus(),
-                )
-              }}
-            />
-          }
-          mode="commerce"
-          task="clothing-set"
-          aspectRatio={settings.aspectRatio}
-          resolution={settings.resolution}
-          expectedCount={expectedCount}
-          generatingCount={submittedCount}
-          resultHistory={resultHistory}
-          activeResultIndex={activeResultIndex}
-          activeResult={activeResult}
-          generationTask={generationTask}
-          isGenerating={isGenerating}
-          isSubmitting={isSubmitting}
-          historyOpen={historyOpen}
-          historyTask={historyTask}
-          loadingHistoryConfigId={loadingHistoryId}
-          isRegeneratingHistory={!!loadingHistoryId}
-          onToggleHistory={() => setHistoryOpen((value) => !value)}
-          onSelectHistory={(record) => {
-            setHistoryTask(record)
-            if (!creatorLayout.desktop) {
-              setHistoryOpen(false)
-              showCommerceView('results', true)
-            }
-          }}
-          onExitHistoryView={() => setHistoryTask(null)}
-          onLoadHistoryConfig={(record) => void loadHistory(record)}
-          onRegenerateFromHistory={(record) => void loadHistory(record, true)}
-          onDeleteHistoryTask={deleteRecord}
-          onUseImageAsReference={(path, source) => void useReference(path, source)}
-          onSetActiveResultIndex={setActiveResultIndex}
-          onRedoImage={submitImageRedo}
-          onRegenerate={() => {
-            if (!recipe) return void prepare()
-            setCollapsed(false)
-            showCommerceView('create')
-            setNotice({ kind: 'success', message: '请核对服装图和积分后确认生成。' })
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLElement>('.generate-button')?.focus(),
-            )
-          }}
-          isRecipe={Boolean(recipe)}
-          onConfigure={
-            recipe
-              ? undefined
-              : () => {
-                  setCollapsed(false)
-                  if (creatorLayout.desktop) {
-                    document
-                      .getElementById('creation-settings')
-                      ?.scrollIntoView({ block: 'nearest' })
-                  } else showCommerceView('create', true)
-                }
-          }
-        />
-        {plan && (
-          <ClothingPlanDialog
-            modelId={settings.endpointId}
-            plan={plan}
-            busy={planning}
-            canAnalyze={canAnalyze}
-            message={planMessage}
-            contextLabel={`${settings.mode === 'product' ? '商品组图' : '模特上身'} · ${clothingStyles.find(([key]) => key === settings.style)?.[1]} · ${settings.aspectRatio} · ${settings.resolution}`}
-            requirements={settings.requirements}
-            onChange={(next) => {
-              draftPlan.current = next
-              setPlan(next)
-            }}
-            onAnalyze={() => void prepare(true)}
-            onManual={() => cancelAnalysis()}
-            onClose={() => cancelAnalysis(true)}
-            onConfirm={() => confirm(plan.shots)}
-          />
-        )}
-        {detailsOpen && (
-          <InfoDialog title="服装生成参数" onClose={() => setDetailsOpen(false)} hideActions>
-            <dl className="clothing-parameter-details">
-              <dt>创作模式</dt>
-              <dd>{settings.mode === 'product' ? '商品组图' : '模特上身'}</dd>
-              <dt>服装素材</dt>
-              <dd>{settings.garments.length} 张</dd>
-              {recipe ? (
-                <>
-                  <dt>模特来源</dt>
-                  <dd>AI 生成</dd>
-                </>
-              ) : (
-                <>
-                  <dt>模特 / 场景</dt>
-                  <dd>
-                    {settings.mode === 'model'
-                      ? `${settings.models.length} / ${settings.scenes.length} 张`
-                      : '不使用'}
-                  </dd>
-                </>
+            taskStatus={generationTask?.status}
+            hasDeliveredImages={Boolean(generationTask?.resultImages?.length)}
+          >
+            <div id="creation-settings-body" className="configuration-scroll" hidden={collapsed}>
+              <ClothingSettings
+                recipeTitle={recipe?.title}
+                value={settings}
+                onChange={change}
+                endpoints={endpoints}
+                modelsLoading={aiEnabled === null}
+                expectedCount={expectedCount}
+              />
+              <ModelCompatibilityNotice
+                model={selectedModel}
+                parameters={modelParameters}
+                onApply={change}
+              />
+              {!recipe && !canAnalyze && (
+                <p className="clothing-field-help">
+                  当前使用手动规划，可逐张编辑拍摄要求；配置支持识图的 Prompt 服务后可进行 AI 分析。
+                </p>
               )}
-              <dt>拍摄风格</dt>
-              <dd>{clothingStyles.find(([key]) => key === settings.style)?.[1]}</dd>
-              <dt>比例 / 清晰度</dt>
-              <dd>
-                {settings.aspectRatio} · {settings.resolution}
-              </dd>
-              <dt>预计张数</dt>
-              <dd>{expectedCount} 张</dd>
-            </dl>
-          </InfoDialog>
-        )}
-      </div>
-    </div>
+            </div>
+            <GenerateBar
+              modelId={settings.endpointId}
+              title="服装组图"
+              buttonLabel="查看生成规划"
+              busyLabel={planning ? '正在分析服装…' : undefined}
+              expectedCount={expectedCount}
+              aspectRatio={settings.aspectRatio}
+              resolution={settings.resolution}
+              notice={notice}
+              isSubmitting={isSubmitting || planning}
+              isGenerating={isGenerating}
+              aiEnabled={aiEnabled}
+              needsProductImage={!!recipe && !settings.garments.length}
+              productImageLabel="服装原图"
+              disabledReason={
+                compatibilityIssue ||
+                (recipe && !settings.shots?.every((shot) => shot.description.trim())
+                  ? '请在套图设置中补全各角度的拍摄要求'
+                  : undefined)
+              }
+              onConfirmCost={recipe ? (quote) => confirm(settings.shots ?? [], quote) : undefined}
+              creditHelp={
+                recipe
+                  ? { href: creditHelpHref(pathname, search), saveDraft: draft.flush }
+                  : undefined
+              }
+              onSubmit={() => void prepare()}
+            />
+          </CreatorPanel>
+          <ResultWorkspace
+            starter={
+              <CreationStarter
+                mode="commerce"
+                task="clothing-set"
+                projectId={search.get('projectId')}
+                recipePreview={recipe}
+                canApply={!settings.requirements.trim()}
+                disabled={planning || isGenerating || isSubmitting}
+                onOpenRecipe={(href) => void navigate(href)}
+                onApply={(example) => {
+                  if (planning || isGenerating || isSubmitting || settings.requirements.trim())
+                    return
+                  change({ requirements: example.prompt })
+                  setCollapsed(false)
+                  showMobileView('create')
+                  setNotice({
+                    kind: 'success',
+                    message: `已填入“${example.title}”，请补充素材并核对生成规划`,
+                  })
+                  requestAnimationFrame(() =>
+                    document.getElementById('clothing-requirements')?.focus(),
+                  )
+                }}
+              />
+            }
+            mode="commerce"
+            task="clothing-set"
+            aspectRatio={settings.aspectRatio}
+            resolution={settings.resolution}
+            expectedCount={expectedCount}
+            generatingCount={submittedCount}
+            resultHistory={resultHistory}
+            activeResultIndex={activeResultIndex}
+            activeResult={activeResult}
+            generationTask={generationTask}
+            isGenerating={isGenerating}
+            isSubmitting={isSubmitting}
+            historyOpen={historyOpen}
+            historyTask={historyTask}
+            loadingHistoryConfigId={loadingHistoryId}
+            isRegeneratingHistory={!!loadingHistoryId}
+            onToggleHistory={() => setHistoryOpen((value) => !value)}
+            onSelectHistory={(record) => {
+              setHistoryTask(record)
+              if (!creatorLayout.desktop) {
+                setHistoryOpen(false)
+                showMobileView('results', true)
+              }
+            }}
+            onExitHistoryView={() => setHistoryTask(null)}
+            onLoadHistoryConfig={(record) => void loadHistory(record)}
+            onRegenerateFromHistory={(record) => void loadHistory(record, true)}
+            onDeleteHistoryTask={deleteRecord}
+            onUseImageAsReference={(path, source) => void useReference(path, source)}
+            onSetActiveResultIndex={setActiveResultIndex}
+            onRedoImage={submitImageRedo}
+            onRegenerate={() => {
+              if (!recipe) return void prepare()
+              setCollapsed(false)
+              showMobileView('create')
+              setNotice({ kind: 'success', message: '请核对服装图和积分后确认生成。' })
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>('.generate-button')?.focus(),
+              )
+            }}
+            isRecipe={Boolean(recipe)}
+            onConfigure={
+              recipe
+                ? undefined
+                : () => {
+                    setCollapsed(false)
+                    if (creatorLayout.desktop) {
+                      document
+                        .getElementById('creation-settings')
+                        ?.scrollIntoView({ block: 'nearest' })
+                    } else showMobileView('create', true)
+                  }
+            }
+          />
+        </>
+      ) : (
+        <WorkbenchLoadingPanels />
+      )}
+      {plan && (
+        <ClothingPlanDialog
+          modelId={settings.endpointId}
+          plan={plan}
+          reference={settings.garments[0]}
+          busy={planning}
+          canAnalyze={canAnalyze}
+          message={planMessage}
+          contextLabel={`${settings.mode === 'product' ? '商品组图' : '模特上身'} · ${clothingStyles.find(([key]) => key === settings.style)?.[1]} · ${settings.aspectRatio} · ${settings.resolution}`}
+          requirements={settings.requirements}
+          onChange={(next) => {
+            draftPlan.current = next
+            setPlan(next)
+          }}
+          onAnalyze={() => void prepare(true)}
+          onManual={() => cancelAnalysis()}
+          onClose={() => cancelAnalysis(true)}
+          onConfirm={() => confirm(plan.shots)}
+        />
+      )}
+      {detailsOpen && (
+        <InfoDialog title="服装生成参数" onClose={() => setDetailsOpen(false)} hideActions>
+          <dl className="clothing-parameter-details">
+            <dt>创作模式</dt>
+            <dd>{settings.mode === 'product' ? '商品组图' : '模特上身'}</dd>
+            <dt>服装素材</dt>
+            <dd>{settings.garments.length} 张</dd>
+            {recipe ? (
+              <>
+                <dt>模特来源</dt>
+                <dd>AI 生成</dd>
+              </>
+            ) : (
+              <>
+                <dt>模特 / 场景</dt>
+                <dd>
+                  {settings.mode === 'model'
+                    ? `${settings.models.length} / ${settings.scenes.length} 张`
+                    : '不使用'}
+                </dd>
+              </>
+            )}
+            <dt>拍摄风格</dt>
+            <dd>{clothingStyles.find(([key]) => key === settings.style)?.[1]}</dd>
+            <dt>比例 / 清晰度</dt>
+            <dd>
+              {settings.aspectRatio} · {settings.resolution}
+            </dd>
+            <dt>预计张数</dt>
+            <dd>{expectedCount} 张</dd>
+          </dl>
+        </InfoDialog>
+      )}
+    </WorkbenchFrame>
   )
 }

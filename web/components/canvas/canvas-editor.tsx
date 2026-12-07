@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft,
+  Folder,
   Image as ImageIcon,
   Maximize,
+  Minus,
+  Pencil,
+  Plus,
   Redo2,
   Type,
   Undo2,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react'
 import Link from 'next/link'
 
@@ -25,6 +26,7 @@ import {
   imageNodeData,
   imageNodeResult,
   newCanvasNode,
+  renameCanvas,
   saveCanvas,
   type CanvasEdge,
   type CanvasNode,
@@ -40,9 +42,9 @@ const SAVE_DEBOUNCE_MS = 700
 const PORT_R = 8
 const PORT_HIT_RADIUS = 16
 const EDGE_PAD = 80
-const MINIMAP_W = 180
-const MINIMAP_H = 120
-const MINIMAP_PAD = 16
+const MINIMAP_W = 132
+const MINIMAP_H = 76
+const MINIMAP_PAD = 12
 const ACTIVE_GENERATION_STATUSES = new Set(['queued', 'processing', 'waiting_provider'])
 
 interface DragState {
@@ -74,11 +76,11 @@ export function CanvasEditor({ id }: { id: string }) {
   return (
     <AccountBoundary
       section="canvas"
-      title="画布"
+      title="智能画布"
       description="登录后在无限画布上组织生图任务，串联文生图与图生图。"
       returnTo={`/canvas/${id}`}
     >
-      <CanvasEditorContent id={id} />
+      <CanvasEditorContent key={id} id={id} />
     </AccountBoundary>
   )
 }
@@ -89,6 +91,9 @@ function CanvasEditorContent({ id }: { id: string }) {
   const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [nameDraft, setNameDraft] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const renameButton = useRef<HTMLButtonElement>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
   const [marquee, setMarquee] = useState<{
@@ -395,6 +400,7 @@ function CanvasEditorContent({ id }: { id: string }) {
   const applyGraph = useCallback(
     (record: CanvasRecord) => {
       setCanvas(record)
+      setSaveState('saved')
       setViewport(record.viewport)
       setNodes(record.graph.nodes ?? [])
       setEdges(record.graph.edges ?? [])
@@ -648,11 +654,26 @@ function CanvasEditorContent({ id }: { id: string }) {
     scheduleSave()
   }
 
-  const onRenameCanvas = (name: string) => {
-    if (!canvas) return
-    const trimmed = name.trim() || '未命名画布'
-    setCanvas({ ...canvas, name: trimmed })
-    scheduleSave()
+  const commitName = async () => {
+    const name = nameDraft?.trim()
+    setNameDraft(null)
+    if (!canvas || !name || name === canvas.name) return
+
+    const token = getAccessToken()
+    const canvasId = canvas.id
+    setRenaming(true)
+    setError('')
+    try {
+      await renameCanvas(canvasId, name)
+      if (getAccessToken() !== token || canvasIdRef.current !== canvasId) return
+      setCanvas((current) => (current?.id === canvasId ? { ...current, name } : current))
+    } catch (reason) {
+      if (getAccessToken() === token && canvasIdRef.current === canvasId) {
+        setError(reason instanceof Error ? reason.message : '画布重命名失败')
+      }
+    } finally {
+      if (canvasIdRef.current === canvasId) setRenaming(false)
+    }
   }
 
   // 指针事件：平移 / 框选 / 拖节点（支持多选整体移动）。
@@ -1066,37 +1087,16 @@ function CanvasEditorContent({ id }: { id: string }) {
     ? validInputTarget(draftEdge.sourceId, draftEdge.x, draftEdge.y)
     : null
 
-  const saveLabel =
-    saveState === 'saving'
-      ? '保存中…'
-      : saveState === 'saved'
-        ? '已保存'
-        : saveState === 'error'
-          ? '保存失败'
-          : ''
+  const visibleSaveState = renaming ? 'saving' : saveState
+  const saveLabel = {
+    idle: '',
+    saving: '保存中…',
+    saved: '已保存',
+    error: '保存失败',
+  }[visibleSaveState]
 
   return (
-    <StudioShell
-      section="canvas"
-      title="画布"
-      actions={
-        <>
-          <label className="canvas-name-field">
-            <span className="sr-only">画布名称</span>
-            <input
-              value={canvas?.name ?? ''}
-              onChange={(event) => onRenameCanvas(event.target.value)}
-              disabled={!canvas}
-              aria-label="画布名称"
-            />
-          </label>
-          <Link className="studio-secondary" href="/canvas">
-            <ArrowLeft size={16} aria-hidden="true" />
-            返回画布列表
-          </Link>
-        </>
-      }
-    >
+    <StudioShell section="canvas" title="智能画布" actions={false}>
       {loadFailed ? (
         <div className="canvas-manager-empty canvas-manager-empty--center">
           <ImageIcon size={34} aria-hidden="true" />
@@ -1115,361 +1115,411 @@ function CanvasEditorContent({ id }: { id: string }) {
           tabIndex={-1}
           ref={editorRef}
         >
-          <div className="canvas-toolbar" role="toolbar" aria-label="添加节点">
-            {nodeAdders.map(({ type, label, icon: Icon }) => (
-              <button
-                key={type}
-                type="button"
-                className="canvas-tool"
-                onClick={() => addNodeAt(type)}
-                title={`添加${label}节点`}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-            <span className="canvas-toolbar-divider" aria-hidden="true" />
-            <button
-              type="button"
-              className="canvas-tool"
-              onClick={undo}
-              disabled={!canUndo}
-              title="撤销 (⌘Z)"
-              aria-label="撤销"
+          <header className="canvas-page-toolbar canvas-editor-header">
+            <Link
+              className="studio-secondary canvas-editor-back"
+              href="/canvas"
+              onClick={flushSave}
             >
-              <Undo2 size={15} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="canvas-tool"
-              onClick={redo}
-              disabled={!canRedo}
-              title="重做 (⇧⌘Z)"
-              aria-label="重做"
-            >
-              <Redo2 size={15} aria-hidden="true" />
-            </button>
-            <span className="canvas-toolbar-hint">
-              滚轮缩放 · 拖空白平移 · ⇧拖框选 · 拖节点圆点连线 · ⌘Z 撤销 ⌘D 复制 · Delete 删除
-            </span>
-            <span className="canvas-toolbar-divider" aria-hidden="true" />
-            <div className="canvas-zoom-controls" role="group" aria-label="缩放控制">
-              <button
-                type="button"
-                className="canvas-tool"
-                onClick={zoomOut}
-                title="缩小"
-                aria-label="缩小"
-              >
-                <ZoomOut size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="canvas-zoom-value"
-                onClick={resetZoom}
-                title="重置为 100%"
-                aria-label="重置缩放"
-              >
-                {Math.round(viewport.zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                className="canvas-tool"
-                onClick={zoomIn}
-                title="放大"
-                aria-label="放大"
-              >
-                <ZoomIn size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="canvas-tool"
-                onClick={fitAll}
-                title="适应全部"
-                aria-label="适应全部"
-              >
-                <Maximize size={15} aria-hidden="true" />
-              </button>
+              <Folder size={15} aria-hidden="true" />
+              画布列表
+            </Link>
+            <div className="canvas-editor-name">
+              {nameDraft === null ? (
+                <>
+                  <h1 title={canvas?.name}>{canvas?.name ?? '正在读取画布…'}</h1>
+                  <button
+                    ref={renameButton}
+                    type="button"
+                    className="canvas-tool"
+                    aria-label="重命名画布"
+                    disabled={!canvas || renaming}
+                    onClick={() => canvas && setNameDraft(canvas.name)}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                    <span>重命名</span>
+                  </button>
+                </>
+              ) : (
+                <input
+                  className="canvas-name-input"
+                  value={nameDraft}
+                  aria-label="画布名称"
+                  maxLength={120}
+                  autoFocus
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  onBlur={() => void commitName()}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return
+                    if (event.key === 'Enter') event.currentTarget.blur()
+                    else if (event.key === 'Escape') setNameDraft(null)
+                    else return
+                    event.preventDefault()
+                    window.requestAnimationFrame(() => renameButton.current?.focus())
+                  }}
+                />
+              )}
             </div>
-            <span className={`canvas-save-state is-${saveState}`} role="status" aria-live="polite">
+            <span className={`canvas-save-state is-${visibleSaveState}`} role="status">
               {saveLabel}
             </span>
-          </div>
-
-          <div
-            className="canvas-surface"
-            ref={surfaceRef}
-            onPointerDown={onSurfacePointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
-            onContextMenu={onSurfaceContextMenu}
-          >
-            <div
-              className="canvas-world"
-              style={{
-                transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-              }}
-            >
-              <svg
-                className="canvas-edges"
-                style={{
-                  left: bounds.x,
-                  top: bounds.y,
-                  width: Math.max(bounds.width, 1),
-                  height: Math.max(bounds.height, 1),
-                }}
-                aria-hidden="true"
+          </header>
+          <div className="canvas-stage" aria-busy={loading}>
+            <div className="canvas-toolbar" role="group" aria-label="节点与编辑历史">
+              {nodeAdders.map(({ type, label, icon: Icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="canvas-tool"
+                  onClick={() => addNodeAt(type)}
+                  disabled={loading}
+                  title={`添加${label}节点`}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="canvas-tool"
+                onClick={undo}
+                disabled={!canUndo}
+                title="撤销 (⌘Z)"
               >
-                <g transform={`translate(${-bounds.x}, ${-bounds.y})`}>
+                <Undo2 size={15} aria-hidden="true" />
+                <span>撤销</span>
+              </button>
+              <button
+                type="button"
+                className="canvas-tool"
+                onClick={redo}
+                disabled={!canRedo}
+                title="重做 (⇧⌘Z)"
+              >
+                <Redo2 size={15} aria-hidden="true" />
+                <span>重做</span>
+              </button>
+            </div>
+            <div className="canvas-zoom-toolbar" role="group" aria-label="缩放控制">
+              <div className="canvas-zoom-controls">
+                <button
+                  type="button"
+                  className="canvas-tool"
+                  onClick={zoomOut}
+                  title="缩小"
+                  aria-label="缩小"
+                >
+                  <Minus size={15} aria-hidden="true" />
+                  <span>缩小</span>
+                </button>
+                <button
+                  type="button"
+                  className="canvas-zoom-value"
+                  onClick={resetZoom}
+                  title="重置为 100%"
+                  aria-label="重置缩放"
+                >
+                  {Math.round(viewport.zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  className="canvas-tool"
+                  onClick={zoomIn}
+                  title="放大"
+                  aria-label="放大"
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  <span>放大</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="canvas-tool canvas-fit-tool"
+                onClick={fitAll}
+                aria-label="适应全部"
+                title="适应全部"
+              >
+                <Maximize size={15} aria-hidden="true" />
+                <span>适应全部</span>
+              </button>
+            </div>
+
+            <div
+              className="canvas-surface"
+              ref={surfaceRef}
+              onPointerDown={onSurfacePointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
+              onContextMenu={onSurfaceContextMenu}
+            >
+              <div
+                className="canvas-world"
+                style={{
+                  transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+                }}
+              >
+                <svg
+                  className="canvas-edges"
+                  style={{
+                    left: bounds.x,
+                    top: bounds.y,
+                    width: Math.max(bounds.width, 1),
+                    height: Math.max(bounds.height, 1),
+                  }}
+                  aria-hidden="true"
+                >
+                  <g transform={`translate(${-bounds.x}, ${-bounds.y})`}>
+                    {edges.map((edge) => {
+                      const source = nodes.find((n) => n.id === edge.source)
+                      const target = nodes.find((n) => n.id === edge.target)
+                      if (!source || !target) return null
+                      const sp = outputPort(source)
+                      const tp = inputPort(target)
+                      const d = edgePath(sp.x, sp.y, tp.x, tp.y)
+                      const selected = selectedEdgeId === edge.id
+                      const flowing = activeNodeIds.has(edge.target)
+                      // 连线中点标注数据流类型：文本节点输出「文」，图像节点输出「图」。
+                      const label = source.type === 'text' ? '文' : '图'
+                      const lx = (sp.x + tp.x) / 2
+                      const ly = (sp.y + tp.y) / 2
+                      return (
+                        <g key={edge.id}>
+                          <path
+                            className="canvas-edge-hit"
+                            d={d}
+                            onPointerDown={(event) => {
+                              event.stopPropagation()
+                              setSelectedEdgeId(edge.id)
+                              applySelection([])
+                            }}
+                          />
+                          <path className={`canvas-edge${selected ? ' is-selected' : ''}`} d={d} />
+                          {flowing && <path className="canvas-edge-flow" d={d} />}
+                          <g className="canvas-edge-label" transform={`translate(${lx}, ${ly})`}>
+                            <rect x={-10} y={-9} width={20} height={18} rx={5} />
+                            <text textAnchor="middle" dominantBaseline="central">
+                              {label}
+                            </text>
+                          </g>
+                        </g>
+                      )
+                    })}
+                    {draftEdge &&
+                      (() => {
+                        const source = nodes.find((n) => n.id === draftEdge.sourceId)
+                        if (!source) return null
+                        const sp = outputPort(source)
+                        return (
+                          <path
+                            className="canvas-edge is-draft"
+                            d={edgePath(sp.x, sp.y, draftEdge.x, draftEdge.y)}
+                          />
+                        )
+                      })()}
+                  </g>
+                </svg>
+
+                {marquee && (
+                  <div
+                    className="canvas-marquee"
+                    style={{
+                      left: Math.min(marquee.x1, marquee.x2),
+                      top: Math.min(marquee.y1, marquee.y2),
+                      width: Math.abs(marquee.x2 - marquee.x1),
+                      height: Math.abs(marquee.y2 - marquee.y1),
+                    }}
+                    aria-hidden="true"
+                  />
+                )}
+
+                {nodes.map((node) => {
+                  const refs = referencesFor(node.id)
+                  return (
+                    <CanvasNodeCard
+                      key={node.id}
+                      node={node}
+                      selected={selectedIds.includes(node.id)}
+                      active={activeNodeIds.has(node.id)}
+                      imageEndpoints={capabilities.imageEndpoints}
+                      promptEnhanceEnabled={capabilities.promptEnhanceEnabled}
+                      referenceImages={refs.referenceImages}
+                      referenceTexts={refs.referenceTexts}
+                      onPointerDown={(event) => onNodePointerDown(event, node)}
+                      onSelect={() => {
+                        if (suppressFocusSelectRef.current) return
+                        if (!selectedIdsRef.current.includes(node.id)) selectOnly(node.id)
+                      }}
+                      onDelete={() => deleteNodes([node.id])}
+                      onDuplicate={() => duplicateNodes([node.id])}
+                      onBeforeGenerate={onBeforeGenerate}
+                      onUpdate={(patch) => updateNode(node.id, patch)}
+                      onSize={onNodeSize}
+                    />
+                  )
+                })}
+
+                {nodes.map((node) => {
+                  if (node.type === 'video') return null
+                  const out = outputPort(node)
+                  const inp = inputPort(node)
+                  return (
+                    <div key={`ports-${node.id}`}>
+                      <div
+                        className={`canvas-port is-input${draftTargetId === node.id ? ' is-highlight' : ''}`}
+                        style={{ left: inp.x - PORT_R, top: inp.y - PORT_R }}
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="canvas-port is-output"
+                        style={{ left: out.x - PORT_R, top: out.y - PORT_R }}
+                        aria-hidden="true"
+                        title="拖到另一个节点的输入端口建立连线"
+                        onPointerDown={(event) => startEdgeDraw(node, event)}
+                        onPointerMove={moveEdgeDraw}
+                        onPointerUp={endEdgeDraw}
+                        onPointerCancel={() => {
+                          draftSourceRef.current = null
+                          setDraftEdge(null)
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+
+              {!loading && nodes.length === 0 && (
+                <div className="canvas-empty" role="status">
+                  <p className="canvas-empty-title">空白画布</p>
+                  <p>从上方添加文本或图像节点。拖动节点下方的圆点建立连线。</p>
+                </div>
+              )}
+            </div>
+
+            {minimap && (
+              <div
+                className="canvas-minimap"
+                style={{ width: MINIMAP_W, height: MINIMAP_H }}
+                onPointerDown={onMinimapPointerDown}
+                role="presentation"
+                aria-label="画布小地图"
+              >
+                <svg
+                  className="canvas-minimap-svg"
+                  width={MINIMAP_W}
+                  height={MINIMAP_H}
+                  aria-hidden="true"
+                >
                   {edges.map((edge) => {
                     const source = nodes.find((n) => n.id === edge.source)
                     const target = nodes.find((n) => n.id === edge.target)
                     if (!source || !target) return null
                     const sp = outputPort(source)
                     const tp = inputPort(target)
-                    const d = edgePath(sp.x, sp.y, tp.x, tp.y)
-                    const selected = selectedEdgeId === edge.id
-                    const flowing = activeNodeIds.has(edge.target)
-                    // 连线中点标注数据流类型：文本节点输出「文」，图像节点输出「图」。
-                    const label = source.type === 'text' ? '文' : '图'
-                    const lx = (sp.x + tp.x) / 2
-                    const ly = (sp.y + tp.y) / 2
+                    const a = minimap.toMini(sp.x, sp.y)
+                    const b = minimap.toMini(tp.x, tp.y)
                     return (
-                      <g key={edge.id}>
-                        <path
-                          className="canvas-edge-hit"
-                          d={d}
-                          onPointerDown={(event) => {
-                            event.stopPropagation()
-                            setSelectedEdgeId(edge.id)
-                            applySelection([])
-                          }}
-                        />
-                        <path className={`canvas-edge${selected ? ' is-selected' : ''}`} d={d} />
-                        {flowing && <path className="canvas-edge-flow" d={d} />}
-                        <g className="canvas-edge-label" transform={`translate(${lx}, ${ly})`}>
-                          <rect x={-10} y={-9} width={20} height={18} rx={5} />
-                          <text textAnchor="middle" dominantBaseline="central">
-                            {label}
-                          </text>
-                        </g>
-                      </g>
+                      <line
+                        key={edge.id}
+                        className="canvas-minimap-edge"
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                      />
                     )
                   })}
-                  {draftEdge &&
-                    (() => {
-                      const source = nodes.find((n) => n.id === draftEdge.sourceId)
-                      if (!source) return null
-                      const sp = outputPort(source)
-                      return (
-                        <path
-                          className="canvas-edge is-draft"
-                          d={edgePath(sp.x, sp.y, draftEdge.x, draftEdge.y)}
-                        />
-                      )
-                    })()}
-                </g>
-              </svg>
-
-              {marquee && (
-                <div
-                  className="canvas-marquee"
-                  style={{
-                    left: Math.min(marquee.x1, marquee.x2),
-                    top: Math.min(marquee.y1, marquee.y2),
-                    width: Math.abs(marquee.x2 - marquee.x1),
-                    height: Math.abs(marquee.y2 - marquee.y1),
-                  }}
-                  aria-hidden="true"
-                />
-              )}
-
-              {nodes.map((node) => {
-                const refs = referencesFor(node.id)
-                return (
-                  <CanvasNodeCard
-                    key={node.id}
-                    node={node}
-                    selected={selectedIds.includes(node.id)}
-                    active={activeNodeIds.has(node.id)}
-                    imageEndpoints={capabilities.imageEndpoints}
-                    promptEnhanceEnabled={capabilities.promptEnhanceEnabled}
-                    referenceImages={refs.referenceImages}
-                    referenceTexts={refs.referenceTexts}
-                    onPointerDown={(event) => onNodePointerDown(event, node)}
-                    onSelect={() => {
-                      if (suppressFocusSelectRef.current) return
-                      if (!selectedIdsRef.current.includes(node.id)) selectOnly(node.id)
-                    }}
-                    onDelete={() => deleteNodes([node.id])}
-                    onDuplicate={() => duplicateNodes([node.id])}
-                    onBeforeGenerate={onBeforeGenerate}
-                    onUpdate={(patch) => updateNode(node.id, patch)}
-                    onSize={onNodeSize}
-                  />
-                )
-              })}
-
-              {nodes.map((node) => {
-                if (node.type === 'video') return null
-                const out = outputPort(node)
-                const inp = inputPort(node)
-                return (
-                  <div key={`ports-${node.id}`}>
-                    <div
-                      className={`canvas-port is-input${draftTargetId === node.id ? ' is-highlight' : ''}`}
-                      style={{ left: inp.x - PORT_R, top: inp.y - PORT_R }}
-                      aria-hidden="true"
-                    />
-                    <div
-                      className="canvas-port is-output"
-                      style={{ left: out.x - PORT_R, top: out.y - PORT_R }}
-                      aria-hidden="true"
-                      title="拖到另一个节点的输入端口建立连线"
-                      onPointerDown={(event) => startEdgeDraw(node, event)}
-                      onPointerMove={moveEdgeDraw}
-                      onPointerUp={endEdgeDraw}
-                      onPointerCancel={() => {
-                        draftSourceRef.current = null
-                        setDraftEdge(null)
-                      }}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-
-            {!loading && nodes.length === 0 && (
-              <div className="canvas-empty" role="status">
-                <p className="canvas-empty-title">空白画布</p>
-                <p>从上方工具栏添加文本 / 图像节点，拖节点下方圆点把结果串联成生成链路。</p>
-              </div>
-            )}
-          </div>
-
-          {minimap && (
-            <div
-              className="canvas-minimap"
-              style={{ width: MINIMAP_W, height: MINIMAP_H }}
-              onPointerDown={onMinimapPointerDown}
-              role="presentation"
-              aria-label="画布小地图"
-            >
-              <svg
-                className="canvas-minimap-svg"
-                width={MINIMAP_W}
-                height={MINIMAP_H}
-                aria-hidden="true"
-              >
-                {edges.map((edge) => {
-                  const source = nodes.find((n) => n.id === edge.source)
-                  const target = nodes.find((n) => n.id === edge.target)
-                  if (!source || !target) return null
-                  const sp = outputPort(source)
-                  const tp = inputPort(target)
-                  const a = minimap.toMini(sp.x, sp.y)
-                  const b = minimap.toMini(tp.x, tp.y)
+                </svg>
+                {nodes.map((node) => {
+                  const r = nodeRect(node)
+                  const tl = minimap.toMini(node.x, node.y)
                   return (
-                    <line
-                      key={edge.id}
-                      className="canvas-minimap-edge"
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
+                    <div
+                      key={node.id}
+                      className={`canvas-minimap-node${selectedIds.includes(node.id) ? ' is-selected' : ''}`}
+                      style={{
+                        left: tl.x,
+                        top: tl.y,
+                        width: Math.max(r.w * minimap.scale, 2),
+                        height: Math.max(r.h * minimap.scale, 2),
+                      }}
                     />
                   )
                 })}
-              </svg>
-              {nodes.map((node) => {
-                const r = nodeRect(node)
-                const tl = minimap.toMini(node.x, node.y)
-                return (
+                {viewportRect && (
                   <div
-                    key={node.id}
-                    className="canvas-minimap-node"
+                    className="canvas-minimap-viewport"
                     style={{
-                      left: tl.x,
-                      top: tl.y,
-                      width: Math.max(r.w * minimap.scale, 2),
-                      height: Math.max(r.h * minimap.scale, 2),
+                      left: viewportRect.x,
+                      top: viewportRect.y,
+                      width: viewportRect.w,
+                      height: viewportRect.h,
                     }}
                   />
-                )
-              })}
-              {viewportRect && (
-                <div
-                  className="canvas-minimap-viewport"
-                  style={{
-                    left: viewportRect.x,
-                    top: viewportRect.y,
-                    width: viewportRect.w,
-                    height: viewportRect.h,
-                  }}
-                />
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
 
-          {error && (
-            <p className="canvas-error" role="alert">
-              {error}
-            </p>
-          )}
+            {error && (
+              <p className="canvas-error" role="alert">
+                {error}
+              </p>
+            )}
 
-          {ctxMenu && (
-            <div
-              className="canvas-context-menu"
-              style={{ left: ctxMenu.x, top: ctxMenu.y }}
-              role="menu"
-              aria-label="添加节点"
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => {
-                event.stopPropagation()
-                // 输入法确认候选词时按 Enter 不应直接创建节点。
-                if (event.nativeEvent.isComposing) return
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  closeContextMenu()
-                } else if (event.key === 'Enter') {
-                  const first = nodeAdders.find((a) => a.label.includes(menuQuery.trim()))
-                  if (first) {
+            {ctxMenu && (
+              <div
+                className="canvas-context-menu"
+                style={{ left: ctxMenu.x, top: ctxMenu.y }}
+                role="menu"
+                aria-label="添加节点"
+                onContextMenu={(event) => event.preventDefault()}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  event.stopPropagation()
+                  // 输入法确认候选词时按 Enter 不应直接创建节点。
+                  if (event.nativeEvent.isComposing) return
+                  if (event.key === 'Escape') {
                     event.preventDefault()
-                    addNodeFromMenu(first.type)
+                    closeContextMenu()
+                  } else if (event.key === 'Enter') {
+                    const first = nodeAdders.find((a) => a.label.includes(menuQuery.trim()))
+                    if (first) {
+                      event.preventDefault()
+                      addNodeFromMenu(first.type)
+                    }
                   }
-                }
-              }}
-            >
-              <input
-                className="canvas-context-menu-search"
-                placeholder="搜索节点…"
-                value={menuQuery}
-                autoFocus
-                aria-label="搜索节点"
-                onChange={(event) => setMenuQuery(event.target.value)}
-              />
-              {nodeAdders.filter((a) => a.label.includes(menuQuery.trim())).length === 0 ? (
-                <p className="canvas-context-menu-empty">没有匹配的节点</p>
-              ) : (
-                nodeAdders
-                  .filter((a) => a.label.includes(menuQuery.trim()))
-                  .map(({ type, label, icon: Icon }) => (
-                    <button
-                      key={type}
-                      type="button"
-                      role="menuitem"
-                      className="canvas-context-menu-item"
-                      onClick={() => addNodeFromMenu(type)}
-                    >
-                      <Icon size={14} aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))
-              )}
-            </div>
-          )}
+                }}
+              >
+                <input
+                  className="canvas-context-menu-search"
+                  placeholder="搜索节点…"
+                  value={menuQuery}
+                  autoFocus
+                  aria-label="搜索节点"
+                  onChange={(event) => setMenuQuery(event.target.value)}
+                />
+                {nodeAdders.filter((a) => a.label.includes(menuQuery.trim())).length === 0 ? (
+                  <p className="canvas-context-menu-empty">没有匹配的节点</p>
+                ) : (
+                  nodeAdders
+                    .filter((a) => a.label.includes(menuQuery.trim()))
+                    .map(({ type, label, icon: Icon }) => (
+                      <button
+                        key={type}
+                        type="button"
+                        role="menuitem"
+                        className="canvas-context-menu-item"
+                        onClick={() => addNodeFromMenu(type)}
+                      >
+                        <Icon size={14} aria-hidden="true" />
+                        {label}
+                      </button>
+                    ))
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </StudioShell>

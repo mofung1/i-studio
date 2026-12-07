@@ -61,17 +61,20 @@ export function AccountBoundary({
   description,
   children,
   returnTo,
+  fallbackHeader,
 }: {
   section: StudioSection
   title: string
   description: string
   children: ReactNode
   returnTo?: string
+  fallbackHeader?: ReactNode
 }) {
   const { account } = useAccount()
   if (account.authenticated) return children
   return (
     <StudioShell section={section} title={title} actions={false}>
+      {fallbackHeader}
       <AccountAccess title={`登录后查看${title}`} description={description} returnTo={returnTo} />
     </StudioShell>
   )

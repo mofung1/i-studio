@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { ConfigSide, WorkbenchMode } from './shared'
 
 export const CREATOR_LAYOUT_KEY = 'istudio-creator-layout'
@@ -13,14 +13,14 @@ export function useCreatorPreferences(scope: WorkbenchMode = 'general') {
   const [collapsed, setCollapsed] = useState(false)
   const [desktop, setDesktop] = useState(false)
   const [ready, setReady] = useState<string | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const media = window.matchMedia('(min-width: 781px)')
     const update = () => setDesktop(media.matches)
     update()
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
       const legacySide = scope === 'commerce' ? localStorage.getItem('istudio-config-side') : null

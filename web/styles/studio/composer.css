@@ -79,55 +79,6 @@
   min-height: 72px;
   padding-top: 4px;
 }
-.mode-general .compact-basic-settings {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-top: 0;
-}
-.mode-general .compact-settings-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.mode-general .settings-chip:not(.select-trigger) {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  min-height: 36px;
-  max-width: 220px;
-  margin-top: 0;
-  padding: 0 11px;
-  color: var(--foreground);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: var(--text-small);
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    border-color 140ms ease,
-    background 140ms ease,
-    color 140ms ease;
-}
-.mode-general .settings-chip:not(.select-trigger):hover,
-.mode-general .settings-chip:not(.select-trigger)[aria-expanded='true'] {
-  color: var(--foreground);
-  background: var(--surface-2);
-  border-color: var(--line-strong);
-}
-.mode-general .settings-chip:not(.select-trigger) > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mode-general .settings-chip-output {
-  max-width: 190px;
-}
-
 @media (max-width: 780px) {
   .mode-general .composer-input-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -145,46 +96,6 @@
     width: 64px;
     min-width: 64px;
     height: 64px;
-  }
-  .mode-general .compact-settings-row {
-    flex-wrap: wrap;
-  }
-  .mode-general .settings-chip:not(.select-trigger) {
-    max-width: calc(100vw - 80px);
-  }
-  .mode-general .settings-chip-output {
-    flex: 1 1 auto;
-    max-width: none;
-  }
-}
-
-/* Keep model and image parameters as two independent controls. */
-.mode-general .settings-chip-model {
-  width: min(210px, 34vw);
-  max-width: 210px;
-  justify-content: flex-start;
-}
-.mode-general .settings-chip-output {
-  flex: 0 1 auto;
-}
-.compact-basic-settings .model-availability-note {
-  margin: 6px 0 0;
-  color: var(--foreground-3);
-  font-size: var(--text-small);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.mode-general .model-reload {
-  flex: 0 0 auto;
-}
-
-@media (max-width: 780px) {
-  .mode-general .settings-chip-model {
-    width: min(180px, 46vw);
-    max-width: none;
-  }
-  .mode-general .settings-chip-output {
-    flex: 1 1 auto;
   }
 }
 
@@ -605,22 +516,6 @@
 .prompt-editor .prompt-input {
   font-size: var(--text-ui);
   border-radius: 8px;
-}
-.mode-general .settings-chip:not(.select-trigger) {
-  height: 36px;
-  min-height: 36px;
-  margin-top: 0;
-  color: var(--foreground);
-  background: var(--control-bg);
-  border-color: transparent;
-  border-radius: 8px;
-  font-size: var(--text-small);
-  line-height: 1;
-}
-.mode-general .settings-chip:not(.select-trigger):is(:hover, [aria-expanded='true']) {
-  color: var(--foreground);
-  background: var(--control-hover);
-  border-color: transparent;
 }
 .mode-general .creation-canvas,
 .mode-general.config-right .creation-canvas {

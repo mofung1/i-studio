@@ -9,6 +9,7 @@ import { getSeoEnvironment, privateRobots } from '@/lib/seo'
 import { AccountProvider } from '@/components/account-provider'
 import { SiteAnnouncement } from '@/components/site-announcement'
 import { FeedbackProvider } from '@/components/feedback-provider'
+import { StudioRouteFrame } from '@/components/studio-frame'
 import './operations.css'
 import './globals.css'
 import './studio.css'
@@ -18,18 +19,9 @@ import './canvas.css'
 import '../styles/marketing.css'
 import '../styles/feedback.css'
 
-/**
- * 工作台骨架屏渲染前就把配置面板方向定下来：
- * 否则骨架屏默认左侧、React 挂载后从 localStorage 读到右侧，布局会闪跳一下。
- */
 const themeScript = `(function(){var theme;try{theme=localStorage.getItem('istudio-theme')}catch(e){}document.documentElement.setAttribute('data-theme',theme==='dark'||(theme!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')})();`
 
-const workbenchConfigSideScript = `(function(){try{
-document.documentElement.setAttribute('data-studio-rail',localStorage.getItem('istudio-rail-collapsed')==='true'?'collapsed':'expanded');
-if(location.pathname!=='/workbench'&&location.pathname!=='/studio')return;
-var side=localStorage.getItem('istudio-config-side');
-document.documentElement.setAttribute('data-wb-side',side||'left');
-}catch(e){}})();`
+const railPreferenceScript = `(function(){try{document.documentElement.setAttribute('data-studio-rail',localStorage.getItem('istudio-rail-collapsed')==='true'?'collapsed':'expanded')}catch(e){}})();`
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getSiteBranding()
@@ -49,13 +41,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="zh-CN" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <script dangerouslySetInnerHTML={{ __html: workbenchConfigSideScript }} />
+        <script dangerouslySetInnerHTML={{ __html: railPreferenceScript }} />
       </head>
       <body>
         <SiteBrandingProvider initialBranding={branding}>
           <AccountProvider>
             <FeedbackProvider>
-              <PromptReverseProvider>{children}</PromptReverseProvider>
+              <PromptReverseProvider>
+                <StudioRouteFrame>{children}</StudioRouteFrame>
+              </PromptReverseProvider>
               <SiteAnnouncement />
             </FeedbackProvider>
           </AccountProvider>

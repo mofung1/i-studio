@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Coins, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Gem, History, RefreshCw } from 'lucide-react'
 import { StudioShell } from '@/components/studio-shell'
 import { useAccount } from '@/components/account-provider'
 import { AccountAccess } from '@/components/account-access'
@@ -11,6 +11,8 @@ import { LibrarySelect } from '@/components/library-controls'
 import { CreditBenefits } from '@/components/credit-benefits'
 import { SiteContact } from '@/components/site-contact'
 import type { CheckinState, CreditPolicy } from '@/lib/credit-policy'
+import styles from './account.module.css'
+
 interface Entry {
   id: number
   kind: string
@@ -165,25 +167,8 @@ export default function AccountPage() {
     }
   }
   return (
-    <StudioShell
-      section="settings"
-      title="个人中心"
-      actions={
-        account.authenticated ? (
-          <button
-            className="studio-secondary"
-            disabled={busy || !account.authenticated}
-            onClick={() => void load(data?.page ?? 1, data?.pageSize ?? 20)}
-          >
-            <RefreshCw size={15} />
-            刷新余额
-          </button>
-        ) : (
-          false
-        )
-      }
-    >
-      <main className="ops-page account-page">
+    <StudioShell section="settings" title="个人中心" actions={false}>
+      <main className={styles.account}>
         {!account.authenticated ? (
           <AccountAccess
             title="登录后查看个人中心"
@@ -196,62 +181,100 @@ export default function AccountPage() {
                 {error}
               </p>
             )}
-            <div className="ops-stats account-summary">
-              <article>
-                <span>
-                  <Coins size={16} />
-                  可用{data?.creditName ?? account.creditName}
-                </span>
-                <strong>{formatCredits(data?.available ?? account.available)}</strong>
-              </article>
-              <article>
-                <span>生成中预留</span>
-                <strong>{formatCredits(data?.held ?? account.held)}</strong>
-                <small>未交付部分自动退回</small>
-              </article>
+            <div className={styles.summary}>
+              <dl className={styles.balances}>
+                <div className={styles.balanceCard}>
+                  <dt>
+                    <Gem size={16} aria-hidden="true" />
+                    可用{data?.creditName ?? account.creditName}
+                  </dt>
+                  <dd>{formatCredits(data?.available ?? account.available)}</dd>
+                </div>
+                <div className={styles.balanceCard}>
+                  <dt>
+                    <History size={16} aria-hidden="true" />
+                    生成中预留
+                  </dt>
+                  <dd>{formatCredits(data?.held ?? account.held)}</dd>
+                  <dd className={styles.balanceNote}>未交付部分自动退回</dd>
+                </div>
+              </dl>
               {data?.creditPolicy && (
-                <CreditBenefits
-                  policy={data.creditPolicy}
-                  unit={data.creditName}
-                  claiming={claiming}
-                  message={claimMessage}
-                  onClaim={() => void claim()}
-                />
+                <div className={styles.checkin} data-claimed={data.creditPolicy.checkin.claimed}>
+                  <CreditBenefits
+                    policy={data.creditPolicy}
+                    unit={data.creditName}
+                    claiming={claiming}
+                    message={claimMessage}
+                    onClaim={() => void claim()}
+                  />
+                </div>
               )}
             </div>
-            <SiteContact />
-            <section className="ops-card" aria-labelledby="account-ledger-title" aria-busy={busy}>
-              <div className="ops-card-heading">
-                <h2 id="account-ledger-title">流水记录</h2>
-                <span>共 {data?.total ?? 0} 条</span>
-              </div>
-              <div className="ops-table-scroll">
+            <section
+              className={styles.ledger}
+              aria-labelledby="account-ledger-title"
+              aria-busy={busy}
+            >
+              <header className={styles.ledgerHead}>
+                <h2 id="account-ledger-title">
+                  <span>
+                    <History size={15} aria-hidden="true" />
+                  </span>
+                  流水记录
+                </h2>
+                <button
+                  type="button"
+                  className="studio-secondary"
+                  disabled={busy}
+                  onClick={() => void load(data?.page ?? 1, data?.pageSize ?? 20)}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  刷新余额
+                </button>
+              </header>
+              <div
+                className={styles.tableScroll}
+                tabIndex={data?.ledger.length ? 0 : undefined}
+                role="region"
+                aria-label="流水明细"
+              >
                 {!!data?.ledger.length && (
-                  <table className="ops-table">
+                  <table className={styles.table}>
                     <thead>
                       <tr>
-                        <th>时间</th>
-                        <th>用途</th>
-                        <th>可用变动</th>
-                        <th>预留变动</th>
-                        <th>可用余额</th>
-                        <th>说明</th>
+                        <th scope="col">时间</th>
+                        <th scope="col">用途</th>
+                        <th scope="col" className={styles.number}>
+                          可用变动
+                        </th>
+                        <th scope="col" className={styles.number}>
+                          预留变动
+                        </th>
+                        <th scope="col" className={styles.number}>
+                          可用余额
+                        </th>
+                        <th scope="col">说明</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data?.ledger.map((item) => (
                         <tr key={item.id}>
-                          <td>{new Date(item.createdAt).toLocaleString('zh-CN')}</td>
-                          <td>{kinds[item.kind] ?? item.kind}</td>
                           <td>
+                            <time dateTime={item.createdAt}>
+                              {new Date(item.createdAt).toLocaleString('zh-CN')}
+                            </time>
+                          </td>
+                          <td>{kinds[item.kind] ?? item.kind}</td>
+                          <td className={styles.number} data-positive={item.availableDelta > 0}>
                             {item.availableDelta > 0 ? '+' : ''}
                             {formatCredits(item.availableDelta)}
                           </td>
-                          <td>
+                          <td className={styles.number} data-positive={item.heldDelta > 0}>
                             {item.heldDelta > 0 ? '+' : ''}
                             {formatCredits(item.heldDelta)}
                           </td>
-                          <td>{formatCredits(item.availableAfter)}</td>
+                          <td className={styles.number}>{formatCredits(item.availableAfter)}</td>
                           <td>{item.note}</td>
                         </tr>
                       ))}
@@ -259,7 +282,7 @@ export default function AccountPage() {
                   </table>
                 )}
                 {!data?.ledger.length && (
-                  <p className="ops-empty" role={busy ? 'status' : undefined}>
+                  <p className={styles.empty} role={busy ? 'status' : undefined}>
                     {busy
                       ? '正在读取流水记录…'
                       : error
@@ -269,8 +292,8 @@ export default function AccountPage() {
                 )}
               </div>
               {!!data?.total && (
-                <nav className="ops-pagination account-pagination" aria-label="流水记录分页">
-                  <div className="ops-pagination-summary" aria-live="polite">
+                <nav className={styles.pagination} aria-label="流水记录分页">
+                  <div className={styles.range} aria-live="polite">
                     <span>
                       第 {data?.total ? (data.page - 1) * data.pageSize + 1 : 0}–
                       {data ? Math.min(data.page * data.pageSize, data.total) : 0} 条，共{' '}
@@ -292,7 +315,7 @@ export default function AccountPage() {
                   <span>
                     第 {data?.page ?? 1} / {data?.totalPages ?? 1} 页
                   </span>
-                  <div className="ops-pagination-buttons">
+                  <div className={styles.pageButtons}>
                     <button
                       type="button"
                       aria-label="上一页流水记录"
@@ -313,6 +336,7 @@ export default function AccountPage() {
                 </nav>
               )}
             </section>
+            <SiteContact />
           </>
         )}
       </main>

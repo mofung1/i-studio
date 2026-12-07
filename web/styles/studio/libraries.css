@@ -467,12 +467,12 @@
 }
 .clothing-plan-dialog {
   display: none;
-  width: min(820px, calc(100vw - 32px));
+  width: min(960px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
   color: var(--foreground);
   background: var(--surface);
   box-shadow: var(--shadow-panel);
@@ -490,30 +490,65 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 22px 24px;
-  border-bottom: 1px solid var(--border-soft);
-}
-.clothing-plan-heading span {
-  color: var(--muted);
-  font-size: var(--text-caption);
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
 }
 .clothing-plan-heading h2 {
-  margin: 6px 0 0;
-  font-size: 21px;
-  font-weight: 550;
-  letter-spacing: -0.4px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
 }
 .clothing-plan-heading button {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
 }
-.clothing-plan-body {
+.clothing-plan-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
   min-height: 0;
-  padding: 20px 24px;
+  padding: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  background: var(--workspace-canvas);
+}
+.clothing-plan-main:has(.clothing-plan-reference) {
+  grid-template-columns: minmax(0, 0.64fr) minmax(0, 1fr);
+}
+.clothing-plan-reference,
+.clothing-plan-body {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.clothing-plan-reference {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 8px;
+}
+.clothing-plan-reference > :is(img, span, button) {
+  width: 100%;
+  height: clamp(170px, 53dvh, 460px);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  object-fit: contain;
+}
+.clothing-plan-reference figcaption {
+  padding: 3px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.clothing-plan-body {
+  min-height: 0;
+  padding: 12px;
 }
 .clothing-plan-context {
   margin: 0 0 14px;
@@ -634,12 +669,16 @@
   margin-bottom: 4px;
 }
 .clothing-plan-footer {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
   flex-shrink: 0;
-  gap: 8px;
-  padding: 12px 24px;
-  border-top: 1px solid var(--border-soft);
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.clothing-plan-footer .generation-footer {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 @media (max-width: 780px) {
   .clothing-plan-dialog {
@@ -647,26 +686,29 @@
     max-height: calc(100dvh - 20px);
     border-radius: 12px;
   }
-  .clothing-plan-heading {
-    padding: 16px;
+  .clothing-plan-main:has(.clothing-plan-reference) {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .clothing-plan-heading h2 {
-    font-size: 19px;
+  .clothing-plan-reference {
+    position: static;
   }
-  .clothing-plan-body {
-    padding: 16px;
+  .clothing-plan-reference > :is(img, span, button) {
+    height: clamp(120px, 22dvh, 210px);
   }
   .clothing-plan-tools {
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px;
   }
   .clothing-plan-shot {
     grid-template-columns: 22px minmax(0, 1fr);
-    padding: 12px;
+    padding: 8px;
     gap: 8px;
   }
   .clothing-plan-footer {
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .clothing-plan-footer .generation-footer {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -698,8 +740,7 @@
   box-shadow: 0 0 0 3px var(--focus-soft);
 }
 .mode-general .prompt-field-label,
-.floating-workbench .composer-media-heading,
-.compact-basic-settings .settings-control-label {
+.floating-workbench .composer-media-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -834,62 +875,6 @@
   padding-top: 12px;
   background: transparent;
 }
-.compact-basic-settings .compact-settings-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.compact-basic-settings :is(.settings-model-control, .settings-output-control) {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-.compact-basic-settings .settings-control-label {
-  margin: 0;
-}
-.compact-basic-settings .compact-settings-row .model-reload {
-  justify-self: end;
-}
-.compact-basic-settings .settings-chip-model {
-  --select-control-height: 44px;
-  width: 100%;
-  max-width: none;
-}
-.compact-basic-settings .settings-chip-model > svg {
-  flex-shrink: 0;
-}
-.compact-basic-settings .settings-chip-output:not(.select-trigger) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  max-width: none;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--foreground-2);
-  background: var(--control-bg);
-  font-size: var(--text-ui);
-  line-height: 1.4;
-  cursor: pointer;
-}
-.compact-basic-settings .settings-chip-output > svg:last-child {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.compact-basic-settings .settings-chip-output:is(:hover, [aria-expanded='true']) {
-  background: var(--control-hover);
-}
-.compact-basic-settings .settings-chip-output > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .floating-workbench .configuration-footer {
   flex: 0 0 auto;
   display: flex;
@@ -909,10 +894,10 @@
 .floating-workbench .configuration-footer .generate-meta {
   display: none;
 }
-.floating-workbench[aria-busy='true'] .configuration-footer > .skeleton-line {
+.workbench-panel-loading .configuration-footer > .skeleton-line {
   margin-block: 8px;
 }
-.floating-workbench[aria-busy='true'] .configuration-footer > .ws-button {
+.workbench-panel-loading .configuration-footer > .ws-button {
   height: 46px;
   border-radius: 10px;
 }

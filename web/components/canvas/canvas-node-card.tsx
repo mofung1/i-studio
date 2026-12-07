@@ -29,6 +29,7 @@ import {
   imageNodeResult,
   resolveReferenceImages,
   textNodeData,
+  type CanvasImageNodeResult,
   type CanvasNode,
   type CanvasTextNodeResult,
 } from '@/lib/canvas'
@@ -74,6 +75,9 @@ export function CanvasNodeCard({
   const cardRef = useRef<HTMLDivElement>(null)
   const label = canvasNodeDefaults[node.type].label
   const Icon = node.type === 'text' ? Type : node.type === 'image' ? ImageIcon : Video
+  const config = node.type === 'image' ? imageNodeData(node) : null
+  const endpoint = config && imageEndpoints.find((item) => item.id === config.endpointId)
+  const model = endpoint?.name || config?.model || (!config?.endpointId && imageEndpoints[0]?.name)
 
   // 节点高度随内容变化（结果图、文本），用实测尺寸定位端口与连线。
   useEffect(() => {
@@ -101,9 +105,16 @@ export function CanvasNodeCard({
     >
       <div className="canvas-node-head">
         <span className="canvas-node-type">
-          <Icon size={13} aria-hidden="true" />
+          <span className="canvas-node-icon">
+            <Icon size={14} aria-hidden="true" />
+          </span>
           {label}
         </span>
+        {config && model && (
+          <span className="canvas-node-spec" title={`${model} / ${config.aspectRatio}`}>
+            {model} / {config.aspectRatio}
+          </span>
+        )}
         <div className="canvas-node-actions">
           <button
             type="button"
@@ -351,6 +362,7 @@ function ImageNodeBody({
   }
 
   const terminal = result && !activeStatuses.has(result.status)
+  const hasResults = Boolean(terminal && result?.images.length)
 
   // 切换某张结果图是否为下游参考：非空子集时下游只注入勾选的图，空则注入全部。
   const toggleReference = (assetId: string) => {
@@ -407,225 +419,252 @@ function ImageNodeBody({
 
   return (
     <div className="canvas-node-form">
-      <div className="canvas-node-input-thumbs">
-        {data.inputAssetIds.map((assetId) => (
-          <div key={assetId} className="canvas-node-input-thumb">
-            <AuthenticatedImage
-              path={`/v1/assets/${assetId}/content`}
-              alt="输入参考图"
-              className="canvas-node-input-image"
-            />
+      {result && hasResults && (
+        <ImageNodeResults
+          result={result}
+          referenceAssetIds={data.referenceAssetIds}
+          onReference={toggleReference}
+          onRemove={removeResultImage}
+        />
+      )}
+      <details className="canvas-node-parameters" open={!hasResults}>
+        <summary onPointerDown={stopPointer}>生成设置</summary>
+        <div className="canvas-node-form">
+          <div className="canvas-node-input-thumbs">
+            {data.inputAssetIds.map((assetId) => (
+              <div key={assetId} className="canvas-node-input-thumb">
+                <AuthenticatedImage
+                  path={`/v1/assets/${assetId}/content`}
+                  alt="输入参考图"
+                  className="canvas-node-input-image"
+                />
+                <button
+                  type="button"
+                  className="canvas-node-input-remove"
+                  aria-label="移除输入参考图"
+                  title="移除"
+                  onPointerDown={stopPointer}
+                  onClick={() => removeInputImage(assetId)}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
             <button
               type="button"
-              className="canvas-node-input-remove"
-              aria-label="移除输入参考图"
-              title="移除"
+              className={`canvas-node-input-add${uploading ? ' is-uploading' : ''}`}
+              disabled={uploading || data.inputAssetIds.length >= 6}
+              title={data.inputAssetIds.length >= 6 ? '参考图最多 6 张' : '选择本地参考图'}
               onPointerDown={stopPointer}
-              onClick={() => removeInputImage(assetId)}
+              onClick={() => inputRef.current?.click()}
             >
-              <X size={12} aria-hidden="true" />
+              {uploading ? (
+                <Loader2 size={15} className="is-spinning" aria-hidden="true" />
+              ) : (
+                <ImagePlus size={15} aria-hidden="true" />
+              )}
+              <span>{uploading ? '上传中' : '上传'}</span>
             </button>
           </div>
-        ))}
-        <button
-          type="button"
-          className={`canvas-node-input-add${uploading ? ' is-uploading' : ''}`}
-          disabled={uploading || data.inputAssetIds.length >= 6}
-          title={data.inputAssetIds.length >= 6 ? '参考图最多 6 张' : '选择本地参考图'}
-          onPointerDown={stopPointer}
-          onClick={() => inputRef.current?.click()}
-        >
-          {uploading ? (
-            <Loader2 size={15} className="is-spinning" aria-hidden="true" />
-          ) : (
-            <ImagePlus size={15} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="file"
+            accept={creationImageTypes.join(',')}
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? [])
+              event.currentTarget.value = ''
+              void handleInputFiles(files)
+            }}
+          />
+          <textarea
+            className="canvas-node-prompt"
+            value={data.prompt}
+            rows={3}
+            placeholder="描述你想要生成的内容；可用 @图1、@图2 精确引用上游结果图"
+            aria-label="生图提示词"
+            onPointerDown={stopPointer}
+            onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
+          />
+          {uploadError && (
+            <p className="canvas-node-error" role="alert">
+              {uploadError}
+            </p>
           )}
-          <span>{uploading ? '上传中' : '上传'}</span>
-        </button>
-      </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept={creationImageTypes.join(',')}
-        multiple
-        hidden
-        onChange={(event) => {
-          const files = Array.from(event.currentTarget.files ?? [])
-          event.currentTarget.value = ''
-          void handleInputFiles(files)
-        }}
-      />
-      <textarea
-        className="canvas-node-prompt"
-        value={data.prompt}
-        rows={3}
-        placeholder="描述你想要生成的内容；可用 @图1、@图2 精确引用上游结果图"
-        aria-label="生图提示词"
-        onPointerDown={stopPointer}
-        onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
-      />
-      {uploadError && (
-        <p className="canvas-node-error" role="alert">
-          {uploadError}
-        </p>
-      )}
-      {referenceAssetIds.length > 0 && (
-        <div className="canvas-node-ref-row">
-          <p className="canvas-node-ref-hint">
-            <Link2 size={12} aria-hidden="true" />
-            参考图 ×{referenceAssetIds.length}
-          </p>
-          <Select
-            value={data.referenceStrength}
-            onValueChange={(value) =>
-              onUpdate({ data: { referenceStrength: value as 'low' | 'medium' | 'high' } })
-            }
-          >
-            <SelectTrigger
-              className="canvas-node-strength-trigger"
-              aria-label="参考强度"
-              title="图生图参考强度"
-              onPointerDown={stopPointer}
+          {referenceAssetIds.length > 0 && (
+            <div className="canvas-node-ref-row">
+              <p className="canvas-node-ref-hint">
+                <Link2 size={12} aria-hidden="true" />
+                参考图 ×{referenceAssetIds.length}
+              </p>
+              <Select
+                value={data.referenceStrength}
+                onValueChange={(value) =>
+                  onUpdate({ data: { referenceStrength: value as 'low' | 'medium' | 'high' } })
+                }
+              >
+                <SelectTrigger
+                  className="canvas-node-strength-trigger"
+                  aria-label="参考强度"
+                  title="图生图参考强度"
+                  onPointerDown={stopPointer}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">低</SelectItem>
+                  <SelectItem value="medium">中</SelectItem>
+                  <SelectItem value="high">高</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className="canvas-node-controls">
+            <Select
+              value={endpointId}
+              onValueChange={(value) => {
+                const selected = imageEndpoints.find((item) => item.id === value)
+                onUpdate({
+                  data: {
+                    endpointId: value,
+                    model: selected?.model ?? data.model,
+                  },
+                })
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="low">低</SelectItem>
-              <SelectItem value="medium">中</SelectItem>
-              <SelectItem value="high">高</SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="canvas-node-select-trigger"
+                aria-label="生图模型"
+                title={endpoint?.name ?? endpoint?.model}
+                onPointerDown={stopPointer}
+              >
+                <SelectValue placeholder="选择模型" />
+              </SelectTrigger>
+              <SelectContent>
+                {imageEndpoints.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name || item.model}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={String(data.count)}
+              onValueChange={(value) => onUpdate({ data: { count: Number(value) } })}
+            >
+              <SelectTrigger
+                className="canvas-node-count-trigger"
+                aria-label="生成张数"
+                title="一次生成多张"
+                onPointerDown={stopPointer}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[1, 2, 3, 4].map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n} 张
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-      )}
-      <div className="canvas-node-controls">
-        <Select
-          value={endpointId}
-          onValueChange={(value) => {
-            const selected = imageEndpoints.find((item) => item.id === value)
-            onUpdate({
-              data: {
-                endpointId: value,
-                model: selected?.model ?? data.model,
-              },
-            })
-          }}
-        >
-          <SelectTrigger
-            className="canvas-node-select-trigger"
-            aria-label="生图模型"
-            title={endpoint?.name ?? endpoint?.model}
-            onPointerDown={stopPointer}
-          >
-            <SelectValue placeholder="选择模型" />
-          </SelectTrigger>
-          <SelectContent>
-            {imageEndpoints.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.name || item.model}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={String(data.count)}
-          onValueChange={(value) => onUpdate({ data: { count: Number(value) } })}
-        >
-          <SelectTrigger
-            className="canvas-node-count-trigger"
-            aria-label="生成张数"
-            title="一次生成多张"
-            onPointerDown={stopPointer}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[1, 2, 3, 4].map((n) => (
-              <SelectItem key={n} value={String(n)}>
-                {n} 张
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <button
-          type="button"
-          className="canvas-node-generate"
-          disabled={busy || !endpointId}
-          onPointerDown={stopPointer}
-          onClick={run}
-        >
-          {busy ? (
-            <Loader2 size={14} className="is-spinning" aria-hidden="true" />
-          ) : (
-            <Wand2 size={14} aria-hidden="true" />
-          )}
-          {busy ? '生成中…' : '生成'}
-        </button>
-      </div>
+      </details>
+      <button
+        type="button"
+        className="canvas-node-generate canvas-node-run"
+        disabled={busy || !endpointId}
+        onPointerDown={stopPointer}
+        onClick={run}
+      >
+        {busy ? (
+          <Loader2 size={14} className="is-spinning" aria-hidden="true" />
+        ) : (
+          <Wand2 size={14} aria-hidden="true" />
+        )}
+        {busy ? '生成中…' : '生成'}
+      </button>
       {(notice || (terminal && result?.error)) && (
         <p className="canvas-node-error" role="alert">
           {notice || result?.error}
         </p>
       )}
       {busy && <p className="canvas-node-status">正在生成，结果将回填到本节点…</p>}
-      {terminal && result && result.images.length > 0 && (
-        <div className="canvas-node-results">
-          {result.images.map((path) => {
-            const assetId = assetIdFromContentPath(path)
-            const isRef = assetId ? data.referenceAssetIds.includes(assetId) : false
-            const meta = formatResultMeta(result.details?.find((d) => d.contentPath === path))
-            return (
-              <div key={path} className="canvas-node-result-item">
-                <AuthenticatedImage
-                  path={path}
-                  alt="生成结果"
-                  className="canvas-node-result-image"
-                />
-                {meta && <span className="canvas-node-result-info">{meta}</span>}
-                <div className="canvas-node-result-actions">
-                  <button
-                    type="button"
-                    className={`canvas-node-result-pin${isRef ? ' is-active' : ''}`}
-                    aria-label={isRef ? '取消作为参考' : '设为参考'}
-                    aria-pressed={isRef}
-                    title={isRef ? '已设为参考（点击取消）' : '设为参考'}
-                    onPointerDown={stopPointer}
-                    onClick={() => assetId && toggleReference(assetId)}
-                  >
-                    <Pin size={13} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="canvas-node-result-download"
-                    aria-label="下载结果图"
-                    title="下载"
-                    onPointerDown={stopPointer}
-                    onClick={() => {
-                      void downloadProtectedAsset(path, `istudio-${assetId ?? 'image'}.png`).catch(
-                        () => {},
-                      )
-                    }}
-                  >
-                    <Download size={13} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="canvas-node-result-remove"
-                    aria-label="删除结果图"
-                    title="删除"
-                    onPointerDown={stopPointer}
-                    onClick={() => removeResultImage(path, assetId)}
-                  >
-                    <Delete size={13} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-      {terminal && result && result.images.length === 0 && !result.error && (
+      {terminal && result && !hasResults && !result.error && (
         <p className="canvas-node-placeholder">暂无结果</p>
       )}
+    </div>
+  )
+}
+
+function ImageNodeResults({
+  result,
+  referenceAssetIds,
+  onReference,
+  onRemove,
+}: {
+  result: CanvasImageNodeResult
+  referenceAssetIds: string[]
+  onReference: (assetId: string) => void
+  onRemove: (path: string, assetId: string | null) => void
+}) {
+  return (
+    <div className="canvas-node-results">
+      {result.images.map((path) => {
+        const assetId = assetIdFromContentPath(path)
+        const isRef = assetId !== null && referenceAssetIds.includes(assetId)
+        const meta = formatResultMeta(result.details?.find((detail) => detail.contentPath === path))
+        return (
+          <div key={path} className="canvas-node-result-item">
+            <div className="canvas-node-result-media">
+              <AuthenticatedImage path={path} alt="生成结果" className="canvas-node-result-image" />
+              {meta && <span className="canvas-node-result-info">{meta}</span>}
+            </div>
+            <div className="canvas-node-result-actions">
+              <button
+                type="button"
+                className={`canvas-node-result-pin${isRef ? ' is-active' : ''}`}
+                aria-label={isRef ? '取消作为参考' : '设为参考'}
+                aria-pressed={isRef}
+                title={isRef ? '已设为参考（点击取消）' : '设为参考'}
+                onPointerDown={stopPointer}
+                onClick={() => assetId && onReference(assetId)}
+                disabled={!assetId}
+              >
+                <Pin size={13} aria-hidden="true" />
+                <span>{isRef ? '已设为参考' : '设为参考'}</span>
+              </button>
+              <button
+                type="button"
+                className="canvas-node-result-download"
+                aria-label="下载结果图"
+                title="下载"
+                onPointerDown={stopPointer}
+                onClick={() => {
+                  void downloadProtectedAsset(path, `istudio-${assetId ?? 'image'}.png`).catch(
+                    () => {},
+                  )
+                }}
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>下载</span>
+              </button>
+              <button
+                type="button"
+                className="canvas-node-result-remove"
+                aria-label="删除结果图"
+                title="删除"
+                onPointerDown={stopPointer}
+                onClick={() => onRemove(path, assetId)}
+              >
+                <Delete size={13} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

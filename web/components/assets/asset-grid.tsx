@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Download, FolderInput, Maximize2, Pencil, Trash2 } from 'lucide-react'
+import { Check, ChevronRight, Download, FolderInput, Maximize2, Pencil, Trash2 } from 'lucide-react'
 import { FavoriteStar } from '@/components/favorite-star'
 import { AssetImageCover } from '@/components/asset-image-cover'
 import { taskModeLabel } from '@/components/workbench/use-task-history'
@@ -9,6 +9,7 @@ import { assetTitle, formatLibraryDate, type LibraryAsset } from '@/lib/library'
 interface AssetGridProps {
   assets: LibraryAsset[]
   selected: string[]
+  previewId?: string
   selectionMode: boolean
   density: 'comfortable' | 'compact'
   busy: boolean
@@ -25,6 +26,7 @@ interface AssetGridProps {
 export function AssetGrid({
   assets,
   selected,
+  previewId,
   selectionMode,
   density,
   busy,
@@ -38,10 +40,10 @@ export function AssetGrid({
   onMove,
 }: AssetGridProps) {
   return (
-    <div className={`asset-grid is-${density}`}>
+    <div className={`asset-grid is-${density}${selectionMode ? ' is-batch' : ''}`}>
       {assets.map((asset) => (
         <article
-          className={`asset-card${selected.includes(asset.id) ? ' is-selected' : ''}`}
+          className={`asset-card${selected.includes(asset.id) ? ' is-selected' : ''}${previewId === asset.id ? ' is-previewed' : ''}`}
           key={asset.id}
         >
           <AssetImageCover
@@ -53,7 +55,13 @@ export function AssetGrid({
                 ? `${selected.includes(asset.id) ? '取消选择' : '选择'} ${assetTitle(asset)}`
                 : undefined
             }
-            selected={selectionMode ? selected.includes(asset.id) : undefined}
+            selected={
+              selectionMode
+                ? selected.includes(asset.id)
+                : previewId
+                  ? previewId === asset.id
+                  : undefined
+            }
             disabled={selectionMode && busy}
           >
             {selectionMode && (
@@ -93,19 +101,24 @@ export function AssetGrid({
           <div className="asset-card-copy">
             <strong title={assetTitle(asset)}>{assetTitle(asset)}</strong>
             <span>
-              {asset.projectName || (asset.task ? taskModeLabel(asset.task.input) : '我的素材')} ·{' '}
+              {asset.task ? taskModeLabel(asset.task.input) : asset.projectName || '我的素材'} /{' '}
               {formatLibraryDate(asset.createdAt)}
             </span>
-            {asset.tags.length > 0 && (
-              <div className="asset-tags">
-                {asset.tags.map((value) => (
-                  <button key={value} onClick={() => onTag(value)}>
-                    {value}
-                  </button>
-                ))}
-              </div>
+            {!selectionMode && (
+              <span className="asset-card-indicator" aria-hidden="true">
+                {previewId === asset.id ? <Check size={15} /> : <ChevronRight size={15} />}
+              </span>
             )}
           </div>
+          {asset.tags.length > 0 && (
+            <div className="asset-card-tags asset-tags">
+              {asset.tags.map((value) => (
+                <button type="button" key={value} onClick={() => onTag(value)}>
+                  {value}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="asset-card-actions">
             <button
               type="button"

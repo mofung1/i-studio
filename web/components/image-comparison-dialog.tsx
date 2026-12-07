@@ -222,7 +222,7 @@ export function ImageComparisonDialog({
         <header className="comparison-header">
           <div>
             <h2 id="comparison-title">图片对比</h2>
-            <p>{choosing ? '固定当前图片，再选择另一张进行比较' : '挑选细节，比较不同版本'}</p>
+            {choosing && <p>固定当前图片，再选择另一张进行对比。</p>}
           </div>
           {!choosing && (
             <div className="comparison-mode" role="group" aria-label="对比模式">
@@ -277,6 +277,18 @@ export function ImageComparisonDialog({
           />
         ) : left && right ? (
           <>
+            <ComparisonImages
+              key={`${left.path}:${right.path}`}
+              left={left}
+              right={right}
+              mode={mode}
+              zoom={zoom}
+              pan={pan}
+              divider={divider}
+              onDivider={setDivider}
+              onLeftLoad={settleDefaultOriginal}
+              handlers={handlers}
+            />
             <div className="comparison-pickers">
               <label>
                 <span>图片 A</span>
@@ -381,18 +393,6 @@ export function ImageComparisonDialog({
                 </button>
               </div>
             </div>
-            <ComparisonImages
-              key={`${left.path}:${right.path}`}
-              left={left}
-              right={right}
-              mode={mode}
-              zoom={zoom}
-              pan={pan}
-              divider={divider}
-              onDivider={setDivider}
-              onLeftLoad={settleDefaultOriginal}
-              handlers={handlers}
-            />
             {mode === 'slider' && (
               <label className="comparison-range">
                 <span>分割位置</span>
@@ -409,8 +409,7 @@ export function ImageComparisonDialog({
               </label>
             )}
             <footer className="comparison-footer">
-              <span>原图等比显示 · 放大后拖动或用方向键移动 · 0 恢复适应</span>
-              <span>仅对比查看，图片保持原样</span>
+              原图等比显示。放大后可拖动或用方向键移动，按 0 恢复适应。
             </footer>
           </>
         ) : (

@@ -1,7 +1,14 @@
 import type { NextConfig } from 'next'
+import { getServerApiOrigin } from './lib/server-api-origin'
 
 const nextConfig: NextConfig = {
   output: process.env.NEXT_STANDALONE === '1' ? 'standalone' : undefined,
+  experimental: {
+    // The Go API accepts multipart requests up to 24 MiB; the default 10 MiB proxy limit truncates them.
+    middlewareClientMaxBodySize: '32mb',
+    // Match the Go server's write timeout for synchronous prompt and planning requests.
+    proxyTimeout: 11 * 60 * 1000,
+  },
   images: {
     qualities: [75, 85],
     unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === '1',
@@ -11,7 +18,7 @@ const nextConfig: NextConfig = {
       /\/+$/,
       '',
     )
-    const api = (process.env.API_INTERNAL_BASE_URL || 'http://127.0.0.1:4000').replace(/\/+$/, '')
+    const api = getServerApiOrigin()
     return [
       // Next canonicalizes /admin/ to /admin, while the SPA is mounted at /admin/.
       { source: '/admin', destination: `${admin}/admin/` },

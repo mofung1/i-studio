@@ -1,11 +1,9 @@
-import { ThemeToggle } from '@/components/theme-toggle'
-import Link from 'next/link'
-import { Plus } from 'lucide-react'
+'use client'
+
 import type { ReactNode } from 'react'
-import { AccountMenu } from './account-menu'
 import { BackToTop } from './back-to-top'
-import { WorkbenchRail, type StudioSection } from './workbench/workbench-rail'
-import { studioToolUrl } from '@/lib/studio-navigation'
+import { StudioFrame, useStudioChrome } from './studio-frame'
+import type { StudioSection } from './workbench/workbench-rail'
 
 export function StudioShell({
   section,
@@ -24,56 +22,15 @@ export function StudioShell({
   backToTop?: true | string
   children: ReactNode
 }) {
-  return (
-    <div className="studio-shell">
-      <a className="skip-link" href="#studio-main">
-        跳至主要内容
-      </a>
-      <WorkbenchRail section={section} projectId={projectId} />
-      <header className="studio-topbar">
-        <div className="studio-breadcrumb">
-          {projectId && (
-            <>
-              <Link
-                href={`/assets?${new URLSearchParams({ project: projectId })}`}
-                aria-label="查看当前项目的素材与作品"
-              >
-                当前项目
-              </Link>
-              <span>/</span>
-            </>
-          )}
-          <strong>{title}</strong>
-          {subtitle && (
-            <>
-              <span>/</span>
-              <span>{subtitle}</span>
-            </>
-          )}
-        </div>
-        <div className="studio-topbar-actions">
-          {actions ??
-            (section !== 'commerce' && section !== 'inspire' ? (
-              <Link
-                className="studio-primary"
-                href={studioToolUrl(
-                  'general',
-                  undefined,
-                  projectId ? new URLSearchParams({ projectId }) : undefined,
-                )}
-              >
-                <Plus size={16} />
-                开始创作
-              </Link>
-            ) : null)}
-          <ThemeToggle />
-          <AccountMenu />
-        </div>
-      </header>
+  const chrome = { kind: 'page', section, title, subtitle, actions, projectId } as const
+  const managed = useStudioChrome(chrome)
+  const content = (
+    <>
       <div className="studio-content" id="studio-main" tabIndex={-1}>
         {children}
       </div>
       {backToTop && <BackToTop targetId={backToTop === true ? 'studio-main' : backToTop} />}
-    </div>
+    </>
   )
+  return managed ? content : <StudioFrame chrome={chrome}>{content}</StudioFrame>
 }

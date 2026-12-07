@@ -55,6 +55,8 @@ docker compose -f docker/docker-compose.yml up -d --build --wait
 
 网站默认在 <http://127.0.0.1:33000>，后台登录为 <http://127.0.0.1:33000/admin/login>，API 健康检查为 <http://127.0.0.1:44000/v1/health>。宿主机端口可通过 `WEB_PORT`、`ADMIN_PORT` 和 `API_PORT` 调整。AI 渠道、密钥和模型在后台配置。更改 `server/.env` 中的管理员凭据后，运行 `docker compose -f docker/docker-compose.yml up -d --wait api` 让 API 读取新值。账号规则见[管理员说明](administrator.md)。
 
+浏览器默认通过网站的同源 `/v1` 访问 Go API，不依赖宿主机的 API 端口；`44000` 默认仅用于本地直连接口调试。如果确实需要独立的浏览器 API 地址，构建时可设置 `NEXT_PUBLIC_API_BASE_URL`，并在 API 上允许对应的网站来源。
+
 源码变更后，再次执行上述启动命令即可重新构建。只改了后台时，可在已启动的环境中单独重建后台服务。
 
 ```sh
@@ -135,7 +137,7 @@ docker buildx build -f docker/image.Dockerfile -t istudio:local --load .
 python3 scripts/test-docker-image.py --image istudio:local
 ```
 
-验收脚本创建临时容器和卷，检查页面、管理员、公共库、图片及重启后的持久化，并清理自己的临时环境。常规测试使用测试替身，不需要供应商 API Key。带有 `live` 的付费验收测试需要显式授权变量，不应默认加入 CI。
+验收脚本创建临时容器和卷，验证页面、管理员登录、公共灵感库、用户注册登录、10 MiB 图片上传与下载、提示词与预设、画布，以及重建容器后的数据与登录状态。测试结束后清理临时环境，全程无需供应商 API Key。带有 `live` 的付费验收测试需要显式授权变量，不应默认加入 CI。
 
 ## 配置与数据边界
 

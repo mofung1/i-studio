@@ -55,6 +55,24 @@ it('lets users reveal and hide the password without submitting or changing autof
   expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/operation-settings')
 })
 
+it('submits the current form values when the browser fills them without a change event', async () => {
+  await act(async () => root.render(<LoginForm />))
+  const form = container.querySelector('form')!
+  expect(form.method).toBe('post')
+  container.querySelector<HTMLInputElement>('input[name="username"]')!.value = 'smoke_user'
+  container.querySelector<HTMLInputElement>('input[name="password"]')!.value = 'synthetic-password'
+
+  await act(async () => form.requestSubmit())
+
+  const [url, options] = fetchMock.mock.calls[1]!
+  expect(url).toMatch(/\/v1\/auth\/login$/)
+  expect(options.method).toBe('POST')
+  expect(JSON.parse(options.body)).toEqual({
+    username: 'smoke_user',
+    password: 'synthetic-password',
+  })
+})
+
 it('hides the password again when switching to registration and preserves new-password autofill', async () => {
   await act(async () => root.render(<LoginForm />))
   await act(async () =>

@@ -1,72 +1,69 @@
+import { WorkbenchFrame } from '@/components/studio-frame'
+import type { CommerceTaskType } from '@/lib/contracts'
 import type { WorkbenchMode } from './shared'
 
-/**
- * 工作台骨架屏。
- * 结构复用真实工作台的布局类（rail / nav / configuration-panel / creation-canvas），
- * 这样加载完成时不会出现白屏或布局跳动。
- */
-export function WorkbenchSkeleton({ mode = 'general' }: { mode?: WorkbenchMode }) {
+export function WorkbenchSkeleton({
+  mode = 'general',
+  task = 'product-main',
+}: {
+  mode?: WorkbenchMode
+  task?: CommerceTaskType
+}) {
   return (
-    <main className="workbench-page">
-      <section
-        className={`workbench-shell floating-workbench mode-${mode} config-${typeof document !== 'undefined' ? document.documentElement.getAttribute('data-wb-side') || 'left' : 'left'}`}
+    <WorkbenchFrame
+      mode={mode}
+      task={task}
+      panelOpen
+      mobileView={{ view: 'create', resultLabel: mode === 'commerce' ? '效果示例' : '生成结果' }}
+    >
+      <WorkbenchLoadingPanels />
+    </WorkbenchFrame>
+  )
+}
+
+export function WorkbenchLoadingPanels() {
+  return (
+    <>
+      <aside
+        id="creation-settings"
+        className="configuration-panel creator-sidebar workbench-panel-loading"
+        aria-label="创作设置"
         aria-busy="true"
-        aria-label="工作台加载中"
+        tabIndex={-1}
       >
-        <aside className="workbench-rail" aria-hidden="true">
-          <div className="workbench-rail-brand">
-            <span className="ws-block ws-brand" />
+        <div className="configuration-scroll" aria-hidden="true">
+          <div className="form-section config-card ws-card">
+            <span className="skeleton-line skeleton-line-narrow" />
+            <span className="ws-block ws-upload" />
           </div>
-          <nav className="workbench-rail-nav">
-            <span className="ws-rail-item">
-              <span className="ws-block ws-icon" />
-              <span className="skeleton-line ws-label" />
-            </span>
-            <span className="ws-rail-item">
-              <span className="ws-block ws-icon" />
-              <span className="skeleton-line ws-label" />
-            </span>
-          </nav>
-        </aside>
-
-        <header className="workbench-nav" aria-hidden="true">
-          <span className="skeleton-line ws-nav-title" />
-          <div className="workbench-nav-actions">
-            <span className="skeleton-line ws-chip" />
-            <span className="ws-block ws-account" />
+          <div className="form-section config-card ws-card">
+            <span className="skeleton-line skeleton-line-narrow" />
+            <span className="ws-block ws-block-lg" />
           </div>
-        </header>
-
-        <aside className="configuration-panel creator-sidebar" aria-hidden="true">
-          <div className="configuration-scroll">
-            <div className="form-section config-card ws-card">
-              <span className="skeleton-line skeleton-line-narrow" />
-              <span className="ws-block ws-upload" />
-            </div>
-            <div className="form-section config-card ws-card">
-              <span className="skeleton-line skeleton-line-narrow" />
-              <span className="ws-block ws-block-lg" />
-            </div>
-            <div className="form-section config-card ws-card">
-              <span className="skeleton-line skeleton-line-narrow" />
-              <span className="ws-block ws-block-sm" />
-            </div>
+          <div className="form-section config-card ws-card">
+            <span className="skeleton-line skeleton-line-narrow" />
+            <span className="ws-block ws-block-sm" />
           </div>
-          <div className="configuration-footer">
-            <span className="skeleton-line skeleton-line-wide" />
-            <span className="ws-block ws-button" />
-          </div>
-        </aside>
-
-        <section className="creation-canvas" aria-hidden="true">
-          <div className="ws-canvas">
-            <span className="ws-block ws-canvas-icon" />
-            <span className="skeleton-line ws-canvas-title" />
-            <span className="skeleton-line skeleton-line-wide" />
-            <span className="ws-block ws-reference" />
-          </div>
-        </section>
+        </div>
+        <div className="configuration-footer" aria-hidden="true">
+          <span className="skeleton-line skeleton-line-wide" />
+          <span className="ws-block ws-button" />
+        </div>
+      </aside>
+      <section
+        id="creation-results"
+        className="creation-canvas workbench-panel-loading"
+        aria-label="生成结果"
+        aria-busy="true"
+        tabIndex={-1}
+      >
+        <div className="ws-canvas" aria-hidden="true">
+          <span className="ws-block ws-canvas-icon" />
+          <span className="skeleton-line ws-canvas-title" />
+          <span className="skeleton-line skeleton-line-wide" />
+          <span className="ws-block ws-reference" />
+        </div>
       </section>
-    </main>
+    </>
   )
 }

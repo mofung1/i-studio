@@ -154,12 +154,6 @@
 .marketing-tool-examples:has(> :only-child) {
   max-width: 640px;
 }
-.marketing-tool-examples .marketing-example-media {
-  border: 0;
-}
-.marketing-tool-examples .marketing-example figcaption {
-  padding-top: 16px;
-}
 @media (max-width: 760px) {
   .visual-comparison-labels {
     top: 12px;

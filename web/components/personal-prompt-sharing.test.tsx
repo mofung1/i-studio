@@ -2,7 +2,7 @@
 import { act, StrictMode, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { PersonalPromptLibrary } from './personal-prompt-library'
+import { AssetLibraryWorkspace } from '@/app/assets/asset-library-workspace'
 import { MyInspirationSubmissions } from './inspiration-submissions'
 import { libraryRequest } from '@/lib/library'
 import type { PersonalPrompt } from '@/lib/personal-prompts'
@@ -12,7 +12,7 @@ import { reverseStorageKey } from '@/lib/prompt-reverse'
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
-  usePathname: () => '/prompts',
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('./studio-shell', () => ({
@@ -95,7 +95,7 @@ let root: Root, host: HTMLDivElement, source: PersonalPrompt, previous: Inspirat
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   localStorage.setItem('istudio-access-token', 'author-session')
-  window.history.replaceState(null, '', '/prompts')
+  window.history.replaceState(null, '', '/assets?view=prompts')
   source = {
     id: 'source-one',
     kind: 'prompt',
@@ -161,7 +161,7 @@ async function click(label: string) {
   await act(async () => control!.click())
 }
 async function open() {
-  await act(async () => root.render(<PersonalPromptLibrary kind="prompt" />))
+  await act(async () => root.render(<AssetLibraryWorkspace view="prompts" />))
   await click('提交分享 商品摄影模板')
 }
 function expectWorkbenchHandoff(text: string) {
@@ -178,7 +178,7 @@ function expectWorkbenchHandoff(text: string) {
 }
 it('brings a prompt without variables to the workbench directly and only once on repeated clicks', async () => {
   source.prompt = '拍摄商品，保留柔和光线。'
-  await act(async () => root.render(<PersonalPromptLibrary kind="prompt" />))
+  await act(async () => root.render(<AssetLibraryWorkspace view="prompts" />))
   const apply = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === '带入工作台',
   )!
@@ -190,7 +190,7 @@ it('brings a prompt without variables to the workbench directly and only once on
   expectWorkbenchHandoff(source.prompt)
 })
 it('asks for template variables before creating a workbench handoff', async () => {
-  await act(async () => root.render(<PersonalPromptLibrary kind="prompt" />))
+  await act(async () => root.render(<AssetLibraryWorkspace view="prompts" />))
   await click('填写变量')
   expect(router.push).not.toHaveBeenCalled()
   const input = document.querySelector<HTMLInputElement>('input[aria-label="变量 产品名称"]')!
@@ -214,7 +214,7 @@ it('asks for template variables before creating a workbench handoff', async () =
 })
 it('keeps an error on the selected card if the account changes before bringing it to the workbench', async () => {
   source.prompt = '拍摄商品'
-  await act(async () => root.render(<PersonalPromptLibrary kind="prompt" />))
+  await act(async () => root.render(<AssetLibraryWorkspace view="prompts" />))
   localStorage.setItem('istudio-access-token', 'different-session')
   await click('带入工作台')
   expect(host.querySelector('article [role="alert"]')?.textContent).toContain('登录状态已变化')
@@ -231,8 +231,11 @@ it('opens on the current page with the complete selected title, prompt and match
   )
   expect(router.push).not.toHaveBeenCalled()
   expect(router.replace).not.toHaveBeenCalled()
-  expect(location.pathname).toBe('/prompts')
-  expect(location.search).toBe('')
+  expect(location.pathname).toBe('/assets')
+  expect(location.search).toBe('?view=prompts')
+  expect(host.querySelector('[aria-label="资产库视图"] [aria-current="page"]')?.textContent).toBe(
+    '我的提示词',
+  )
   expect(libraryRequest).toHaveBeenCalledWith(
     'personal/inspiration-submissions?personalPromptId=source-one',
     expect.anything(),
@@ -266,7 +269,8 @@ it('keeps the footer submit button associated with the form and returns to the o
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(host.textContent).toContain('已提交审核')
   expect(host.querySelector('a[href="/inspire/submissions"]')).not.toBeNull()
-  expect(location.pathname).toBe('/prompts')
+  expect(location.pathname).toBe('/assets')
+  expect(location.search).toBe('?view=prompts')
 })
 it('shows the existing pending submission instead of creating a duplicate', async () => {
   previous = {

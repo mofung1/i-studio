@@ -30,6 +30,7 @@ const COMPACT_STATUS_LABELS: Record<string, string> = {
 interface CreatorPanelProps {
   children: ReactNode
   className: string
+  title?: string
   side: ConfigSide
   collapsed: boolean
   onSetSide?: (side: ConfigSide) => void
@@ -40,12 +41,14 @@ interface CreatorPanelProps {
   isSubmitting: boolean
   isGenerating: boolean
   taskStatus?: string | null
+  hasDeliveredImages?: boolean
 }
 
 /** Shared inspector chrome. Collapsing hides the mounted editor so drafts and uploads survive. */
 export function CreatorPanel({
   children,
   className,
+  title = '创作设置',
   side,
   collapsed,
   onSetSide,
@@ -56,6 +59,7 @@ export function CreatorPanel({
   isSubmitting,
   isGenerating,
   taskStatus,
+  hasDeliveredImages = false,
 }: CreatorPanelProps) {
   const dock = usePanelDock({
     enabled: !!onSetSide,
@@ -92,9 +96,11 @@ export function CreatorPanel({
     }
     wasCollapsed.current = collapsed
   }, [collapsed])
-  const generationStatus = isSubmitting
-    ? '正在提交'
-    : (COMPACT_STATUS_LABELS[taskStatus ?? ''] ?? (isGenerating ? '正在生成' : '待生成'))
+  let generationStatus = COMPACT_STATUS_LABELS[taskStatus ?? ''] ?? '待生成'
+  if (isSubmitting) generationStatus = '正在提交'
+  else if (isGenerating) generationStatus = COMPACT_STATUS_LABELS[taskStatus ?? ''] ?? '正在生成'
+  else if (hasDeliveredImages && ['failed', 'expired'].includes(taskStatus ?? ''))
+    generationStatus = '部分完成'
 
   return (
     <aside
@@ -114,7 +120,12 @@ export function CreatorPanel({
         >
           <GripVertical size={15} aria-hidden="true" />
         </button>
-        <h2>创作设置</h2>
+        <h2 className="workbench-card-title">
+          <span>
+            <SlidersHorizontal size={15} aria-hidden="true" />
+          </span>
+          {title}
+        </h2>
         <span
           className={`creator-panel-status${notice?.kind === 'error' ? ' is-error' : ''}`}
           role="status"

@@ -23,30 +23,47 @@ const statuses: Record<string, string> = {
   expired: '已过期',
 }
 
+export function taskStatusLabel(task: HistoryTask) {
+  return statuses[task.status] ?? task.status
+}
+
 interface TaskGridProps {
   tasks: HistoryTask[]
   density: 'comfortable' | 'compact'
+  activeId?: string
+  onSelect?: (task: HistoryTask) => void
   onDetails: (task: HistoryTask) => void
   onDelete: (task: HistoryTask) => void
 }
 
-export function TaskGrid({ tasks, density, onDetails, onDelete }: TaskGridProps) {
+export function TaskGrid({
+  tasks,
+  density,
+  activeId,
+  onSelect,
+  onDetails,
+  onDelete,
+}: TaskGridProps) {
+  const openTask = onSelect ?? onDetails
   return (
     <div className={`asset-grid is-${density}`}>
       {tasks.map((task) => (
-        <article className="asset-card" key={task.id}>
+        <article
+          className={`asset-card${activeId === task.id ? ' is-previewed' : ''}`}
+          key={task.id}
+        >
           {task.resultImages?.length ? (
             <AssetImageCover
               path={(task.resultImages[0] ?? '').replace(/\/content$/, '/thumbnail')}
               alt={taskTitle(task.input)}
-              onOpen={() => onDetails(task)}
+              onOpen={() => openTask(task)}
             >
               <span className="asset-task-badge">
-                {task.resultImages.length} 张 · {statuses[task.status] ?? task.status}
+                {task.resultImages.length} 张 · {taskStatusLabel(task)}
               </span>
             </AssetImageCover>
           ) : task.status === 'failed' ? (
-            <button className="asset-cover is-failed" onClick={() => onDetails(task)}>
+            <button className="asset-cover is-failed" onClick={() => openTask(task)}>
               <Image
                 src="/images/generation-failed.png"
                 alt="生成失败，查看原因"
@@ -64,15 +81,35 @@ export function TaskGrid({ tasks, density, onDetails, onDelete }: TaskGridProps)
                 size={20}
                 className={activeTaskStatuses.has(task.status) ? 'animate-spin' : ''}
               />
-              <span>{statuses[task.status]}</span>
+              <span>{taskStatusLabel(task)}</span>
             </div>
           )}
-          <div className="asset-card-copy">
-            <strong>{taskTitle(task.input)}</strong>
-            <span>
-              {taskModeLabel(task.input)} · {formatLibraryDate(task.createdAt)}
+          {onSelect ? (
+            <button
+              type="button"
+              className="asset-card-copy asset-task-select"
+              aria-pressed={activeId === task.id}
+              onClick={() => onSelect(task)}
+            >
+              <strong>{taskTitle(task.input)}</strong>
+              <span>
+                {taskModeLabel(task.input)} / {formatLibraryDate(task.createdAt)}
+              </span>
+            </button>
+          ) : (
+            <div className="asset-card-copy">
+              <strong>{taskTitle(task.input)}</strong>
+              <span>
+                {taskModeLabel(task.input)} / {formatLibraryDate(task.createdAt)}
+              </span>
+            </div>
+          )}
+          {onSelect && (
+            <span className="asset-task-status">
+              {taskStatusLabel(task)}
+              {task.resultImages?.length ? ` · ${task.resultImages.length} 张` : ''}
             </span>
-          </div>
+          )}
           <div className="asset-card-actions">
             <Link href={historyWorkbenchUrl(task)}>继续创作</Link>
             <button onClick={() => onDetails(task)} aria-label="查看任务参数">

@@ -406,6 +406,77 @@ it('shows only saved images from the running task and keeps them downloadable be
   expect(container.querySelector('.result-generating')).not.toBeNull()
 })
 
+it('confirms cancellation of the current task and shows its refund after settlement', async () => {
+  const request = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ message: '暂时无法取消' }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ cancelled: 'queued-task' }))
+  vi.stubGlobal('fetch', request)
+  const queued = {
+    id: 'queued-task',
+    status: 'queued',
+    resultImages: [],
+    billing: {
+      quantity: 3,
+      reservedMinor: 1200,
+      chargedMinor: 0,
+      refundedMinor: 0,
+      settled: false,
+    },
+  }
+  const button = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (item) => item.textContent?.trim() === label,
+    )
+
+  await act(async () =>
+    root.render(
+      <ResultWorkspace {...props} isGenerating generationTask={queued} historyTask={history} />,
+    ),
+  )
+  expect(button('取消任务')).toBeUndefined()
+  await act(async () =>
+    root.render(<ResultWorkspace {...props} isGenerating generationTask={queued} />),
+  )
+  await act(async () => button('取消任务')!.click())
+  expect(request).not.toHaveBeenCalled()
+  await act(async () => button('确认取消')!.click())
+  expect(document.querySelector('.confirm-dialog [role="alert"]')?.textContent).toBe('暂时无法取消')
+  await act(async () => button('确认取消')!.click())
+  expect(request).toHaveBeenLastCalledWith(
+    expect.stringMatching(/\/v1\/generation\/tasks\/queued-task\/cancel$/),
+    expect.objectContaining({ method: 'POST' }),
+  )
+  expect(button('正在取消…')?.disabled).toBe(true)
+  expect(container.querySelector('.result-delivery')?.textContent).toContain('预留 12')
+  expect(container.textContent).not.toContain('任务已取消')
+
+  await act(async () =>
+    root.render(
+      <ResultWorkspace
+        {...props}
+        generationTask={{
+          ...queued,
+          status: 'cancelled',
+          billing: { ...queued.billing, refundedMinor: 1200, settled: true },
+        }}
+      />,
+    ),
+  )
+  expect(container.textContent).toContain('任务已取消')
+  expect(container.querySelector('.result-delivery')?.textContent).toContain('退回 12')
+  expect(container.querySelector('.result-hero-image')).toBeNull()
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="查看第 1 个版本的第 1 张"]')!
+      .click(),
+  )
+  expect(container.querySelector('.result-hero-image')?.getAttribute('src')).toBe(
+    result.resultImages[0],
+  )
+  expect(container.textContent).not.toContain('任务已取消')
+})
+
 it('separates a failed single-image redo from the previous successful suite', async () => {
   const source = {
     ...result,

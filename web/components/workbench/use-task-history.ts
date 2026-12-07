@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiBaseUrl, getAccessToken, readApiError } from '@/lib/api'
 import type { ClothingMode, ClothingShot, ClothingStyle } from '@/lib/contracts'
 import { useAccount } from '@/components/account-provider'
-import type { ImageRedoMetadata } from './use-generation-task'
+import type { ImageRedoMetadata, InlineGenerationTask } from './use-generation-task'
 
 /** 历史任务的输入参数，字段与 /v1/generation/tasks 返回的 input 一致 */
 export interface HistoryTaskInput extends ImageRedoMetadata {
@@ -39,7 +39,8 @@ export interface HistoryTaskInput extends ImageRedoMetadata {
 }
 
 export interface HistoryTask {
-  resultDetails?: import('./use-generation-task').InlineGenerationTask['resultDetails']
+  resultDetails?: InlineGenerationTask['resultDetails']
+  billing?: InlineGenerationTask['billing']
   id: string
   status: string
   createdAt: string

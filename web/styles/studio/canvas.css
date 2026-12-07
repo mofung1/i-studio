@@ -397,9 +397,6 @@
     gap: 4px 12px;
     padding-block: 8px;
   }
-  .mode-general[aria-busy='true'] .workbench-nav {
-    min-height: 80px;
-  }
   .mode-general .workbench-nav .studio-breadcrumb {
     flex-basis: 100%;
     gap: 8px;
@@ -448,7 +445,7 @@
     max-height: none;
     overflow: hidden;
   }
-  .workbench-shell.floating-workbench[data-mobile-commerce-view='results'] > .configuration-panel {
+  .workbench-shell.floating-workbench[data-mobile-view='results'] > .configuration-panel {
     display: none;
   }
   .workbench-shell.floating-workbench .configuration-scroll,
@@ -875,98 +872,6 @@
   }
   .generation-picture-glint {
     display: none;
-  }
-}
-
-/* Native top-layer placement keeps image parameters above the clipped composer. */
-.image-parameters-popover {
-  position: fixed;
-  inset: auto;
-  width: min(460px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 24px);
-  margin: 0;
-  padding: 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  pointer-events: auto;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.14),
-    0 2px 8px rgba(0, 0, 0, 0.05);
-}
-.image-parameters-popover:not([data-positioned]) {
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep the Popper containing block stable while the native popover appears. */
-  .image-parameters-popover:popover-open[data-positioned] {
-    animation: image-parameters-in var(--motion-feedback) var(--motion-ease-out);
-  }
-}
-@keyframes image-parameters-in {
-  from {
-    opacity: 0;
-  }
-}
-.image-parameters-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.image-parameters-head strong {
-  font-size: var(--text-ui);
-  font-weight: 550;
-}
-.image-parameters-head button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  color: var(--muted);
-  background: var(--control-bg);
-  cursor: pointer;
-}
-.image-parameters-head button:hover {
-  color: var(--foreground);
-  background: var(--control-hover);
-}
-.image-parameters-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-.image-parameters-popover .settings-field {
-  width: auto;
-  min-width: 0;
-  margin: 0;
-}
-.image-parameters-grid > .image-parameters-wide {
-  grid-column: 1 / -1;
-}
-.image-parameters-popover .settings-field > span {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: var(--text-small);
-  font-weight: 450;
-}
-.image-parameters-grid .select-trigger {
-  width: 100%;
-  min-width: 0;
-}
-@media (max-width: 780px) {
-  .image-parameters-head button {
-    width: 40px;
-    height: 40px;
   }
 }
 

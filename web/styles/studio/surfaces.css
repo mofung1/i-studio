@@ -282,11 +282,6 @@
     box-shadow: none;
   }
 }
-.workbench-nav-actions .ws-account {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
 
 /* Image collections: the image and its caption share one quiet surface. */
 .studio-inspiration {
@@ -634,7 +629,7 @@ html[data-theme='dark']
   ) {
   border-color: var(--border);
 }
-html[data-theme='dark'] :is(.studio-page-skeleton-block, .skeleton-line, .auth-image-loading) {
+html[data-theme='dark'] :is(.skeleton-line, .auth-image-loading) {
   background: var(--skeleton);
 }
 html[data-theme='dark'] :is(.meta-action, .history-trigger, .endpoint-name > span) {

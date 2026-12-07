@@ -12,6 +12,7 @@ import { PersonalPromptEditor } from '@/components/personal-prompt-editor'
 import { PersonalPromptApply } from '@/components/personal-prompt-apply'
 import { getAccessToken } from '@/lib/api'
 import { libraryRequest, mergeLibraryPage } from '@/lib/library'
+import { personalPromptLibraryUrl } from '@/lib/studio-navigation'
 import {
   presetDescription,
   type CreationPreset,
@@ -207,7 +208,7 @@ export function CreationLibraryTools({
                 )}
               </div>
               <DialogActions>
-                <Link className="creation-library-manage" href={`/prompts?kind=${kind}`}>
+                <Link className="creation-library-manage" href={personalPromptLibraryUrl(kind)}>
                   管理我的提示词与预设
                 </Link>
               </DialogActions>

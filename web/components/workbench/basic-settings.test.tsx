@@ -26,9 +26,10 @@ function Harness({
     <BasicSettings
       mode={mode}
       task="product-main"
+      moduleMode="smart"
       aspectRatio="1:1"
       resolution="2K"
-      count={1}
+      expectedCount={1}
       imageEndpoints={models}
       endpointId={selected}
       modelsLoading={loading}
@@ -40,7 +41,6 @@ function Harness({
       }}
       onSetResolution={() => {}}
       onSetCount={() => {}}
-      outputSummary="1 张"
       platform="smart"
       onSetPlatform={() => {}}
       outputLanguage="none"
@@ -79,7 +79,7 @@ afterEach(async () => {
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   vi.unstubAllGlobals()
 })
-const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="模型选择"]')!
+const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="生成模型"]')!
 async function open() {
   await act(async () =>
     trigger().dispatchEvent(
@@ -147,14 +147,16 @@ it('filters commerce parameter options when a model has narrower capabilities wh
     ),
   )
   const ratio = container.querySelector<HTMLButtonElement>('[aria-label="尺寸比例"]')!
-  const parameters = container.querySelector('[aria-label="图片参数"]')
-  expect(parameters?.contains(ratio)).toBe(true)
-  expect(parameters?.querySelector('[aria-label="目标平台"]')?.textContent).toBe('智能匹配')
-  expect(parameters?.querySelector('[aria-label="目标语言"]')).not.toBeNull()
-  expect(parameters?.querySelector('[aria-label="生图模型"]')).toBeNull()
-  expect(container.querySelector('[aria-label="图片参数配置"]')?.textContent).toContain(
-    '1:1 · 2K · 1 张',
-  )
+  const parameters = container.querySelector('details')!
+  expect(parameters.open).toBe(false)
+  expect(parameters.contains(ratio)).toBe(false)
+  expect(parameters.contains(trigger())).toBe(false)
+  expect(parameters.querySelector('[aria-label="目标平台"]')?.textContent).toBe('智能匹配')
+  expect(parameters.querySelector('[aria-label="目标语言"]')).not.toBeNull()
+  await act(async () => parameters.querySelector('summary')!.click())
+  expect(parameters.open).toBe(true)
+  expect(container.querySelector('[aria-label="生成数量"]')).toBeNull()
+  expect(container.querySelector('.generation-quantity')?.textContent).toBe('1 张智能选择')
   expect(ratio.textContent).toContain('1:1')
   await act(async () =>
     ratio.dispatchEvent(
@@ -217,13 +219,15 @@ it('uses the same model constraints for clothing without silently replacing rest
   expect(container.querySelector<HTMLButtonElement>('[aria-label="上传服装原图"]')?.disabled).toBe(
     true,
   )
-  const ratio = container.querySelector<HTMLButtonElement>('[aria-label="服装画面比例"]')!
+  const ratio = container.querySelector<HTMLButtonElement>('[aria-label="尺寸比例"]')!
   expect(ratio.textContent).toBe('3:4')
-  const parameters = container.querySelector('[aria-label="图片参数"]')
-  expect(parameters?.contains(ratio)).toBe(true)
-  expect(parameters?.querySelector('[aria-label="目标平台"]')?.textContent).toBe('智能匹配')
-  expect(parameters?.querySelector('[aria-label="拍摄风格"]')).not.toBeNull()
-  expect(parameters?.querySelector('[aria-label="画面文字"]')).not.toBeNull()
+  expect(container.querySelector('.generation-quantity')?.textContent).toBe('1 张图种合计')
+  const parameters = container.querySelector('details')!
+  expect(parameters.open).toBe(false)
+  expect(parameters.contains(ratio)).toBe(false)
+  expect(parameters.querySelector('[aria-label="目标平台"]')?.textContent).toBe('智能匹配')
+  expect(parameters.querySelector('[aria-label="拍摄风格"]')).not.toBeNull()
+  expect(parameters.querySelector('[aria-label="画面文字"]')).not.toBeNull()
   await act(async () =>
     ratio.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),

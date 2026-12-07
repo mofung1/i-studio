@@ -1,0 +1,310 @@
+.topControls {
+  flex: 1 1 490px;
+  justify-content: flex-end;
+}
+
+.topControls > :global(.library-search) {
+  max-width: 280px;
+}
+
+.projectFilter {
+  position: relative;
+  min-width: 0;
+}
+
+.projectFilter > summary {
+  display: flex;
+  min-height: 36px;
+  list-style: none;
+}
+
+.projectFilter > summary::-webkit-details-marker {
+  display: none;
+}
+
+.projectFilter > summary > span {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectFilter > summary > svg {
+  flex: none;
+}
+
+.projectFilter > :global(.asset-projects) {
+  position: absolute;
+  z-index: 8;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 4px);
+  display: grid;
+  width: min(220px, calc(100vw - 44px));
+  max-height: min(360px, 50dvh);
+  padding: 6px;
+  overflow-y: auto;
+  box-shadow: var(--shadow-md);
+}
+
+.projectFilter :global(.asset-projects) > button {
+  width: 100%;
+  max-width: none;
+}
+
+.projectFilter :global(.asset-projects) button[aria-pressed='true'] {
+  color: var(--library-selected-text);
+  background: var(--library-selected-bg);
+}
+
+.projectFilter :global(.asset-projects) button[aria-pressed='true'] small {
+  color: inherit;
+}
+
+.projectFilter :global(.asset-projects-title) {
+  padding: 4px 8px 0;
+}
+
+.projectFilter :global(.asset-projects) details {
+  margin: 0;
+}
+
+.context:global(.asset-context-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--library-gap);
+  min-height: 0;
+  padding: 0;
+}
+
+.context :global(.library-advanced > div) {
+  width: min(350px, calc(100vw - 52px));
+}
+
+.context > :global(.asset-selection-toolbar) {
+  flex: 1 0 100%;
+}
+
+.page :global(.library-project-heading) {
+  margin: 0;
+  padding: 3px 0 8px;
+}
+
+.records:global(.asset-records) {
+  padding: 0 0 2px;
+  scrollbar-gutter: auto;
+}
+
+.records :global(.asset-grid),
+.records :global(.asset-grid.is-compact) {
+  gap: var(--library-gap);
+}
+
+.records :global(.asset-card) {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-color: var(--border);
+  border-radius: 10px;
+}
+
+.records :is(:global(.asset-card.is-previewed), :global(.asset-card.is-selected)) {
+  border-color: var(--library-selection);
+  color: var(--library-selected-text);
+  background: var(--library-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--library-selection);
+}
+
+.records :global(.asset-cover) {
+  border-radius: 7px;
+}
+
+.records :global(.asset-card-copy) {
+  position: relative;
+  padding: 6px 22px 2px 4px;
+}
+
+.records :global(.asset-card-copy) > span {
+  margin-top: 2px;
+  font-size: var(--text-caption);
+}
+
+.records :global(.asset-card-copy > .asset-card-indicator) {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 11px;
+  margin: 0;
+}
+
+.records :global(.asset-card-actions) {
+  margin-block-start: auto;
+  padding: 2px 4px 0;
+}
+
+.records :global(.asset-card-tags) {
+  margin: 3px 4px;
+}
+
+.records
+  :is(:global(.asset-card.is-previewed), :global(.asset-card.is-selected))
+  :is(:global(.asset-card-copy) > span, :global(.asset-card-actions) > :is(a, button)) {
+  color: inherit;
+}
+
+.records
+  :is(:global(.asset-card.is-previewed), :global(.asset-card.is-selected))
+  :is(a, button):focus-visible {
+  outline-color: var(--library-selected-text);
+}
+
+@media (min-width: 1160px) {
+  .records :global(.asset-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .records :global(.asset-grid.is-compact) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .records :global(.asset-grid.is-compact .asset-cover) {
+    aspect-ratio: 8 / 9;
+  }
+
+  .records:not(.taskRows) :global(.asset-cover > img) {
+    object-fit: cover;
+  }
+
+  .records.taskRows :global(.asset-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taskRows :global(.asset-card) {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 60px;
+  }
+
+  .taskRows :global(.asset-grid .asset-card > .asset-cover) {
+    width: 52px;
+    height: 52px;
+    aspect-ratio: 1;
+  }
+
+  .taskRows :global(.asset-cover.is-empty) > span,
+  .taskRows :global(.asset-task-badge) {
+    display: none;
+  }
+
+  .taskRows :global(.asset-task-select) {
+    align-self: stretch;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 7px;
+    color: inherit;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .taskRows :global(.asset-task-status) {
+    color: inherit;
+    font-size: var(--text-caption);
+    font-weight: 600;
+  }
+
+  .taskRows :global(.asset-card-actions) {
+    margin: 0;
+    padding: 0 4px;
+  }
+}
+
+@media (min-width: 1160px) and (hover: hover) and (pointer: fine) {
+  .records:not(.taskRows)
+    :global(.asset-grid:not(.is-batch) .asset-card > :is(.asset-card-tags, .asset-card-actions)) {
+    position: absolute;
+    z-index: 2;
+    inset-inline-start: 8px;
+    width: max-content;
+    max-width: calc(100% - 46px);
+    margin: 0;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--foreground-2);
+    background: var(--surface);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .records:not(.taskRows) :global(.asset-grid:not(.is-batch) .asset-card-tags) {
+    inset-block-start: 47px;
+    max-height: 76px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .records:not(.taskRows) :global(.asset-grid:not(.is-batch) .asset-card-actions) {
+    inset-block-start: 8px;
+  }
+
+  .records:not(.taskRows) :global(.asset-grid:not(.is-batch) .asset-card-edit-label) {
+    display: none;
+  }
+
+  .records:not(.taskRows)
+    :global(
+      .asset-grid:not(.is-batch)
+        .asset-card:is(:hover, :focus-within)
+        > :is(.asset-card-tags, .asset-card-actions)
+    ) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .records:not(.taskRows)
+    :global(
+      .asset-grid:not(.is-batch)
+        .asset-card
+        > :is(.asset-card-tags, .asset-card-actions)
+        button:focus-visible
+    ) {
+    outline-color: var(--foreground);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 780px) {
+  .topControls {
+    justify-content: flex-start;
+    flex-basis: 100%;
+  }
+
+  .topControls > :global(.library-search) {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .projectFilter > :global(.asset-projects) {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+
+  .projectFilter > summary,
+  .context :is(:global(.library-advanced) > summary, :global(.library-density)) {
+    min-height: 44px;
+  }
+
+  .records:global(.asset-records) {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 380px) {
+  .projectFilter > summary > span {
+    max-width: 95px;
+  }
+}

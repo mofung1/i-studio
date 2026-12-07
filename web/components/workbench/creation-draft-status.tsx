@@ -28,6 +28,7 @@ export function CreationDraftStatus({
     <>
       <span
         className={`library-count ${status === 'error' ? styles.error : styles.status}`}
+        data-draft-status={status}
         role="status"
         title={error || '文字、参数和素材仅保存在当前浏览器'}
       >

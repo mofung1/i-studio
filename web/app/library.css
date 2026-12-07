@@ -1430,17 +1430,18 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--surface);
   color: var(--foreground);
+  box-shadow: var(--shadow-panel);
 }
 .comparison-header {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
   flex: 0 0 auto;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-soft);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
 }
 .comparison-header > div:first-child {
   margin-right: auto;
@@ -1478,9 +1479,8 @@
   font-size: 12px;
 }
 .comparison-mode button[aria-pressed='true'] {
-  color: var(--foreground);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  color: var(--workspace-selected-ink, var(--primary-foreground));
+  background: var(--workspace-selected, var(--primary));
 }
 .comparison-mobile-label {
   display: none;
@@ -1557,7 +1557,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 0 20px;
+  padding: 8px 12px 0;
 }
 .comparison-stages {
   position: relative;
@@ -1777,9 +1777,6 @@
   .comparison-footer {
     padding: 10px 12px;
     line-height: 1.6;
-  }
-  .comparison-footer span:last-child {
-    display: none;
   }
 }
 

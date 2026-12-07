@@ -9,6 +9,7 @@ interface GenerationFilmstripProps {
   items: InlineGenerationTask[]
   activeIndex: number
   activeImageIndex: number
+  initiallyExpanded?: boolean
   onSelect: (resultIndex: number, imageIndex: number) => void
   onViewAll?: () => void
 }
@@ -18,10 +19,11 @@ export function GenerationFilmstrip({
   items,
   activeIndex,
   activeImageIndex,
+  initiallyExpanded = false,
   onSelect,
   onViewAll,
 }: GenerationFilmstripProps) {
-  const [collapsed, setCollapsed] = useState(true)
+  const [collapsed, setCollapsed] = useState(!initiallyExpanded)
   const listId = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const versions = items

@@ -226,7 +226,8 @@ it('generates from the saved product, edits a selected version with an alpha mas
     productInstructions: '浅灰色背景，柔和侧光',
     projectId: 'project-1',
   })
-  expect(container.querySelectorAll('article')).toHaveLength(1)
+  const candidates = () => container.querySelectorAll('[aria-label="候选图片"] button')
+  expect(candidates()).toHaveLength(1)
   await act(async () => button('采用此图').click())
   expect(adoption).toEqual(['result-1'])
   await act(async () => button('局部修改').click())
@@ -257,9 +258,10 @@ it('generates from the saved product, edits a selected version with an alpha mas
     productInstructions: '将选中区域改为浅灰色桌面',
   })
   expect(document.querySelector('[role="dialog"]')).toBeNull()
-  expect(container.querySelectorAll('article')).toHaveLength(2)
+  expect(candidates()).toHaveLength(2)
   await act(async () => button('采用此图').click())
   expect(adoption).toEqual(['result-1', 'result-2'])
+  await act(async () => button('查看第 2 张候选图，商品主图').click())
   await act(async () => button('采用此图').click())
   expect(adoption).toEqual(['result-1', 'result-2', 'result-1'])
   expect(submissions).toHaveLength(2)

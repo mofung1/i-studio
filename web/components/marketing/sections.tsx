@@ -29,13 +29,7 @@ const exampleIcons = {
   prompt: ScanText,
 }
 
-export function Example({
-  example,
-  priority = false,
-}: {
-  example: MarketingExample
-  priority?: boolean
-}) {
+export function Example({ example }: { example: MarketingExample }) {
   const Icon = exampleIcons[example.kind]
   const photo = example.image ? (
     <Image
@@ -44,7 +38,6 @@ export function Example({
       width={example.image.width}
       height={example.image.height}
       sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 620px"
-      priority={priority}
     />
   ) : null
   return (
@@ -83,11 +76,8 @@ export function Example({
 export function Steps({ steps }: { steps: { title: string; text: string }[] }) {
   return (
     <ol className="marketing-steps">
-      {steps.map((step, i) => (
-        <li key={step.title}>
-          <span className="marketing-step-number" aria-hidden="true">
-            {i + 1}
-          </span>
+      {steps.map((step) => (
+        <li className="marketing-card" key={step.title}>
           <h3>{step.title}</h3>
           <p>{step.text}</p>
         </li>

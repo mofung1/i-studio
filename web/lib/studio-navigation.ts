@@ -34,6 +34,10 @@ export function studioToolUrl(
   return preserveStudioProject(`/studio?${query}`, source)
 }
 
+export function personalPromptLibraryUrl(kind: 'prompt' | 'preset' = 'prompt') {
+  return kind === 'preset' ? '/assets?view=prompts&kind=preset' : '/assets?view=prompts'
+}
+
 /** Preserve actionable links from when / rendered the workbench, without redirecting marketing queries. */
 export function legacyStudioQuery(params: Record<string, string | string[] | undefined>) {
   const keys = [

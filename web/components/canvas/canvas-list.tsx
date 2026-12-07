@@ -1,6 +1,6 @@
 'use client'
 
-import { Layers, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AppWindow, ChevronRight, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -122,7 +122,7 @@ function CanvasCardThumbnail({ path }: { path: string }) {
 
 export function CanvasList() {
   return (
-    <AccountBoundary section="canvas" title="画布" description="登录后管理你的无限画布。">
+    <AccountBoundary section="canvas" title="智能画布" description="登录后管理你的无限画布。">
       <CanvasListContent />
     </AccountBoundary>
   )
@@ -224,87 +224,101 @@ function CanvasListContent() {
   )
 
   return (
-    <StudioShell section="canvas" title="画布" actions={newButton}>
+    <StudioShell section="canvas" title="智能画布" actions={false}>
       <main className="canvas-manager">
-        {loading ? (
-          <p className="canvas-manager-status" role="status">
-            正在读取画布…
-          </p>
-        ) : canvases.length === 0 ? (
-          <div className="canvas-manager-empty">
-            <Layers size={34} aria-hidden="true" />
-            <strong>还没有画布</strong>
-            <p>新建一张无限画布，串联文生文、文生图与图生图任务。</p>
-            {newButton}
+        <header className="canvas-page-toolbar">
+          <div className="canvas-page-heading">
+            <span className="canvas-heading-icon">
+              <AppWindow size={15} aria-hidden="true" />
+            </span>
+            <h1>我的画布</h1>
+            {!loading && !error && <span>{canvases.length} 个画布</span>}
           </div>
-        ) : (
-          <ul className="canvas-card-list">
-            {canvases.map((item) => (
-              <li key={item.id} className="canvas-card">
-                {renamingId === item.id ? (
-                  <input
-                    className="canvas-card-rename-input"
-                    value={renameValue}
-                    maxLength={120}
-                    aria-label="画布名称"
-                    disabled={renameBusy}
-                    autoFocus
-                    onChange={(event) => setRenameValue(event.target.value)}
-                    onBlur={() => void commitRename(item)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        ;(event.target as HTMLInputElement).blur()
-                      } else if (event.key === 'Escape') {
-                        cancelRenameRef.current = true
-                        ;(event.target as HTMLInputElement).blur()
-                      }
-                    }}
-                  />
-                ) : (
-                  <>
-                    <Link href={`/canvas/${item.id}`} className="canvas-card-open">
-                      <CanvasCardPreview preview={item.preview} />
-                      <span className="canvas-card-copy">
-                        <span className="canvas-card-name" title={item.name}>
-                          {item.name}
-                        </span>
-                        <span className="canvas-card-meta">
-                          <span>更新于 {formatLibraryDate(item.updatedAt)}</span>
-                          <span>
-                            {item.nodeCount} 节点 · {item.edgeCount} 连线
+          {newButton}
+        </header>
+        <section className="canvas-gallery" aria-label="我的画布列表" aria-busy={loading}>
+          {error && (
+            <p className="canvas-manager-error" role="alert">
+              {error}
+            </p>
+          )}
+          {loading ? (
+            <p className="canvas-manager-status" role="status">
+              正在读取画布…
+            </p>
+          ) : canvases.length === 0 ? (
+            <div className="canvas-manager-empty">
+              <Layers size={34} aria-hidden="true" />
+              <strong>还没有画布</strong>
+              <p>新建一张画布，串联文本与图像节点。</p>
+            </div>
+          ) : (
+            <ul className="canvas-card-list">
+              {canvases.map((item) => {
+                const renaming = renamingId === item.id
+                return (
+                  <li key={item.id} className="canvas-card">
+                    <CanvasCardPreview preview={item.preview} />
+                    {renaming ? (
+                      <input
+                        className="canvas-card-rename-input"
+                        value={renameValue}
+                        maxLength={120}
+                        aria-label="画布名称"
+                        disabled={renameBusy}
+                        autoFocus
+                        onChange={(event) => setRenameValue(event.target.value)}
+                        onBlur={() => void commitRename(item)}
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing) return
+                          if (event.key === 'Escape') cancelRenameRef.current = true
+                          if (event.key === 'Enter' || event.key === 'Escape') {
+                            event.currentTarget.blur()
+                          }
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <Link href={`/canvas/${item.id}`} className="canvas-card-open">
+                          <span className="canvas-card-copy">
+                            <span className="canvas-card-name" title={item.name}>
+                              {item.name}
+                            </span>
+                            <span className="canvas-card-meta">
+                              {item.nodeCount} 个节点 / {item.edgeCount} 条连线 /{' '}
+                              {formatLibraryDate(item.updatedAt)}
+                            </span>
                           </span>
-                        </span>
-                      </span>
-                    </Link>
-                    <button
-                      type="button"
-                      className="canvas-card-rename"
-                      aria-label={`重命名画布 ${item.name}`}
-                      title="重命名"
-                      onClick={() => startRename(item)}
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="canvas-card-delete"
-                      aria-label={`删除画布 ${item.name}`}
-                      title="删除画布"
-                      onClick={() => setDeletingId(item.id)}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && (
-          <p className="canvas-manager-error" role="alert">
-            {error}
-          </p>
-        )}
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </Link>
+                        <div className="canvas-card-actions">
+                          <button
+                            type="button"
+                            className="canvas-card-rename"
+                            aria-label={`重命名画布 ${item.name}`}
+                            title="重命名"
+                            onClick={() => startRename(item)}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="canvas-card-delete"
+                            aria-label={`删除画布 ${item.name}`}
+                            title="删除画布"
+                            onClick={() => setDeletingId(item.id)}
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
       </main>
 
       {deletingId && (

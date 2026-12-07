@@ -3,6 +3,7 @@ import { act, useState, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Workbench } from './workbench'
+import { StudioRouteFrame } from './studio-frame'
 import type { CreatorSidebar } from './workbench/creator-sidebar'
 import type { ResultWorkspace } from './workbench/result-workspace'
 import type { WorkbenchRail } from './workbench/workbench-rail'
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   flushDraft: vi.fn(),
   markEntryApplied: vi.fn(),
   restorationFailed: false,
+  draftReady: true,
 }))
 
 type DraftOptions<T = StandardCreationDraft> = {
@@ -69,7 +71,7 @@ vi.mock('./workbench/use-creation-draft', () => ({
       clothingDraftOptions = { value: options.value as ClothingSettingsValue }
     else draftOptions = { value: options.value as StandardCreationDraft }
     return {
-      ready: true,
+      ready: mocks.draftReady,
       status: mocks.restorationFailed ? 'error' : 'saved',
       error: mocks.restorationFailed ? '草稿暂时无法读取，请重试' : '',
       restorationFailed: mocks.restorationFailed,
@@ -121,7 +123,7 @@ vi.mock('./workbench/result-workspace', () => ({
 vi.mock('./workbench/workbench-rail', () => ({
   WorkbenchRail: (props: ComponentProps<typeof WorkbenchRail>) => {
     rail = props
-    return null
+    return <aside aria-label="工作台导航" />
   },
 }))
 vi.mock('./workbench/workbench-header', () => ({
@@ -219,6 +221,7 @@ beforeEach(() => {
   mocks.flushDraft.mockReset().mockResolvedValue(undefined)
   mocks.markEntryApplied.mockReset()
   mocks.restorationFailed = false
+  mocks.draftReady = true
   localStorage.setItem('istudio-access-token', 'creator-token')
   vi.stubGlobal(
     'fetch',
@@ -313,46 +316,62 @@ it('preserves the project when switching modes and commerce tools without replay
   await act(async () => rail.onChangeTask?.('detail-page'))
   expect(mocks.replace).toHaveBeenLastCalledWith(
     '/studio?mode=commerce&task=detail-page&projectId=project-a',
+    { scroll: false },
   )
   await act(async () => rail.onChangeMode?.('general'))
-  expect(mocks.replace).toHaveBeenLastCalledWith('/studio?mode=general&projectId=project-a')
+  expect(mocks.replace).toHaveBeenLastCalledWith('/studio?mode=general&projectId=project-a', {
+    scroll: false,
+  })
   expect(mocks.flushDraft).toHaveBeenCalledTimes(2)
 })
 
-it('animates ready settings once per tool and cancels the previous entrance', async () => {
-  let reduced = false
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('prefers-reduced-motion') && reduced,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }))
-  const previous = { cancel: vi.fn() }
-  const current = { cancel: vi.fn() }
-  const node = document.createElement('div')
-  node.style.setProperty('--motion-content', '220ms')
-  node.style.setProperty('--motion-ease-out', 'cubic-bezier(0.16, 1, 0.3, 1)')
-  node.animate = vi.fn().mockReturnValueOnce(previous).mockReturnValueOnce(current)
-  const attachSettings = () => {
-    if (typeof sidebar.settingsRef !== 'function') throw new Error('Missing workbench settings ref')
-    sidebar.settingsRef(node)
+it('uses the last selected tool when draft saves overlap', async () => {
+  const earlier = deferred<void>()
+  const latest = deferred<void>()
+  mocks.flushDraft.mockReturnValueOnce(earlier.promise).mockReturnValueOnce(latest.promise)
+  await render()
+  await act(async () => {
+    rail.onChangeTask?.('detail-page')
+    rail.onChangeTask?.('clothing-set')
+  })
+  await act(async () => latest.resolve())
+  await act(async () => earlier.resolve())
+  expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
+    '/studio?mode=commerce&task=clothing-set&projectId=project-a',
+    { scroll: false },
+  )
+})
+
+it('keeps the workbench navigation mounted while another tool restores its draft', async () => {
+  const show = (task: 'product-main' | 'clothing-set') => {
+    mocks.query = `mode=commerce&task=${task}&projectId=project-a`
+    return act(async () =>
+      root.render(
+        <StudioRouteFrame>
+          <Workbench initialMode="commerce" initialTask={task} />
+        </StudioRouteFrame>,
+      ),
+    )
   }
+  await show('product-main')
+  const navigation = host.querySelector('[aria-label="工作台导航"]')
+  const header = host.querySelector('.workbench-nav')
+  const tools = host.querySelector('[aria-label="选择电商工具"]')
+  expect(tools?.querySelector('[aria-pressed="true"]')?.textContent).toContain('商品主图')
 
-  await render()
-  attachSettings()
-  await act(async () => sidebar.onSetPrompt('同一工具内继续编辑'))
-  attachSettings()
-  expect(node.animate).toHaveBeenCalledTimes(1)
+  mocks.draftReady = false
+  await show('clothing-set')
+  expect(host.querySelector('[aria-label="工作台导航"]')).toBe(navigation)
+  expect(host.querySelector('.workbench-nav')).toBe(header)
+  expect(host.querySelector('[aria-label="选择电商工具"]')).toBe(tools)
+  expect(tools?.querySelector('[aria-pressed="true"]')?.textContent).toContain('服装组图')
+  expect(host.querySelector('#creation-settings[aria-busy="true"]')).not.toBeNull()
+  expect(host.querySelector('#creation-results[aria-busy="true"]')).not.toBeNull()
 
-  await render('commerce')
-  attachSettings()
-  expect(previous.cancel).toHaveBeenCalledOnce()
-  expect(node.animate).toHaveBeenCalledTimes(2)
-
-  reduced = true
-  await render()
-  attachSettings()
-  expect(current.cancel).toHaveBeenCalledOnce()
-  expect(node.animate).toHaveBeenCalledTimes(2)
+  mocks.draftReady = true
+  await show('clothing-set')
+  expect(host.querySelector('[aria-label="选择电商工具"]')).toBe(tools)
+  expect(host.querySelector('#creation-settings[aria-busy="true"]')).toBeNull()
 })
 
 it('ignores a late image when the user switches tools before loading completes', async () => {

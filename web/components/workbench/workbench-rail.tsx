@@ -1,14 +1,9 @@
 'use client'
 
 import {
-  BookMarked,
   Box,
-  Check,
-  ChevronDown,
-  Copy,
   Folder,
   Image as ImageIcon,
-  Images,
   LayoutGrid,
   Frame,
   Menu,
@@ -16,19 +11,17 @@ import {
   PanelLeftOpen,
   Plus,
   Settings,
-  Shirt,
   Sparkles,
-  WandSparkles,
   X,
 } from 'lucide-react'
-import Link from 'next/link'
+import { StudioNavigationLink } from '@/components/studio-navigation-link'
 import { useEffect, useRef, useState } from 'react'
 
 import { Brand } from '@/components/brand'
 import { FeedbackButton } from '@/components/feedback-provider'
 import type { CommerceTaskType } from '@/lib/contracts'
 import { preserveStudioProject, studioToolUrl } from '@/lib/studio-navigation'
-import { commerceTasks, type WorkbenchMode } from './shared'
+import type { WorkbenchMode } from './shared'
 
 export type StudioSection =
   | 'general'
@@ -37,45 +30,37 @@ export type StudioSection =
   | 'history'
   | 'assets'
   | 'settings'
-  | 'prompts'
   | 'products'
   | 'canvas'
 
-interface WorkbenchRailProps {
+export interface WorkbenchRailProps {
   mode?: WorkbenchMode
   section?: StudioSection
-  task?: CommerceTaskType
   projectId?: string | null
   onChangeMode?: (mode: WorkbenchMode) => void
   onChangeTask?: (task: CommerceTaskType) => void
-}
-
-const taskIcons = {
-  'product-main': Box,
-  'detail-page': Images,
-  'viral-recreate': Copy,
-  'product-retouch': WandSparkles,
-  'clothing-set': Shirt,
+  onNewCreation?: (href: string) => void
 }
 
 export function WorkbenchRail({
   mode,
   section = mode ?? 'general',
-  task,
   projectId,
   onChangeMode,
   onChangeTask,
+  onNewCreation,
 }: WorkbenchRailProps) {
   const project = projectId ? new URLSearchParams({ projectId }) : undefined
   const generalUrl = studioToolUrl('general', undefined, project)
+  const commerceUrl = studioToolUrl('commerce', 'product-main', project)
   const inCommerce = section === 'commerce'
   const [collapsed, setCollapsed] = useState(false)
-  const [commerceExpanded, setCommerceExpanded] = useState(true)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const navigationToggle = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!navigationOpen) return
+    rail.current?.querySelector<HTMLElement>('.workbench-rail-nav > :is(a, button)')?.focus()
     const closeOutside = (event: PointerEvent) => {
       if (!rail.current?.contains(event.target as Node)) setNavigationOpen(false)
     }
@@ -101,6 +86,10 @@ export function WorkbenchRail({
     }
   }
 
+  function enterCommerce() {
+    if (!inCommerce) onChangeTask?.('product-main')
+  }
+
   return (
     <aside
       className={`workbench-rail${navigationOpen ? ' is-navigation-open' : ''}`}
@@ -122,21 +111,6 @@ export function WorkbenchRail({
         <div className="workbench-rail-brand">
           <Brand href={generalUrl} />
         </div>
-        <button
-          ref={navigationToggle}
-          type="button"
-          className="studio-mobile-navigation-toggle"
-          aria-label={navigationOpen ? '收起导航' : '展开导航'}
-          aria-expanded={navigationOpen}
-          aria-controls="studio-navigation studio-rail-footer"
-          onClick={() => setNavigationOpen((open) => !open)}
-        >
-          {navigationOpen ? (
-            <X size={20} aria-hidden="true" />
-          ) : (
-            <Menu size={20} aria-hidden="true" />
-          )}
-        </button>
       </div>
       <button
         type="button"
@@ -155,17 +129,28 @@ export function WorkbenchRail({
           {collapsed ? '展开侧边栏' : '收起侧边栏'}
         </span>
       </button>
-      <a className="studio-new" href={generalUrl} aria-label="新建创作" title="新建创作">
+      <StudioNavigationLink
+        className="studio-new"
+        href={generalUrl}
+        scroll={false}
+        aria-label="新建创作"
+        title="新建创作"
+        onNavigate={(event) => {
+          if (!onNewCreation) return
+          event.preventDefault()
+          onNewCreation(generalUrl)
+        }}
+      >
         <Plus size={18} />
         <span>新建创作</span>
-      </a>
+      </StudioNavigationLink>
       <nav
         id="studio-navigation"
         className="workbench-rail-nav"
         aria-label="主导航"
         onClick={(event) => {
           const action = (event.target as Element).closest('a, button')
-          if (navigationOpen && action && !action.classList.contains('studio-commerce-toggle')) {
+          if (navigationOpen && action) {
             setNavigationOpen(false)
             navigationToggle.current?.focus()
           }
@@ -184,7 +169,7 @@ export function WorkbenchRail({
             <span>AI 生图</span>
           </button>
         ) : (
-          <Link
+          <StudioNavigationLink
             href={generalUrl}
             className={section === 'general' ? 'active' : ''}
             aria-label="AI 生图"
@@ -193,130 +178,53 @@ export function WorkbenchRail({
           >
             <ImageIcon size={18} />
             <span>AI 生图</span>
-          </Link>
+          </StudioNavigationLink>
         )}
-        <Link
-          href={preserveStudioProject('/products', project)}
-          className={section === 'products' ? 'active' : ''}
-          aria-label="商品管理"
-          title="商品管理"
-          aria-current={section === 'products' ? 'page' : undefined}
-        >
-          <Box size={18} />
-          <span>商品管理</span>
-        </Link>
-        <Link
-          href="/canvas"
-          className={section === 'canvas' ? 'active' : ''}
-          aria-label="无限画布"
-          title="无限画布"
-          aria-current={section === 'canvas' ? 'page' : undefined}
-        >
-          <Frame size={18} />
-          <span>无限画布</span>
-        </Link>
-        {inCommerce ? (
+        {onChangeTask ? (
           <button
             type="button"
-            className={`studio-commerce-toggle${commerceExpanded ? '' : ' active'}`}
-            aria-label="电商工具"
-            aria-expanded={commerceExpanded}
-            aria-controls="studio-commerce-tools"
-            title={commerceExpanded ? '收起电商工具子菜单' : '展开电商工具子菜单'}
-            onClick={() => setCommerceExpanded((expanded) => !expanded)}
-          >
-            <LayoutGrid size={18} aria-hidden="true" />
-            <span>电商工具</span>
-            <ChevronDown className="studio-commerce-chevron" size={14} aria-hidden="true" />
-          </button>
-        ) : onChangeTask ? (
-          <button
-            type="button"
+            className={inCommerce ? 'active' : ''}
             aria-label="电商工具"
             title="电商工具"
-            onClick={() => {
-              setCommerceExpanded(true)
-              onChangeTask('product-main')
-            }}
+            aria-pressed={inCommerce}
+            onClick={enterCommerce}
           >
             <LayoutGrid size={18} aria-hidden="true" />
             <span>电商工具</span>
           </button>
         ) : (
-          <Link
-            href={studioToolUrl('commerce', 'product-main', project)}
+          <StudioNavigationLink
+            href={commerceUrl}
+            className={inCommerce ? 'active' : ''}
             aria-label="电商工具"
             title="电商工具"
+            aria-current={inCommerce ? 'page' : undefined}
           >
             <LayoutGrid size={18} aria-hidden="true" />
             <span>电商工具</span>
-          </Link>
+          </StudioNavigationLink>
         )}
-        {inCommerce && (
-          <div
-            id="studio-commerce-tools"
-            className="studio-task-nav"
-            role="group"
-            aria-label="电商任务"
-            hidden={!commerceExpanded}
-          >
-            {commerceTasks.map(([id, meta]) => {
-              const Icon = taskIcons[id]
-              const content = (
-                <>
-                  <Icon size={15} aria-hidden="true" />
-                  <span>{meta.title}</span>
-                  {task === id && (
-                    <Check className="studio-task-current-icon" size={14} aria-hidden="true" />
-                  )}
-                </>
-              )
-              return onChangeTask ? (
-                <button
-                  type="button"
-                  key={id}
-                  aria-label={meta.title}
-                  title={meta.title}
-                  aria-pressed={task === id}
-                  onClick={() => onChangeTask(id)}
-                >
-                  {content}
-                </button>
-              ) : (
-                <Link
-                  key={id}
-                  href={studioToolUrl('commerce', id, project)}
-                  aria-label={meta.title}
-                  title={meta.title}
-                  aria-current={task === id ? 'page' : undefined}
-                >
-                  {content}
-                </Link>
-              )
-            })}
-          </div>
-        )}
-        <Link
+        <StudioNavigationLink
+          href="/canvas"
+          className={section === 'canvas' ? 'active' : ''}
+          aria-label="智能画布"
+          title="智能画布"
+          aria-current={section === 'canvas' ? 'page' : undefined}
+        >
+          <Frame size={18} />
+          <span>智能画布</span>
+        </StudioNavigationLink>
+        <StudioNavigationLink
           href="/inspire"
           className={section === 'inspire' ? 'active' : ''}
-          aria-label="发现灵感"
-          title="发现灵感"
+          aria-label="灵感库"
+          title="灵感库"
           aria-current={section === 'inspire' ? 'page' : undefined}
         >
           <Sparkles size={18} />
-          <span>发现灵感</span>
-        </Link>
-        <Link
-          href="/prompts"
-          className={section === 'prompts' ? 'active' : ''}
-          aria-label="我的提示词"
-          title="我的提示词"
-          aria-current={section === 'prompts' ? 'page' : undefined}
-        >
-          <BookMarked size={18} />
-          <span>我的提示词</span>
-        </Link>
-        <Link
+          <span>灵感库</span>
+        </StudioNavigationLink>
+        <StudioNavigationLink
           href="/assets"
           className={section === 'assets' || section === 'history' ? 'active' : ''}
           aria-label="我的资产"
@@ -325,7 +233,17 @@ export function WorkbenchRail({
         >
           <Folder size={18} />
           <span>我的资产</span>
-        </Link>
+        </StudioNavigationLink>
+        <StudioNavigationLink
+          href={preserveStudioProject('/products', project)}
+          className={section === 'products' ? 'active' : ''}
+          aria-label="商品档案"
+          title="商品档案"
+          aria-current={section === 'products' ? 'page' : undefined}
+        >
+          <Box size={18} />
+          <span>商品档案</span>
+        </StudioNavigationLink>
       </nav>
       <div
         id="studio-rail-footer"
@@ -333,7 +251,7 @@ export function WorkbenchRail({
         onClick={() => setNavigationOpen(false)}
       >
         <FeedbackButton />
-        <Link
+        <StudioNavigationLink
           href="/account"
           aria-label="个人中心"
           title="个人中心"
@@ -341,8 +259,77 @@ export function WorkbenchRail({
         >
           <Settings size={18} />
           <span>个人中心</span>
-        </Link>
+        </StudioNavigationLink>
       </div>
+      <nav className="studio-mobile-bar" aria-label="常用入口">
+        {onChangeMode ? (
+          <button
+            type="button"
+            aria-pressed={section === 'general'}
+            onClick={() => {
+              setNavigationOpen(false)
+              onChangeMode('general')
+            }}
+          >
+            <ImageIcon size={19} aria-hidden="true" />
+            <span>AI 生图</span>
+          </button>
+        ) : (
+          <StudioNavigationLink
+            href={generalUrl}
+            aria-current={section === 'general' ? 'page' : undefined}
+          >
+            <ImageIcon size={19} aria-hidden="true" />
+            <span>AI 生图</span>
+          </StudioNavigationLink>
+        )}
+        {onChangeTask ? (
+          <button
+            type="button"
+            aria-pressed={inCommerce}
+            onClick={() => {
+              setNavigationOpen(false)
+              enterCommerce()
+            }}
+          >
+            <LayoutGrid size={19} aria-hidden="true" />
+            <span>电商工具</span>
+          </button>
+        ) : (
+          <StudioNavigationLink
+            href={commerceUrl}
+            aria-current={inCommerce ? 'page' : undefined}
+            onClick={() => setNavigationOpen(false)}
+          >
+            <LayoutGrid size={19} aria-hidden="true" />
+            <span>电商工具</span>
+          </StudioNavigationLink>
+        )}
+        <StudioNavigationLink
+          href="/assets"
+          aria-current={section === 'assets' || section === 'history' ? 'page' : undefined}
+          onClick={() => setNavigationOpen(false)}
+        >
+          <Folder size={19} aria-hidden="true" />
+          <span>我的资产</span>
+        </StudioNavigationLink>
+        <button
+          ref={navigationToggle}
+          type="button"
+          className="studio-mobile-navigation-toggle"
+          aria-label={navigationOpen ? '收起导航' : '展开导航'}
+          aria-expanded={navigationOpen}
+          aria-controls="studio-navigation studio-rail-footer"
+          onClick={() => setNavigationOpen((open) => !open)}
+        >
+          {navigationOpen ? (
+            <X size={19} aria-hidden="true" />
+          ) : (
+            <Menu size={19} aria-hidden="true" />
+          )}
+          <span>更多</span>
+        </button>
+      </nav>
     </aside>
   )
 }

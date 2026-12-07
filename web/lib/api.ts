@@ -1,6 +1,9 @@
 import { appendCreationImages, isStoredImage, type CreationImage } from './creation-images'
 
-export const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000'
+export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000').replace(
+  /\/+$/,
+  '',
+)
 
 export interface ApiErrorPayload {
   code?: string

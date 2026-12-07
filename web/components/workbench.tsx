@@ -8,7 +8,9 @@ import { studioToolUrl } from '@/lib/studio-navigation'
 import { creationDraftContext, prepareGuestDraftLogin } from '@/lib/creation-drafts'
 import type { InspirationTemplate } from '@/lib/inspiration-handoff'
 import { CreationDraftStatus } from './workbench/creation-draft-status'
-import { WorkbenchSkeleton } from './workbench/workbench-skeleton'
+import { WorkbenchLoadingPanels, WorkbenchSkeleton } from './workbench/workbench-skeleton'
+import { WorkbenchFrame } from './studio-frame'
+import { StudioShell } from './studio-shell'
 import { useStandardDraft } from './workbench/use-standard-draft'
 import {
   InspirationHandoffStatus,
@@ -17,7 +19,7 @@ import {
 import { AccountAccess } from './account-access'
 import { modelCompatibilityIssue } from '@/lib/generation-models'
 
-import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
@@ -29,10 +31,8 @@ import { ClothingWorkbench } from './workbench/clothing-workbench'
 import { RegenerateDialog, type RegenerateRow } from './workbench/regenerate-dialog'
 import { ResultWorkspace } from './workbench/result-workspace'
 import { CreationStarter } from './workbench/creation-starter'
-import { WorkbenchHeader } from './workbench/workbench-header'
-import { WorkbenchRail } from './workbench/workbench-rail'
 import { useCreatorPreferences } from './workbench/use-creator-preferences'
-import { useCommerceMobileView } from './workbench/use-commerce-mobile-view'
+import { useWorkbenchMobileView } from './workbench/use-workbench-mobile-view'
 import { useGenerationTask } from './workbench/use-generation-task'
 import { useGenerationFlow } from './workbench/use-generation-flow'
 import { useModelCatalog } from './workbench/use-model-catalog'
@@ -70,57 +70,17 @@ interface WorkbenchProps {
   initialCount?: string
 }
 
-const reducedMotionPreference = '(prefers-reduced-motion: reduce)'
-
 export function Workbench(props: WorkbenchProps) {
   const { account, loading, error } = useAccount()
   const search = useSearchParams()
   const tool = props.initialMode === 'general' ? 'general' : `commerce:${props.initialTask}`
-  // The visible tool is tracked above the existing, independently restored draft scopes.
-  const visibleTool = useRef<string | null>(null)
-  const settingsEntrance = useRef<Animation | null>(null)
-  const settingsRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node || visibleTool.current === tool) return
-      visibleTool.current = tool
-      settingsEntrance.current?.cancel()
-      settingsEntrance.current = null
-      if (node.hidden || !node.animate || window.matchMedia(reducedMotionPreference).matches) return
-
-      const style = getComputedStyle(node)
-      const time = style.getPropertyValue('--motion-content').trim()
-      const duration = Number.parseFloat(time) * (time.endsWith('ms') ? 1 : 1000)
-      if (!Number.isFinite(duration)) return
-
-      const animation = node.animate([{ opacity: 0.82 }, { opacity: 1 }], {
-        duration,
-        easing: style.getPropertyValue('--motion-ease-out').trim(),
-      })
-      animation.id = 'workbench-settings-entrance'
-      settingsEntrance.current = animation
-      animation.onfinish = () => {
-        if (settingsEntrance.current === animation) settingsEntrance.current = null
-      }
-    },
-    [tool],
-  )
-  useEffect(() => {
-    const preference = window.matchMedia(reducedMotionPreference)
-    const cancelEntrance = () => {
-      settingsEntrance.current?.cancel()
-      settingsEntrance.current = null
-    }
-    preference.addEventListener('change', cancelEntrance)
-    return () => {
-      preference.removeEventListener('change', cancelEntrance)
-      cancelEntrance()
-      visibleTool.current = null
-    }
-  }, [])
-
-  if (loading) return <WorkbenchSkeleton mode={props.initialMode} />
+  if (loading) return <WorkbenchSkeleton mode={props.initialMode} task={props.initialTask} />
   if (error && !account.authenticated)
-    return <AccountAccess title="恢复创作草稿" description="确认账号后即可恢复草稿。" />
+    return (
+      <StudioShell section={props.initialMode} title="恢复创作草稿" actions={false}>
+        <AccountAccess title="恢复创作草稿" description="确认账号后即可恢复草稿。" />
+      </StudioShell>
+    )
   const owner = account.user?.id ?? 'guest'
   const selectedRecipe = getCommerceRecipe(search.get('recipe'))
   const recipe =
@@ -131,14 +91,13 @@ export function Workbench(props: WorkbenchProps) {
   return props.initialMode === 'commerce' && props.initialTask === 'clothing-set' ? (
     <ClothingWorkbench
       key={key}
-      settingsRef={settingsRef}
       recipe={recipe?.task === 'clothing-set' ? recipe : undefined}
       initialModel={props.initialModel}
       initialAspectRatio={props.initialAspectRatio}
       initialResolution={props.initialResolution}
     />
   ) : (
-    <StandardWorkbench key={key} {...props} recipe={recipe} settingsRef={settingsRef} />
+    <StandardWorkbench key={key} {...props} recipe={recipe} />
   )
 }
 
@@ -151,8 +110,7 @@ function StandardWorkbench({
   initialResolution,
   initialCount,
   recipe,
-  settingsRef,
-}: WorkbenchProps & { recipe?: CommerceRecipe; settingsRef: Ref<HTMLDivElement> }) {
+}: WorkbenchProps & { recipe?: CommerceRecipe }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -232,14 +190,14 @@ function StandardWorkbench({
     { restoreLatest: !recipe },
   )
   const hasResults = Boolean(generationTask || activeResult || historyTask)
-  const { view: commerceView, showView: showCommerceView } = useCommerceMobileView(
-    mode === 'commerce' && !creatorLayout.desktop,
+  const { view: mobileView, showView: showMobileView } = useWorkbenchMobileView(
+    !creatorLayout.desktop,
     hasResults,
   )
 
   function openConfiguration(open: boolean) {
     setPanelOpen(open)
-    if (open) showCommerceView('create')
+    if (open) showMobileView('create')
   }
 
   const { draft, inspiration, restoreHandoff, templateBlockedReason } = useStandardDraft({
@@ -511,7 +469,7 @@ function StandardWorkbench({
     enhancements,
     submit,
     onLogin: () => void login(),
-    onSubmitted: () => showCommerceView('results', true),
+    onSubmitted: () => showMobileView('results', true),
     setNotice,
     setHistoryTask,
     setHistoryOpen,
@@ -522,7 +480,7 @@ function StandardWorkbench({
   const revealConfig = (nextMode: WorkbenchMode) => {
     const targetLayout = nextMode === 'general' ? generalLayout : commerceLayout
     targetLayout.setCollapsed(false)
-    if (nextMode === 'commerce') showCommerceView('create')
+    showMobileView('create')
   }
   const insertResultAsReference = useImageAsReference({
     mode,
@@ -585,21 +543,24 @@ function StandardWorkbench({
     openConfirm,
   })
 
-  async function navigateTool(nextMode: WorkbenchMode, target: string) {
-    configurationRequestRef.current += 1
+  async function navigateTool(nextMode: WorkbenchMode, target: string, push = false) {
+    const request = ++configurationRequestRef.current
     try {
-      await draft.flush()
+      if (draft.ready) await draft.flush()
     } catch {
-      setNotice({ kind: 'error', message: '草稿尚未保存，请重试保存后再切换工具' })
+      if (mounted.current && request === configurationRequestRef.current) {
+        setNotice({ kind: 'error', message: '草稿尚未保存，请重试保存后再切换工具' })
+      }
       return
     }
-    if (!mounted.current) return
+    if (!mounted.current || request !== configurationRequestRef.current) return
     setLoadingConfigId(null)
     const targetLayout = nextMode === 'general' ? generalLayout : commerceLayout
     targetLayout.setCollapsed(false)
     setPanelOpen(false)
     setNotice(null)
-    router.replace(target)
+    if (push) router.push(target, { scroll: false })
+    else router.replace(target, { scroll: false })
   }
 
   function changeMode(nextMode: WorkbenchMode) {
@@ -648,209 +609,202 @@ function StandardWorkbench({
     )
   }
 
-  if (!draft.ready) return <WorkbenchSkeleton mode={mode} />
-
   return (
-    <main className="workbench-page">
-      <section
-        data-commerce-recipe={recipe?.id}
-        data-mobile-commerce-view={mode === 'commerce' ? commerceView : undefined}
-        className={`workbench-shell floating-workbench mode-${mode} config-${creatorLayout.side} ${panelOpen ? 'panel-open' : ''} ${configCollapsed ? 'creator-config-collapsed' : ''}`}
-      >
-        <WorkbenchRail
-          mode={mode}
-          projectId={searchParams.get('projectId')}
-          onChangeMode={changeMode}
-          task={mode === 'commerce' ? task : undefined}
-          onChangeTask={changeTask}
-        />
-        <WorkbenchHeader
-          projectId={searchParams.get('projectId')}
-          collectionTools={
-            <>
-              <CreationDraftStatus
-                status={draft.status}
-                error={draft.error}
-                onRetry={draft.retry}
-                onClear={clearDraft}
-                disabled={isGenerating || isSubmitting}
-              />
-              <CreationLibraryTools
-                config={currentPreset()}
-                prompt={mode === 'general' ? prompt : requirements}
-                disabled={isGenerating || isSubmitting}
-                onApply={applyCollection}
-                onUndo={collectionUndo ? undoCollection : undefined}
-              />
-            </>
-          }
-          mode={mode}
-          task={task}
-          panelOpen={!configCollapsed}
-          jumpToSettings={mode === 'commerce' && !creatorLayout.desktop}
-          commerceView={
-            mode === 'commerce'
-              ? {
-                  view: commerceView,
-                  resultLabel: hasResults ? '生成结果' : '效果示例',
-                  onChange: showCommerceView,
-                }
-              : undefined
-          }
-          historyOpen={historyOpen}
-          onShowDetails={openDetails}
-          onToggleHistory={() => setHistoryOpen((open) => !open)}
-          onTogglePanel={() => setConfigCollapsed((collapsed) => !collapsed)}
-        />
-        <CreatorSidebar
-          settingsRef={settingsRef}
-          onApplyExample={applyCreationExample}
-          recipeTitle={recipe?.title}
-          templateBlockedReason={templateBlockedReason}
-          referenceRequired={inspirationTemplate?.requiresReference}
-          draftStatus={draft.status}
-          draftError={draft.error}
-          onRetryDraft={draft.retry}
-          templateNotice={
-            mode === 'general' ? (
-              <>
-                <InspirationHandoffStatus handoff={inspiration} />
-                {inspirationTemplate && (
-                  <InspirationTemplateNotice
-                    template={inspirationTemplate}
-                    referenceCount={referenceFiles.length}
-                    onDismiss={() => setInspirationTemplate(null)}
-                  />
-                )}
-              </>
-            ) : undefined
-          }
-          mode={mode}
-          configCollapsed={configCollapsed}
-          onToggleConfig={() => setConfigCollapsed((collapsed) => !collapsed)}
-          configSide={creatorLayout.side}
-          onSetConfigSide={creatorLayout.setSide}
-          onResetLayout={creatorLayout.reset}
-          task={task}
-          title={title}
-          requirementsPlaceholder={requirementsPlaceholder}
-          productFiles={productFiles}
-          referenceFiles={referenceFiles}
-          prompt={prompt}
-          requirements={requirements}
-          platform={platform}
-          outputLanguage={outputLanguage}
-          style={style}
-          referenceStrength={referenceStrength}
-          moduleMode={moduleMode}
-          moduleCounts={activeModuleCounts}
-          recreateStrength={recreateStrength}
-          enhancements={enhancements}
-          count={count}
-          model={model}
-          aspectRatio={aspectRatio}
-          resolution={resolution}
-          expectedCount={expectedCount}
-          aiEnabled={aiEnabled}
-          promptEnhanceEnabled={promptEnhanceEnabled}
-          promptVision={promptVision}
-          imageEndpoints={imageEndpoints}
-          modelsLoading={modelsLoading}
-          modelsError={modelsError}
-          onReloadModels={reloadModels}
-          endpointId={endpointId}
-          onSetEndpoint={selectEndpoint}
-          notice={notice}
-          isSubmitting={isSubmitting}
-          isGenerating={isGenerating}
-          generationStatus={generationTask?.status ?? null}
-          onSetProductFiles={(files) => {
-            currentImages.current = { ...currentImages.current, productFiles: files }
-            setProductFiles(files)
-          }}
-          onSetReferenceFiles={(files) => {
-            currentImages.current = { ...currentImages.current, referenceFiles: files }
-            setReferenceFiles(files)
-          }}
-          onSetPrompt={setPrompt}
-          onSetRequirements={setRequirements}
-          onSetPlatform={setPlatform}
-          onSetOutputLanguage={setOutputLanguage}
-          onSetStyle={setStyle}
-          onSetReferenceStrength={setReferenceStrength}
-          onSetModuleMode={setModuleMode}
-          onSetModuleCounts={(nextCounts) =>
-            setModuleCounts((prev) => {
-              // nextCounts 只含当前任务的模块：保留另一任务已选的模块，再覆盖当前任务的部分
-              const otherTasks = Object.fromEntries(
-                Object.entries(prev).filter(
-                  ([key]) => !currentModuleKeys.some((moduleKey) => moduleKey === key),
-                ),
-              )
-              return { ...otherTasks, ...nextCounts }
-            })
-          }
-          onSetRecreateStrength={setRecreateStrength}
-          onSetEnhancements={setEnhancements}
-          onSetCount={setCount}
-          onSetModel={setModel}
-          onSetAspectRatio={setAspectRatio}
-          onSetResolution={setResolution}
-          onCloseSheet={() => setPanelOpen(false)}
-          onSubmit={() => createGenerationTask()}
-          onConfirmCost={recipe ? createGenerationTask : undefined}
-          creditHelp={
-            mode === 'general' || recipe
-              ? { href: creditHelpHref(pathname, searchParams), saveDraft: draft.flush }
-              : undefined
-          }
-        />
-        <ResultWorkspace
-          starter={
-            <CreationStarter
-              mode={mode}
-              task={task}
-              projectId={searchParams.get('projectId')}
-              recipePreview={recipe}
-              canApply={!(mode === 'general' ? prompt : requirements).trim()}
+    <WorkbenchFrame
+      mode={mode}
+      task={task}
+      side={creatorLayout.side}
+      collapsed={configCollapsed}
+      sheetOpen={panelOpen}
+      recipeId={recipe?.id}
+      projectId={searchParams.get('projectId')}
+      onChangeMode={changeMode}
+      onChangeTask={changeTask}
+      onNewCreation={(href) => void navigateTool('general', href, true)}
+      collectionTools={
+        draft.ready && (
+          <>
+            <CreationDraftStatus
+              status={draft.status}
+              error={draft.error}
+              onRetry={draft.retry}
+              onClear={clearDraft}
               disabled={isGenerating || isSubmitting}
-              onOpenRecipe={(href) => void navigateTool('commerce', href)}
-              onApply={applyCreationExample}
             />
-          }
-          mode={mode}
-          task={task}
-          aspectRatio={aspectRatio}
-          resolution={resolution}
-          expectedCount={expectedCount}
-          generatingCount={submittedCount}
-          resultHistory={resultHistory}
-          activeResultIndex={activeResultIndex}
-          activeResult={activeResult}
-          generationTask={generationTask}
-          isGenerating={isGenerating}
-          isSubmitting={isSubmitting}
-          historyOpen={historyOpen}
-          historyTask={historyTask}
-          loadingHistoryConfigId={loadingConfigId}
-          onToggleHistory={() => setHistoryOpen((open) => !open)}
-          onSelectHistory={(nextTask) => {
-            setHistoryTask(nextTask)
-            setHistoryOpen(false)
-            showCommerceView('results', true)
-          }}
-          onExitHistoryView={() => setHistoryTask(null)}
-          onLoadHistoryConfig={(record) => void loadHistoryConfig(record)}
-          onRegenerateFromHistory={(record) => void regenerateFromHistory(record)}
-          onDeleteHistoryTask={deleteHistoryTask}
-          onUseImageAsReference={(path, source) => void insertResultAsReference(path, source)}
-          isRegeneratingHistory={loadingConfigId !== null}
-          onSetActiveResultIndex={setActiveResultIndex}
-          onRegenerate={requestRegenerate}
-          onRedoImage={submitImageRedo}
-          isRecipe={Boolean(recipe)}
-        />
-      </section>
+            <CreationLibraryTools
+              config={currentPreset()}
+              prompt={mode === 'general' ? prompt : requirements}
+              disabled={isGenerating || isSubmitting}
+              onApply={applyCollection}
+              onUndo={collectionUndo ? undoCollection : undefined}
+            />
+          </>
+        )
+      }
+      panelOpen={!configCollapsed}
+      jumpToSettings={!creatorLayout.desktop}
+      mobileView={{
+        view: mobileView,
+        resultLabel: mode === 'commerce' && !hasResults ? '效果示例' : '生成结果',
+        onChange: showMobileView,
+      }}
+      historyOpen={historyOpen}
+      onShowDetails={draft.ready ? openDetails : undefined}
+      onToggleHistory={draft.ready ? () => setHistoryOpen((open) => !open) : undefined}
+      onTogglePanel={draft.ready ? () => setConfigCollapsed((collapsed) => !collapsed) : undefined}
+    >
+      {draft.ready ? (
+        <>
+          <CreatorSidebar
+            onApplyExample={applyCreationExample}
+            recipeTitle={recipe?.title}
+            templateBlockedReason={templateBlockedReason}
+            referenceRequired={inspirationTemplate?.requiresReference}
+            draftStatus={draft.status}
+            draftError={draft.error}
+            onRetryDraft={draft.retry}
+            templateNotice={
+              mode === 'general' ? (
+                <>
+                  <InspirationHandoffStatus handoff={inspiration} />
+                  {inspirationTemplate && (
+                    <InspirationTemplateNotice
+                      template={inspirationTemplate}
+                      referenceCount={referenceFiles.length}
+                      onDismiss={() => setInspirationTemplate(null)}
+                    />
+                  )}
+                </>
+              ) : undefined
+            }
+            mode={mode}
+            configCollapsed={configCollapsed}
+            onToggleConfig={() => setConfigCollapsed((collapsed) => !collapsed)}
+            configSide={creatorLayout.side}
+            onSetConfigSide={creatorLayout.setSide}
+            onResetLayout={creatorLayout.reset}
+            task={task}
+            title={title}
+            requirementsPlaceholder={requirementsPlaceholder}
+            productFiles={productFiles}
+            referenceFiles={referenceFiles}
+            prompt={prompt}
+            requirements={requirements}
+            platform={platform}
+            outputLanguage={outputLanguage}
+            style={style}
+            referenceStrength={referenceStrength}
+            moduleMode={moduleMode}
+            moduleCounts={activeModuleCounts}
+            recreateStrength={recreateStrength}
+            enhancements={enhancements}
+            model={model}
+            aspectRatio={aspectRatio}
+            resolution={resolution}
+            expectedCount={expectedCount}
+            aiEnabled={aiEnabled}
+            promptEnhanceEnabled={promptEnhanceEnabled}
+            promptVision={promptVision}
+            imageEndpoints={imageEndpoints}
+            modelsLoading={modelsLoading}
+            modelsError={modelsError}
+            onReloadModels={reloadModels}
+            endpointId={endpointId}
+            onSetEndpoint={selectEndpoint}
+            notice={notice}
+            isSubmitting={isSubmitting}
+            isGenerating={isGenerating}
+            generationStatus={generationTask?.status ?? null}
+            hasDeliveredImages={Boolean(generationTask?.resultImages?.length)}
+            onSetProductFiles={(files) => {
+              currentImages.current = { ...currentImages.current, productFiles: files }
+              setProductFiles(files)
+            }}
+            onSetReferenceFiles={(files) => {
+              currentImages.current = { ...currentImages.current, referenceFiles: files }
+              setReferenceFiles(files)
+            }}
+            onSetPrompt={setPrompt}
+            onSetRequirements={setRequirements}
+            onSetPlatform={setPlatform}
+            onSetOutputLanguage={setOutputLanguage}
+            onSetStyle={setStyle}
+            onSetReferenceStrength={setReferenceStrength}
+            onSetModuleMode={setModuleMode}
+            onSetModuleCounts={(nextCounts) =>
+              setModuleCounts((prev) => {
+                // nextCounts 只含当前任务的模块：保留另一任务已选的模块，再覆盖当前任务的部分
+                const otherTasks = Object.fromEntries(
+                  Object.entries(prev).filter(
+                    ([key]) => !currentModuleKeys.some((moduleKey) => moduleKey === key),
+                  ),
+                )
+                return { ...otherTasks, ...nextCounts }
+              })
+            }
+            onSetRecreateStrength={setRecreateStrength}
+            onSetEnhancements={setEnhancements}
+            onSetCount={setCount}
+            onSetAspectRatio={setAspectRatio}
+            onSetResolution={setResolution}
+            onCloseSheet={() => setPanelOpen(false)}
+            onSubmit={() => createGenerationTask()}
+            onConfirmCost={recipe ? createGenerationTask : undefined}
+            creditHelp={
+              mode === 'general' || recipe
+                ? { href: creditHelpHref(pathname, searchParams), saveDraft: draft.flush }
+                : undefined
+            }
+          />
+          <ResultWorkspace
+            starter={
+              <CreationStarter
+                mode={mode}
+                task={task}
+                projectId={searchParams.get('projectId')}
+                recipePreview={recipe}
+                canApply={!(mode === 'general' ? prompt : requirements).trim()}
+                disabled={isGenerating || isSubmitting}
+                onOpenRecipe={(href) => void navigateTool('commerce', href)}
+                onApply={applyCreationExample}
+              />
+            }
+            mode={mode}
+            task={task}
+            aspectRatio={aspectRatio}
+            resolution={resolution}
+            expectedCount={expectedCount}
+            generatingCount={submittedCount}
+            resultHistory={resultHistory}
+            activeResultIndex={activeResultIndex}
+            activeResult={activeResult}
+            generationTask={generationTask}
+            isGenerating={isGenerating}
+            isSubmitting={isSubmitting}
+            historyOpen={historyOpen}
+            historyTask={historyTask}
+            loadingHistoryConfigId={loadingConfigId}
+            onToggleHistory={() => setHistoryOpen((open) => !open)}
+            onSelectHistory={(nextTask) => {
+              setHistoryTask(nextTask)
+              setHistoryOpen(false)
+              showMobileView('results', true)
+            }}
+            onExitHistoryView={() => setHistoryTask(null)}
+            onLoadHistoryConfig={(record) => void loadHistoryConfig(record)}
+            onRegenerateFromHistory={(record) => void regenerateFromHistory(record)}
+            onDeleteHistoryTask={deleteHistoryTask}
+            onUseImageAsReference={(path, source) => void insertResultAsReference(path, source)}
+            isRegeneratingHistory={loadingConfigId !== null}
+            onSetActiveResultIndex={setActiveResultIndex}
+            onRegenerate={requestRegenerate}
+            onRedoImage={submitImageRedo}
+            isRecipe={Boolean(recipe)}
+          />
+        </>
+      ) : (
+        <WorkbenchLoadingPanels />
+      )}
 
       {detailsOpen && (
         <InfoDialog title="当前创作参数" subtitle="提交生成时将使用这些设置" onClose={closeDetails}>
@@ -885,6 +839,6 @@ function StandardWorkbench({
           onConfirm={confirmGeneration}
         />
       )}
-    </main>
+    </WorkbenchFrame>
   )
 }

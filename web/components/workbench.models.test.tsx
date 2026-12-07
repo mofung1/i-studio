@@ -120,7 +120,7 @@ afterEach(async () => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
-const modelTrigger = () => container.querySelector<HTMLButtonElement>('[aria-label="模型选择"]')!
+const modelTrigger = () => container.querySelector<HTMLButtonElement>('[aria-label="生成模型"]')!
 async function waitForQuote() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(150)
@@ -585,21 +585,25 @@ it.each(commerceTrioCases)(
     expect(container.querySelector('.recipe-settings-summary')).toBeNull()
     expect(container.textContent).not.toContain('更多设置')
     expect(container.querySelector('[aria-label="图片模块模式"]')).not.toBeNull()
+    expect(container.querySelector('.generation-quantity')?.textContent).toBe('1 张智能选择')
     expect(container.querySelector('.generate-meta')?.textContent).toContain('预计产出 1 张')
     await dropProduct('ordinary-product.png')
     await saveRequirements('普通草稿有独立的拍摄要求')
     await openStudio(trio)
     expect(requirements().value).not.toBe('普通草稿有独立的拍摄要求')
     expect(container.querySelector('.uploaded-thumb')).toBeNull()
+    expect(container.querySelector('.generation-quantity')?.textContent).toBe('3 张图种合计')
     expect(container.querySelector('.generate-meta')?.textContent).toContain('预计产出 3 张')
     await dropProduct('trio-product.png')
     const settings = requirements().closest('details')
-    const modulePicker = container.querySelector('.module-picker')
+    const modulePicker = container.querySelector('[aria-label="图种与张数"]')
     expect(modulePicker).not.toBeNull()
     if (task === 'product-main') {
       expect(settings).toBeNull()
       expect(modulePicker?.closest('details')).toBeNull()
     } else {
+      expect(settings).not.toBeNull()
+      expect(modulePicker?.closest('details')).toBe(settings)
       expect(settings?.open).toBe(false)
       const summary = settings!.querySelector('summary')!
       expect(summary.textContent).toContain('调整套图设置')
@@ -729,9 +733,9 @@ it('keeps an existing draft and parameters instead of offering an overwrite shor
   )
   expect(container.querySelector('.creation-example-list')).toBeNull()
   expect(container.querySelector('.prompt-mobile-examples-trigger')).toBeNull()
-  expect(container.querySelector('[aria-label="图片参数配置"]')?.textContent).toContain(
-    '3:4 · 1K · 2 张',
-  )
+  expect(container.querySelector('[aria-label="尺寸比例"]')?.textContent).toBe('3:4')
+  expect(container.querySelector('[aria-label="清晰度"]')?.textContent).toBe('1K')
+  expect(container.querySelector('[aria-label="生成数量"]')?.textContent).toBe('2 张')
 })
 
 it('reloads enabled models after an empty list and recalculates cost for the selected model', async () => {

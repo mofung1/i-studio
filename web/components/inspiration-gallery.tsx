@@ -3,16 +3,26 @@
 import { DialogActions } from '@/components/dialog-actions'
 import {
   ArrowUpRight,
+  BookOpen,
   Check,
   ChevronRight,
   Copy,
   Image as ImageIcon,
+  Maximize2,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 
 import { apiBaseUrl } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
@@ -22,6 +32,9 @@ import {
   type InspirationTemplate,
 } from '@/lib/inspiration-handoff'
 import { InfoDialog } from './info-dialog'
+import { LibrarySelect } from './library-controls'
+import { useLibraryPreview } from './assets/use-library-preview'
+import layout from './assets/library-layout.module.css'
 import { arrangeInspirationRows, inspirationRowGap } from './inspiration-rows'
 import { SavePersonalPrompt } from './save-personal-prompt'
 import { useInspirationLoadMore } from './workbench/use-inspiration-load-more'
@@ -34,6 +47,8 @@ interface InspirationGalleryProps {
 interface InspirationCardProps extends InspirationGalleryProps {
   item: InspirationPrompt
   copied: boolean
+  showCategory: boolean
+  selected?: boolean
   onInspect: (item: InspirationPrompt) => void
   onCopy: (item: InspirationPrompt) => void
 }
@@ -103,24 +118,42 @@ function promptSeed(item: InspirationPrompt) {
   }
 }
 
-function InspirationCard({ item, copied, onInspect, onCopy, onUsePrompt }: InspirationCardProps) {
+function InspirationCard({
+  item,
+  copied,
+  showCategory,
+  selected,
+  onInspect,
+  onCopy,
+  onUsePrompt,
+}: InspirationCardProps) {
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-selected={selected || undefined}>
       <button
         type="button"
         className={styles.cardTrigger}
         aria-label={`查看${item.title}的提示词`}
-        aria-haspopup="dialog"
+        aria-pressed={selected}
+        aria-haspopup={selected === undefined ? 'dialog' : undefined}
         onClick={() => onInspect(item)}
       >
         <span className={styles.cover}>
           <InspirationImage item={item} />
         </span>
         <span className={styles.cardCaption}>
-          <span className={styles.cardTitle} title={item.title}>
-            {item.title}
+          <span className={styles.cardInfo}>
+            <span className={styles.cardTitle} title={item.title}>
+              {item.title}
+            </span>
+            {showCategory && item.category && (
+              <span className={styles.cardCategory}>{item.category}</span>
+            )}
           </span>
-          <ChevronRight size={14} aria-hidden="true" />
+          {selected ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={14} aria-hidden="true" />
+          )}
         </span>
       </button>
       <div className={styles.cardActions} role="group" aria-label={`${item.title}的快捷操作`}>
@@ -164,7 +197,50 @@ function CategoryChip({
   )
 }
 
-export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
+function PromptDetail({
+  item,
+  error,
+  copyAction,
+}: {
+  item: InspirationPrompt
+  error?: string
+  copyAction?: ReactNode
+}) {
+  return (
+    <>
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {item.requiresReference && (
+        <p className={styles.referenceTag}>
+          <ImageIcon size={14} aria-hidden="true" />
+          此模板需要参考图，请按说明准备自己的素材。
+        </p>
+      )}
+      {item.instructions && (
+        <p className={styles.detailInstructions}>使用说明：{item.instructions}</p>
+      )}
+      <div className={styles.promptContent}>
+        <div className={styles.promptHead}>
+          <h3 className={styles.detailLabel}>提示词</h3>
+          {copyAction}
+        </div>
+        <p className={styles.detailPrompt}>{item.prompt}</p>
+      </div>
+    </>
+  )
+}
+
+export function InspirationGallery({
+  onUsePrompt,
+  pageActions,
+}: InspirationGalleryProps & { pageActions?: ReactNode }) {
+  const wideViewport = useLibraryPreview()
+  const isPage = pageActions != null
+  const sidePreview = isPage && wideViewport
+  const GalleryRoot = isPage ? 'main' : 'div'
   const {
     prompts,
     categories,
@@ -188,9 +264,12 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
     reloadCategories,
   } = useInspirationPrompts()
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [activePromptId, setActivePromptId] = useState<string | null>(null)
   const [selectedPrompt, setSelectedPrompt] = useState<InspirationPrompt | null>(null)
-  const [copyError, setCopyError] = useState('')
-  const resultsRef = useRef<HTMLElement>(null)
+  const [copyError, setCopyError] = useState<{ id: string; message: string } | null>(null)
+  const activePrompt = prompts.find((item) => item.id === activePromptId) ?? prompts[0]
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const sideDetailsRef = useRef<HTMLDivElement>(null)
   const [resultsWidth, setResultsWidth] = useState(0)
   const copiedTimer = useRef<number | undefined>(undefined)
   const active = useRef(true)
@@ -204,6 +283,7 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
 
   const hasFilters = Boolean(category || searchInput || query)
   useLayoutEffect(() => {
+    if (isPage) return
     const results = resultsRef.current
     if (!results) return
     const measure = () => setResultsWidth(results.clientWidth)
@@ -212,7 +292,13 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
     const observer = new ResizeObserver(measure)
     observer.observe(results)
     return () => observer.disconnect()
-  }, [])
+  }, [isPage])
+  useLayoutEffect(() => {
+    if (sideDetailsRef.current) sideDetailsRef.current.scrollTop = 0
+  }, [activePrompt?.id])
+  useLayoutEffect(() => {
+    if (isPage && resultsRef.current) resultsRef.current.scrollTop = 0
+  }, [isPage, category, query])
   const rows = useMemo(
     () => (resultsWidth > 0 ? arrangeInspirationRows(prompts, resultsWidth) : null),
     [prompts, resultsWidth],
@@ -228,7 +314,7 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
   )
 
   async function copyPrompt(item: InspirationPrompt, showDetailsOnFailure = false) {
-    setCopyError('')
+    setCopyError(null)
     try {
       await copyText(item.prompt)
       if (!active.current) return
@@ -237,13 +323,31 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
       copiedTimer.current = window.setTimeout(() => setCopiedId(null), 2000)
     } catch {
       if (!active.current) return
-      setCopyError('浏览器未允许复制，可选中下方提示词后手动复制。')
-      if (showDetailsOnFailure) setSelectedPrompt((current) => current ?? item)
+      setCopyError({ id: item.id, message: '浏览器未允许复制，可选中下方提示词后手动复制。' })
+      if (showDetailsOnFailure) {
+        if (sidePreview) setActivePromptId(item.id)
+        else setSelectedPrompt((current) => current ?? item)
+      }
     }
   }
   function inspect(item: InspirationPrompt) {
-    setCopyError('')
-    setSelectedPrompt(item)
+    setCopyError(null)
+    if (sidePreview) setActivePromptId(item.id)
+    else setSelectedPrompt(item)
+  }
+  function renderCopyButton(item: InspirationPrompt, concise = false) {
+    const copied = copiedId === item.id
+    const Icon = copied ? Check : Copy
+    return (
+      <button
+        type="button"
+        className={concise ? styles.panelCopy : 'studio-secondary'}
+        onClick={() => void copyPrompt(item)}
+      >
+        <Icon size={15} aria-hidden="true" />
+        {copied ? '已复制' : concise ? '复制' : '复制提示词'}
+      </button>
+    )
   }
   function renderCard(item: InspirationPrompt) {
     return (
@@ -251,6 +355,8 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
         key={item.id}
         item={item}
         copied={copiedId === item.id}
+        showCategory={isPage}
+        selected={sidePreview ? activePrompt?.id === item.id : undefined}
         onInspect={inspect}
         onCopy={(prompt) => void copyPrompt(prompt, true)}
         onUsePrompt={onUsePrompt}
@@ -259,11 +365,13 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
   }
 
   return (
-    <div className={styles.gallery}>
+    <GalleryRoot
+      className={`${styles.gallery}${isPage ? ` ${styles.pageGallery} ${layout.page}` : ''}`}
+    >
       <span className="sr-only" role="status">
         {!selectedPrompt && copiedId ? '提示词已复制' : ''}
       </span>
-      <header className={styles.intro}>
+      <header className={isPage ? `${layout.toolbar} ${styles.pageToolbar}` : styles.intro}>
         {onUsePrompt && <h2 className={styles.title}>选择灵感模板</h2>}
         <div className={styles.search} role="search">
           <Search size={18} aria-hidden="true" />
@@ -285,148 +393,264 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
             </button>
           )}
         </div>
+        {isPage && (
+          <LibrarySelect
+            label="按分类筛选"
+            value={category ? `category:${category}` : 'all'}
+            options={[
+              ['all', '全部分类'],
+              ...categories.map((item) => [`category:${item.category}`, item.category] as const),
+            ]}
+            onChange={(value) =>
+              changeCategory(value === 'all' ? '' : value.slice('category:'.length))
+            }
+          />
+        )}
+        {pageActions}
       </header>
 
-      <div className={styles.filters}>
-        <div className={styles.categoryRail} role="group" aria-label="按分类筛选">
-          <CategoryChip
-            name=""
-            count={categoriesLoading || categoriesError ? undefined : allTotal}
-            selected={category === ''}
-            onSelect={changeCategory}
-          />
-          {categories.map((item) => (
-            <CategoryChip
-              key={item.category}
-              name={item.category}
-              count={item.count}
-              selected={category === item.category}
-              onSelect={changeCategory}
-            />
-          ))}
-        </div>
-        {categoriesLoading && !categories.length && (
-          <span className={styles.categoryHelp} role="status">
-            正在加载分类…
-          </span>
-        )}
-        {categoriesError && (
-          <div className={styles.categoryError} role="alert">
-            <span>{categoriesError}</span>
-            <button type="button" onClick={reloadCategories}>
-              重试分类
-            </button>
-          </div>
-        )}
-      </div>
-
-      <section
-        ref={resultsRef}
-        className={styles.results}
-        aria-label="灵感作品"
-        aria-busy={isLoading}
-      >
-        <div className={styles.resultsHead}>
-          <div>
-            <h2 className={styles.resultTitle}>{category || '全部灵感'}</h2>
-            <span className={styles.resultCount}>
-              {isLoading && !prompts.length ? '正在查找模板…' : `${total} 个模板`}
-              {query ? ` · 搜索“${query}”` : ''}
+      {(!isPage || categoriesError || (categoriesLoading && !categories.length)) && (
+        <div className={styles.filters}>
+          {!isPage && (
+            <div className={styles.categoryRail} role="group" aria-label="按分类筛选">
+              <CategoryChip
+                name=""
+                count={categoriesLoading || categoriesError ? undefined : allTotal}
+                selected={category === ''}
+                onSelect={changeCategory}
+              />
+              {categories.map((item) => (
+                <CategoryChip
+                  key={item.category}
+                  name={item.category}
+                  count={item.count}
+                  selected={category === item.category}
+                  onSelect={changeCategory}
+                />
+              ))}
+            </div>
+          )}
+          {categoriesLoading && !categories.length && (
+            <span className={styles.categoryHelp} role="status">
+              正在加载分类…
             </span>
-          </div>
-          {hasFilters && (
-            <button type="button" className={styles.reset} onClick={resetFilters}>
-              重置筛选
-            </button>
+          )}
+          {categoriesError && (
+            <div className={styles.categoryError} role="alert">
+              <span>{categoriesError}</span>
+              <button type="button" onClick={reloadCategories}>
+                重试分类
+              </button>
+            </div>
           )}
         </div>
-        {error && (
-          <div className={styles.state} role="alert">
-            <ImageIcon className={styles.stateIcon} size={28} aria-hidden="true" />
-            <p>{error}</p>
-            <button type="button" className={styles.stateAction} onClick={reload}>
-              <RefreshCw size={15} aria-hidden="true" />
-              重新加载
-            </button>
+      )}
+
+      <div
+        className={
+          isPage ? `${layout.workspace}${sidePreview ? ` ${layout.split}` : ''}` : undefined
+        }
+      >
+        <section
+          className={isPage ? layout.panel : styles.results}
+          aria-labelledby="inspiration-list-title"
+          aria-busy={isLoading}
+        >
+          <div className={isPage ? layout.panelHead : styles.resultsHead}>
+            <h2
+              className={isPage ? layout.heading : styles.resultTitle}
+              id="inspiration-list-title"
+            >
+              {isPage && (
+                <span className={layout.headingIcon}>
+                  <BookOpen size={15} aria-hidden="true" />
+                </span>
+              )}
+              {category || '全部灵感'}
+            </h2>
+            <div className={layout.controls}>
+              <span className={styles.resultCount}>
+                {isLoading && !prompts.length ? '正在查找模板…' : `${total} 个模板`}
+                {query ? ` / 搜索“${query}”` : ''}
+              </span>
+              {hasFilters && (
+                <button type="button" className={styles.reset} onClick={resetFilters}>
+                  重置筛选
+                </button>
+              )}
+            </div>
           </div>
-        )}
-        {!prompts.length && !isLoading && !error && (
-          <div className={styles.state}>
-            <ImageIcon className={styles.stateIcon} size={30} aria-hidden="true" />
-            <p>
-              {query
-                ? `没有匹配“${query}”的模板${category ? `，当前分类为“${category}”` : ''}。`
-                : category
-                  ? `“${category}”分类暂无公开模板。`
-                  : '灵感库还没有公开模板。'}
-            </p>
-            {hasFilters ? (
-              <button type="button" className={styles.stateAction} onClick={resetFilters}>
-                查看全部灵感
-              </button>
-            ) : (
-              <Link className={styles.stateAction} href="/studio?mode=general">
-                开始创作
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
+          <div
+            ref={resultsRef}
+            className={isPage ? layout.scroll : undefined}
+            id={isPage ? 'inspiration-records' : undefined}
+            role={isPage ? 'region' : undefined}
+            aria-label={isPage ? '灵感作品' : undefined}
+            tabIndex={isPage ? 0 : undefined}
+          >
+            {error && (
+              <div className={styles.state} role="alert">
+                <ImageIcon className={styles.stateIcon} size={28} aria-hidden="true" />
+                <p>{error}</p>
+                <button type="button" className={styles.stateAction} onClick={reload}>
+                  <RefreshCw size={15} aria-hidden="true" />
+                  重新加载
+                </button>
+              </div>
+            )}
+            {!prompts.length && !isLoading && !error && (
+              <div className={styles.state}>
+                <ImageIcon className={styles.stateIcon} size={30} aria-hidden="true" />
+                <p>
+                  {query
+                    ? `没有匹配“${query}”的模板${category ? `，当前分类为“${category}”` : ''}。`
+                    : category
+                      ? `“${category}”分类暂无公开模板。`
+                      : '灵感库还没有公开模板。'}
+                </p>
+                {hasFilters ? (
+                  <button type="button" className={styles.stateAction} onClick={resetFilters}>
+                    查看全部灵感
+                  </button>
+                ) : (
+                  <Link className={styles.stateAction} href="/studio?mode=general">
+                    开始创作
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            )}
+            {rows
+              ? rows.map((row) => (
+                  <div
+                    key={row.items[0]!.id}
+                    className={styles.galleryRow}
+                    style={
+                      {
+                        gridTemplateColumns: row.widths.map((width) => `${width}px`).join(' '),
+                        '--cover-height': `${row.height}px`,
+                        '--row-gap': `${inspirationRowGap(resultsWidth)}px`,
+                      } as CSSProperties
+                    }
+                  >
+                    {row.items.map(renderCard)}
+                  </div>
+                ))
+              : prompts.length > 0 && <div className={styles.grid}>{prompts.map(renderCard)}</div>}
+            {isLoading && !prompts.length && (
+              <div className={styles.grid} role="status" aria-label="正在加载灵感">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div
+                    className={`${styles.card} ${styles.skeleton}`}
+                    key={index}
+                    aria-hidden="true"
+                  >
+                    <span className={styles.cover} />
+                    <div className={styles.cardCaption}>
+                      <span className={styles.skeletonLine} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {loadMoreError && (
+              <p className={styles.categoryError} role="alert">
+                {loadMoreError}
+              </p>
+            )}
+            {hasMore && (
+              <div ref={loadMoreRef} className={styles.loadMore}>
+                <button
+                  type="button"
+                  className={styles.stateAction}
+                  disabled={isLoading}
+                  onClick={loadMore}
+                >
+                  {isLoading ? '正在加载…' : loadMoreError ? '重试加载' : '加载更多'}
+                </button>
+                <span className={styles.resultCount}>
+                  已显示 {prompts.length} / {total} 个模板
+                </span>
+              </div>
+            )}
+            {!hasMore && prompts.length > 0 && !isLoading && (
+              <p className={styles.endNote}>
+                {prompts.length === total ? '已展示全部' : '本次已展示'} {prompts.length} 个模板
+              </p>
             )}
           </div>
-        )}
-        {rows
-          ? rows.map((row) => (
-              <div
-                key={row.items[0]!.id}
-                className={styles.galleryRow}
-                style={
-                  {
-                    gridTemplateColumns: row.widths.map((width) => `${width}px`).join(' '),
-                    '--cover-height': `${row.height}px`,
-                    '--row-gap': `${inspirationRowGap(resultsWidth)}px`,
-                  } as CSSProperties
-                }
-              >
-                {row.items.map(renderCard)}
-              </div>
-            ))
-          : prompts.length > 0 && <div className={styles.grid}>{prompts.map(renderCard)}</div>}
-        {isLoading && !prompts.length && (
-          <div className={styles.grid} role="status" aria-label="正在加载灵感">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div className={`${styles.card} ${styles.skeleton}`} key={index} aria-hidden="true">
-                <span className={styles.cover} />
-                <div className={styles.cardCaption}>
-                  <span className={styles.skeletonLine} />
+        </section>
+        {sidePreview && (
+          <aside className={layout.panel} aria-labelledby="inspiration-preview-title">
+            <div className={layout.panelHead}>
+              <h2 className={layout.heading} id="inspiration-preview-title">
+                <span className={layout.headingIcon}>
+                  <ImageIcon size={15} aria-hidden="true" />
+                </span>
+                灵感详情
+              </h2>
+              {activePrompt && (
+                <div className={layout.controls}>
+                  {activePrompt.category && (
+                    <span className={styles.panelCategory}>{activePrompt.category}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="library-command"
+                    aria-label="打开完整灵感详情"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setCopyError(null)
+                      setSelectedPrompt(activePrompt)
+                    }}
+                  >
+                    <Maximize2 size={14} aria-hidden="true" />
+                  </button>
                 </div>
+              )}
+            </div>
+            {activePrompt ? (
+              <>
+                <div
+                  ref={sideDetailsRef}
+                  className={`${layout.detail} ${layout.scroll} ${styles.panelDetail}`}
+                  role="region"
+                  aria-label="灵感提示词内容"
+                  tabIndex={0}
+                >
+                  <div className={styles.panelArtwork}>
+                    <InspirationImage key={activePrompt.id} item={activePrompt} />
+                  </div>
+                  <div>
+                    <h3 className={styles.panelTitle}>{activePrompt.title}</h3>
+                    {activePrompt.source && (
+                      <p className={styles.resultCount}>{activePrompt.source}</p>
+                    )}
+                  </div>
+                  <PromptDetail
+                    item={activePrompt}
+                    error={copyError?.id === activePrompt.id ? copyError.message : undefined}
+                    copyAction={renderCopyButton(activePrompt, true)}
+                  />
+                </div>
+                <div className={layout.actions}>
+                  <SavePersonalPrompt key={activePrompt.id} seed={promptSeed(activePrompt)} />
+                  <UseTemplate
+                    item={activePrompt}
+                    onUsePrompt={onUsePrompt}
+                    className={`studio-primary ${layout.primaryAction}`}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className={layout.empty}>
+                <ImageIcon size={24} aria-hidden="true" />
+                <p>{isLoading ? '正在加载灵感…' : '暂无可预览的灵感'}</p>
               </div>
-            ))}
-          </div>
+            )}
+          </aside>
         )}
-        {loadMoreError && (
-          <p className={styles.categoryError} role="alert">
-            {loadMoreError}
-          </p>
-        )}
-        {hasMore && (
-          <div ref={loadMoreRef} className={styles.loadMore}>
-            <button
-              type="button"
-              className={styles.stateAction}
-              disabled={isLoading}
-              onClick={loadMore}
-            >
-              {isLoading ? '正在加载…' : loadMoreError ? '重试加载' : '加载更多'}
-            </button>
-            <span className={styles.resultCount}>
-              已显示 {prompts.length} / {total} 个模板
-            </span>
-          </div>
-        )}
-        {!hasMore && prompts.length > 0 && !isLoading && (
-          <p className={styles.endNote}>
-            {prompts.length === total ? '已展示全部' : '本次已展示'} {prompts.length} 个模板
-          </p>
-        )}
-      </section>
+      </div>
 
       {selectedPrompt && (
         <InfoDialog
@@ -437,18 +661,7 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
           scrollBody
           footer={
             <DialogActions className={styles.detailActions}>
-              <button
-                type="button"
-                className="studio-secondary"
-                onClick={() => void copyPrompt(selectedPrompt)}
-              >
-                {copiedId === selectedPrompt.id ? (
-                  <Check size={15} aria-hidden="true" />
-                ) : (
-                  <Copy size={15} aria-hidden="true" />
-                )}
-                {copiedId === selectedPrompt.id ? '已复制' : '复制提示词'}
-              </button>
+              {renderCopyButton(selectedPrompt)}
               <SavePersonalPrompt seed={promptSeed(selectedPrompt)} />
               <UseTemplate
                 item={selectedPrompt}
@@ -479,28 +692,14 @@ export function InspirationGallery({ onUsePrompt }: InspirationGalleryProps) {
               <span className="sr-only" role="status">
                 {copiedId === selectedPrompt.id ? '提示词已复制' : ''}
               </span>
-              {copyError && (
-                <p className="settings-error" role="alert">
-                  {copyError}
-                </p>
-              )}
-              {selectedPrompt.requiresReference && (
-                <p className={styles.referenceTag}>
-                  <ImageIcon size={14} aria-hidden="true" />
-                  此模板需要参考图，请按说明准备自己的素材。
-                </p>
-              )}
-              {selectedPrompt.instructions && (
-                <p className={styles.detailInstructions}>使用说明：{selectedPrompt.instructions}</p>
-              )}
-              <div>
-                <h3 className={styles.detailLabel}>提示词</h3>
-                <p className={styles.detailPrompt}>{selectedPrompt.prompt}</p>
-              </div>
+              <PromptDetail
+                item={selectedPrompt}
+                error={copyError?.id === selectedPrompt.id ? copyError.message : undefined}
+              />
             </div>
           </div>
         </InfoDialog>
       )}
-    </div>
+    </GalleryRoot>
   )
 }

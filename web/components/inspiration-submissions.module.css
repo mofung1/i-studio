@@ -1,0 +1,145 @@
+.results {
+  flex: 1;
+}
+
+.limit {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.results :is(:global(.library-feedback), :global(.settings-error)) {
+  margin-block: 0;
+}
+
+.results :global(.settings-error) > button {
+  margin-inline-start: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--library-gap);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.card > :global(.submission-cover) {
+  position: relative;
+  flex: 0 0 auto;
+  max-height: 57dvh;
+  aspect-ratio: 3 / 4;
+  border-radius: 7px;
+}
+
+.card > :global(.submission-cover) > img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
+.cardContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 2px 2px;
+  overflow-wrap: anywhere;
+}
+
+.cardContent > h2,
+.cardContent > p {
+  margin: 0;
+}
+
+.cardContent > h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.cardContent > p {
+  font-size: var(--text-small);
+  line-height: 1.55;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--library-gap);
+}
+
+.cardMeta > small {
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--foreground-2);
+  background: var(--surface-subtle);
+  font-size: var(--text-caption);
+  font-weight: 650;
+}
+
+.status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.card[data-status='pending'] .status {
+  color: var(--favorite-stroke);
+  background: color-mix(in srgb, var(--favorite-fill) 13%, var(--surface));
+}
+
+.card[data-status='approved'] .status {
+  color: #17614b;
+  background: #edf7f1;
+}
+
+:global(html[data-theme='dark']) .card[data-status='approved'] .status {
+  color: #87d6ba;
+  background: #20352f;
+}
+
+.card[data-status='rejected'] .status {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.cardActions {
+  margin-block-start: auto;
+  padding-block-start: 5px;
+}
+
+.results :global(.submission-pagination) {
+  margin-block-start: 12px;
+}
+
+@media (max-width: 1060px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,6 +4,7 @@ import { DialogActions } from '@/components/dialog-actions'
 
 import {
   Archive,
+  ChevronDown,
   Clock3,
   Folder,
   Image as ImageIcon,
@@ -15,23 +16,32 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { downloadProtectedAsset } from '@/components/authenticated-image'
-import { AccountBoundary } from '@/components/account-access'
+import {
+  AssetLibraryActions,
+  type AssetLibraryView,
+} from '@/components/assets/asset-library-navigation'
+import { AssetListCacheContext, type AssetListPage } from '@/components/assets/asset-list-cache'
 import { AssetGrid } from '@/components/assets/asset-grid'
 import { AssetSelectionToolbar } from '@/components/assets/asset-selection-toolbar'
 import { AssetAdvancedFilters } from '@/components/assets/asset-advanced-filters'
 import { AssetProjectDialog } from '@/components/assets/asset-project-dialog'
 import { FavoriteStar } from '@/components/favorite-star'
 import { TaskGrid } from '@/components/assets/task-grid'
-import { AssetPreview } from '@/components/assets/asset-preview'
+import { TaskPreviewPanel, TaskDetails } from '@/components/assets/task-preview'
+import {
+  AssetPreview,
+  AssetPreviewPanel,
+  BatchAssetPreview,
+} from '@/components/assets/asset-preview'
+import layout from '@/components/assets/library-layout.module.css'
+import { useLibraryPreview } from '@/components/assets/use-library-preview'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { InfoDialog } from '@/components/info-dialog'
-import { StudioShell } from '@/components/studio-shell'
 import { LibraryDialog, LibrarySelect } from '@/components/library-controls'
 import { usePromptReverse } from '@/components/prompt-reverse-provider'
-import { FailureNotice } from '@/components/workbench/failure-notice'
 import { ImageLightbox } from '@/components/workbench/image-lightbox'
 import { LazyImageComparison } from '@/components/image-comparison-button'
 import {
@@ -58,6 +68,7 @@ import {
   type LibraryProject,
 } from '@/lib/library'
 import { studioToolUrl } from '@/lib/studio-navigation'
+import styles from './asset-library.module.css'
 
 const toolOptions: Array<[string, string]> = [
   ['all', '全部工具'],
@@ -71,23 +82,14 @@ const toolOptions: Array<[string, string]> = [
 const taskPollInterval = 5000
 const taskBatchSize = 100
 
-export function AssetLibrary({ view }: { view: 'images' | 'tasks' | 'uploads' }) {
-  return (
-    <AccountBoundary
-      section="assets"
-      title="我的资产"
-      description="登录后查看生成作品、上传素材和创作记录，继续管理你的图片。"
-      returnTo={`/assets?view=${view}`}
-    >
-      <AssetLibraryContent view={view} />
-    </AccountBoundary>
-  )
-}
+type AssetContentView = Exclude<AssetLibraryView, 'prompts'>
 
-function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' }) {
+export function AssetLibrary({ view }: { view: AssetContentView }) {
+  const cache = useContext(AssetListCacheContext)?.assets
   const router = useRouter()
   const searchParams = useSearchParams()
   const { openReverse } = usePromptReverse()
+  const showSidePreview = useLibraryPreview()
   const [projects, setProjects] = useState<LibraryProject[]>([])
   const [project, setProject] = useState(searchParams.get('project') || 'all')
   const [favorite, setFavorite] = useState(false)
@@ -104,14 +106,19 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
   const [total, setTotal] = useState(0)
   const [cursor, setCursor] = useState('')
   const [loading, setLoading] = useState(true)
-  const [moreBusy, setMoreBusy] = useState(false)
+  const [listRequest, setListRequest] = useState<'first-page' | 'next-page' | null>(null)
+  const refreshing = listRequest === 'first-page'
+  const loadingMore = listRequest === 'next-page'
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [batchMode, setBatchMode] = useState(false)
+  const [activeAssetId, setActiveAssetId] = useState<string | null>(null)
   const [preview, setPreview] = useState<LibraryAsset | null>(null)
-  const [lightbox, setLightbox] = useState<LibraryAsset | null>(null)
+  const [lightbox, setLightbox] = useState<{ path: string; alt: string; filename: string } | null>(
+    null,
+  )
   const [comparison, setComparison] = useState<{
     candidates: ComparisonImage[]
     initialLeft: string
@@ -119,8 +126,11 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     originalFallbackPaths?: string[]
     projectId?: string
   } | null>(null)
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
-  const detailTask = detailTaskId ? tasks.find((task) => task.id === detailTaskId) : undefined
+  const activeTask = tasks.find((task) => task.id === activeTaskId)
+  const detailTask = tasks.find((task) => task.id === detailTaskId)
+  const activeAsset = assets.find((asset) => asset.id === activeAssetId) ?? assets[0]
   const [editing, setEditing] = useState<LibraryAsset | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
   const [tagsDraft, setTagsDraft] = useState('')
@@ -134,7 +144,10 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     project?: LibraryProject
   } | null>(null)
   const epoch = useRef(0)
+  const listScope = useRef<AbortController | null>(null)
+  const firstPagePending = useRef(false)
   const recordsRef = useRef<HTMLDivElement>(null)
+  const projectMenu = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 250)
@@ -159,9 +172,21 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     setProjects(data.projects)
   }, [])
   const load = useCallback(
-    async (next = '', append = false, signal?: AbortSignal) => {
-      const requestEpoch = append ? epoch.current : ++epoch.current
+    async (next = '') => {
+      const signal = listScope.current?.signal
+      if (!signal || signal.aborted || (next && firstPagePending.current)) return
+      const append = Boolean(next)
+      const requestEpoch = ++epoch.current
       const requestFilter = `${view}:${queryString}`
+      const token = getAccessToken()
+      const cacheRevision = cache?.revision ?? 0
+      firstPagePending.current = !append
+      setListRequest(append ? 'next-page' : 'first-page')
+      const isCurrent = () =>
+        !signal.aborted &&
+        requestEpoch === epoch.current &&
+        requestFilter === currentFilter.current &&
+        token === getAccessToken()
       const params = new URLSearchParams(queryString)
       if (view === 'tasks' && params.get('taskType') === 'general') {
         params.delete('taskType')
@@ -169,18 +194,12 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
       }
       if (next) params.set('cursor', next)
       try {
-        const data = await libraryRequest<{
-          assets?: LibraryAsset[]
-          tasks?: HistoryTask[]
-          total: number
-          nextCursor: string
-        }>(`${view === 'tasks' ? 'generation/tasks' : 'library/assets'}?${params}`, { signal })
-        if (
-          signal?.aborted ||
-          requestEpoch !== epoch.current ||
-          requestFilter !== currentFilter.current
+        const data = await libraryRequest<AssetListPage>(
+          `${view === 'tasks' ? 'generation/tasks' : 'library/assets'}?${params}`,
+          { signal },
         )
-          return
+        if (!isCurrent()) return
+        if (!append) cache?.write(requestFilter, data, cacheRevision)
         setAssets((previous) =>
           append ? mergeLibraryPage(previous, data.assets ?? []) : (data.assets ?? []),
         )
@@ -195,51 +214,54 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
         setCursor(data.nextCursor)
         setError('')
       } catch (reason) {
-        if (
-          !signal?.aborted &&
-          requestEpoch === epoch.current &&
-          requestFilter === currentFilter.current
-        )
+        if (isCurrent()) {
+          if (!append) setCursor('')
           setError(reason instanceof Error ? reason.message : '加载失败')
+        }
       } finally {
-        if (
-          !signal?.aborted &&
-          requestEpoch === epoch.current &&
-          requestFilter === currentFilter.current
-        ) {
+        if (isCurrent()) {
+          firstPagePending.current = false
+          setListRequest(null)
           setLoading(false)
-          setMoreBusy(false)
         }
       }
     },
-    [queryString, view],
+    [cache, queryString, view],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!getAccessToken()) {
       router.replace(`/login?next=${encodeURIComponent(`/assets?view=${view}`)}`)
       return
     }
     const controller = new AbortController()
-    setLoading(true)
-    setAssets([])
-    setTasks([])
+    listScope.current = controller
+    const previous = cache?.read(filterKey)
+    setLoading(!previous)
+    setAssets(previous?.assets ?? [])
+    setTasks(previous?.tasks ?? [])
+    setActiveAssetId(null)
+    setActiveTaskId(null)
     setDetailTaskId(null)
     setSelected([])
     setBatchMode(false)
     setCursor('')
-    setTotal(0)
-    setMoreBusy(false)
+    setTotal(previous?.total ?? 0)
+    setError('')
     if (recordsRef.current) recordsRef.current.scrollTop = 0
-    void load('', false, controller.signal)
-    return () => controller.abort()
-  }, [filterKey, load, router, view])
+    void load()
+    return () => {
+      controller.abort()
+      listScope.current = null
+      epoch.current += 1
+    }
+  }, [cache, filterKey, load, router, view])
   useEffect(() => {
     if (getAccessToken()) void loadProjects().catch((reason) => setError(reason.message))
   }, [loadProjects])
   useEffect(() => {
-    if (view !== 'tasks' || loading) return
+    if (view !== 'tasks' || loading || refreshing) return
     const ids = tasks.filter((task) => activeTaskStatuses.has(task.status)).map((task) => task.id)
     if (!ids.length) return
     let controller: AbortController | undefined
@@ -250,7 +272,8 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     }
 
     async function refresh(signal: AbortSignal) {
-      if (signal.aborted || document.visibilityState === 'hidden') return
+      if (signal.aborted || firstPagePending.current || document.visibilityState === 'hidden')
+        return
       const requestEpoch = epoch.current
       const updates = new Map<string, HistoryTask>()
       const missing = new Set<string>()
@@ -305,7 +328,7 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
       document.removeEventListener('visibilitychange', onVisibilityChange)
       pause()
     }
-  }, [tasks, filterKey, loading, view])
+  }, [tasks, filterKey, loading, refreshing, view])
 
   useEffect(() => {
     if (!batchMode || busy) return
@@ -352,6 +375,7 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
       method: 'PATCH',
       body: JSON.stringify({ ids, ...change }),
     })
+    cache?.invalidate()
     await latestLoad.current()
     await loadProjects()
     setSelected([])
@@ -371,13 +395,24 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
   const selectedAssets = assets.filter((item) => selected.includes(item.id))
   const allSelectedFavorite =
     selectedAssets.length > 0 && selectedAssets.every((item) => item.favorite)
+  function canUpdateLoadedAssets(requestScope: AbortController | null) {
+    cache?.invalidate()
+    if (!currentFilter.current.startsWith(`${view}:`)) return false
+    if (listScope.current !== requestScope || firstPagePending.current) {
+      void latestLoad.current()
+      return false
+    }
+    epoch.current += 1
+    setListRequest(null)
+    return true
+  }
   async function updateFavorites(ids: string[], nextFavorite: boolean) {
-    const requestFilter = filterKey
+    const requestScope = listScope.current
     await libraryRequest('library/assets', {
       method: 'PATCH',
       body: JSON.stringify({ ids, favorite: nextFavorite }),
     })
-    if (currentFilter.current !== requestFilter) return
+    if (!canUpdateLoadedAssets(requestScope)) return
     // Preserve the loaded pages and selection so another batch action can follow.
     setAssets((current) =>
       current.flatMap((item) => {
@@ -401,6 +436,28 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     if (selectedAssets.length === 1 && asset) {
       await downloadProtectedAsset(asset.contentPath, assetFilename(asset))
     } else await downloadLibraryAssets(selected)
+  }
+  function inspectAsset(asset: LibraryAsset) {
+    if (showSidePreview && !batchMode) setActiveAssetId(asset.id)
+    else setPreview(asset)
+  }
+  function zoomAsset(asset: LibraryAsset) {
+    setLightbox({ path: asset.contentPath, alt: assetTitle(asset), filename: assetFilename(asset) })
+    setPreview(null)
+  }
+  function reverseAsset(asset: LibraryAsset) {
+    setPreview(null)
+    openReverse({ assetId: asset.id, imageName: assetTitle(asset) })
+  }
+  function moveAsset(asset: LibraryAsset) {
+    setError('')
+    setMoveAssets([asset])
+  }
+  function favoriteAsset(asset: LibraryAsset) {
+    void act(asset.id, () => updateFavorites([asset.id], !asset.favorite))
+  }
+  function downloadAsset(asset: LibraryAsset) {
+    void act('download', () => downloadProtectedAsset(asset.contentPath, assetFilename(asset)))
   }
   function compareAsset(asset: LibraryAsset) {
     const current = {
@@ -456,14 +513,14 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
   }
   async function moveToProject(projectId: string) {
     if (!moveAssets?.length) return
-    const requestFilter = filterKey
+    const requestScope = listScope.current
     const ids = moveAssets.map((asset) => asset.id)
     await libraryRequest('library/assets', {
       method: 'PATCH',
       body: JSON.stringify({ ids, projectId }),
     })
     setMoveAssets(null)
-    if (currentFilter.current === requestFilter) {
+    if (canUpdateLoadedAssets(requestScope)) {
       const leaving = project !== 'all' && project !== (projectId || 'unfiled')
       setAssets((current) =>
         current.flatMap((item) =>
@@ -517,6 +574,7 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
         body: JSON.stringify({ name: projectName }),
       },
     )
+    cache?.invalidate()
     await loadProjects()
     setProjectForm(null)
   }
@@ -527,8 +585,9 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
       await libraryRequest(`projects/${confirm.project.id}`, { method: 'DELETE' })
       if (project === confirm.project.id) setProject('all')
     }
+    cache?.invalidate()
     setConfirm(null)
-    await load()
+    await latestLoad.current()
     await loadProjects()
   }
   const currentProject = projects.find((item) => item.id === project)
@@ -539,6 +598,18 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
       .map((item) => [item.id, item.name] as [string, string]),
   ]
   const assetCount = view === 'tasks' ? tasks.length : assets.length
+  const listTitle = view === 'tasks' ? '创作记录' : view === 'uploads' ? '我的素材' : '全部作品'
+  const ListIcon = view === 'tasks' ? Clock3 : Folder
+  function closeProjects() {
+    if (!projectMenu.current?.open) return
+    projectMenu.current.open = false
+    projectMenu.current.querySelector('summary')?.focus()
+  }
+  function chooseProject(id: string, archived = false) {
+    setProject(id)
+    if (!archived) setFavorite(false)
+    closeProjects()
+  }
   const hasFilters = Boolean(
     query || tool !== 'all' || tag.trim() || favorite || project !== 'all' || from || to,
   )
@@ -553,12 +624,9 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
     setTo('')
   }
   return (
-    <StudioShell
-      section={view === 'tasks' ? 'history' : 'assets'}
-      title="我的资产"
-      backToTop="asset-records"
-      actions={
-        currentProject && !currentProject.archived ? (
+    <>
+      {currentProject && !currentProject.archived && (
+        <AssetLibraryActions header>
           <Link
             className="studio-secondary"
             href={studioToolUrl(
@@ -570,130 +638,173 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
             <Plus size={16} aria-hidden="true" />
             在项目中创作
           </Link>
-        ) : (
-          false
-        )
-      }
-    >
-      <main className="asset-manager">
-        <div className="asset-manager-heading">
-          <nav className="library-views" aria-label="资产库视图">
-            <Link href="/assets" aria-current={view === 'images' ? 'page' : undefined}>
-              <ImageIcon size={16} />
-              生成作品
-            </Link>
-            <Link
-              href="/assets?view=uploads"
-              aria-current={view === 'uploads' ? 'page' : undefined}
+        </AssetLibraryActions>
+      )}
+      <AssetLibraryActions>
+        <div className={`${layout.controls} ${styles.topControls}`}>
+          <label className="library-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="搜索作品"
+              placeholder="搜索名称、提示词或标签"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <LibrarySelect
+            label="作品排序"
+            value={sort}
+            options={[
+              ['newest', '最新优先'],
+              ['oldest', '最早优先'],
+            ]}
+            onChange={setSort}
+          />
+          <button
+            className="library-command"
+            aria-label="刷新作品"
+            title="刷新"
+            disabled={loading || refreshing || !!busy}
+            onClick={() => {
+              setLoading(true)
+              void load()
+            }}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+          </button>
+          {view !== 'tasks' && !batchMode && (
+            <button
+              type="button"
+              className="library-command asset-batch-enter"
+              disabled={loading || !!busy || !assets.length}
+              onClick={() => {
+                setBatchMode(true)
+                setError('')
+                setNotice('')
+              }}
             >
-              <Folder size={16} />
-              我的素材
-            </Link>
-            <Link href="/assets?view=tasks" aria-current={view === 'tasks' ? 'page' : undefined}>
-              <Clock3 size={16} />
-              创作记录
-            </Link>
-          </nav>
-          <span className="library-count">
-            {loading ? '正在读取…' : `${total} ${view === 'tasks' ? '条记录' : '张图片'}`}
-          </span>
+              <ListChecks size={15} aria-hidden="true" />
+              批量管理
+            </button>
+          )}
         </div>
-        <div className="asset-manager-layout">
-          <aside className="asset-projects" aria-label="作品分类">
-            <button
-              className={project === 'all' && !favorite ? 'active' : ''}
-              onClick={() => {
-                setProject('all')
-                setFavorite(false)
-              }}
-            >
-              <ImageIcon size={16} />
-              全部作品
-            </button>
-            {view !== 'tasks' && (
-              <button
-                className={favorite ? 'active' : ''}
-                aria-pressed={favorite}
-                onClick={() => {
-                  setFavorite(!favorite)
-                  setProject('all')
-                }}
-              >
-                <FavoriteStar active={favorite} />
-                我的收藏
-              </button>
-            )}
-            <button
-              className={project === 'unfiled' ? 'active' : ''}
-              onClick={() => {
-                setProject('unfiled')
-                setFavorite(false)
-              }}
-            >
-              <Folder size={16} />
-              未分类
-            </button>
-            <div className="asset-projects-title">
-              <span>项目</span>
-              <button
-                aria-label="新建项目"
-                onClick={() => {
-                  setProjectForm('new')
-                  setProjectName('')
-                }}
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-            {projects
-              .filter((item) => !item.archived)
-              .map((item) => (
+      </AssetLibraryActions>
+      <div className={`${layout.workspace} ${showSidePreview ? layout.split : ''}`}>
+        <section
+          className={`${layout.panel} asset-manager-results`}
+          aria-labelledby="asset-list-title"
+        >
+          <div className={layout.panelHead}>
+            <h1 id="asset-list-title" className={layout.heading}>
+              <span className={layout.headingIcon}>
+                <ListIcon size={15} aria-hidden="true" />
+              </span>
+              {listTitle}
+            </h1>
+            <div className={layout.controls}>
+              {view !== 'tasks' && (
                 <button
-                  key={item.id}
-                  className={project === item.id ? 'active' : ''}
+                  type="button"
+                  className="library-command"
+                  aria-pressed={favorite}
                   onClick={() => {
-                    setProject(item.id)
-                    setFavorite(false)
+                    setFavorite(!favorite)
+                    setProject('all')
                   }}
                 >
-                  <Folder size={15} />
-                  <span>{item.name}</span>
-                  <small>{item.assetCount ?? 0}</small>
+                  <FavoriteStar active={favorite} />
+                  我的收藏
                 </button>
-              ))}
-            {projects.some((item) => item.archived) && (
-              <details>
-                <summary>
-                  <Archive size={14} />
-                  已归档项目
+              )}
+              <details
+                ref={projectMenu}
+                className={styles.projectFilter}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    event.currentTarget.open = false
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || !event.currentTarget.open) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  closeProjects()
+                }}
+              >
+                <summary className="library-command">
+                  <span>
+                    {currentProject?.name ?? (project === 'unfiled' ? '未分类' : '全部项目')}
+                  </span>
+                  <ChevronDown size={14} aria-hidden="true" />
                 </summary>
-                {projects
-                  .filter((item) => item.archived)
-                  .map((item) => (
+                <div className="asset-projects" aria-label="按项目筛选">
+                  <button
+                    type="button"
+                    aria-pressed={project === 'all'}
+                    onClick={() => chooseProject('all')}
+                  >
+                    <ImageIcon size={16} aria-hidden="true" />
+                    全部项目
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={project === 'unfiled'}
+                    onClick={() => chooseProject('unfiled')}
+                  >
+                    <Folder size={16} aria-hidden="true" />
+                    未分类
+                  </button>
+                  <div className="asset-projects-title">
+                    <span>项目</span>
                     <button
-                      key={item.id}
-                      className={project === item.id ? 'active' : ''}
-                      onClick={() => setProject(item.id)}
+                      type="button"
+                      aria-label="新建项目"
+                      onClick={() => {
+                        closeProjects()
+                        setProjectForm('new')
+                        setProjectName('')
+                      }}
                     >
-                      <Folder size={14} />
-                      <span>{item.name}</span>
+                      <Plus size={16} aria-hidden="true" />
                     </button>
-                  ))}
+                  </div>
+                  {projects
+                    .filter((item) => !item.archived)
+                    .map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        aria-pressed={project === item.id}
+                        onClick={() => chooseProject(item.id)}
+                      >
+                        <Folder size={15} aria-hidden="true" />
+                        <span>{item.name}</span>
+                        <small>{item.assetCount ?? 0}</small>
+                      </button>
+                    ))}
+                  {projects.some((item) => item.archived) && (
+                    <details>
+                      <summary>
+                        <Archive size={14} aria-hidden="true" />
+                        已归档项目
+                      </summary>
+                      {projects
+                        .filter((item) => item.archived)
+                        .map((item) => (
+                          <button
+                            type="button"
+                            key={item.id}
+                            aria-pressed={project === item.id}
+                            onClick={() => chooseProject(item.id, true)}
+                          >
+                            <Folder size={14} aria-hidden="true" />
+                            <span>{item.name}</span>
+                          </button>
+                        ))}
+                    </details>
+                  )}
+                </div>
               </details>
-            )}
-          </aside>
-          <section className="asset-manager-results" aria-label="作品列表">
-            <div className="library-toolbar">
-              <label className="library-search">
-                <Search size={17} aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="搜索作品"
-                  placeholder="搜索名称、提示词或标签"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </label>
               {view !== 'uploads' && (
                 <LibrarySelect
                   label="筛选工具"
@@ -702,284 +813,260 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
                   onChange={setTool}
                 />
               )}
-              <LibrarySelect
-                label="作品排序"
-                value={sort}
-                options={[
-                  ['newest', '最新优先'],
-                  ['oldest', '最早优先'],
-                ]}
-                onChange={setSort}
-              />
-              <button
-                className="library-command"
-                aria-label="刷新作品"
-                title="刷新"
-                disabled={loading || !!busy}
-                onClick={() => {
-                  setLoading(true)
-                  void load()
-                }}
-              >
-                <RefreshCw size={16} />
-              </button>
             </div>
-            <div className="asset-context-row">
-              {batchMode ? (
-                <AssetSelectionToolbar
-                  count={selected.length}
-                  loadedCount={assets.length}
-                  allFavorite={allSelectedFavorite}
-                  busy={busy}
-                  error={error}
-                  notice={notice}
-                  onSelectLoaded={() => setSelected(assets.slice(0, 100).map((item) => item.id))}
-                  onClear={() => {
-                    setSelected([])
-                    setNotice('')
-                    setError('')
-                  }}
-                  onDownload={() => void act('download', downloadSelected)}
-                  onMove={() => {
-                    setError('')
-                    setMoveAssets(selectedAssets)
-                  }}
-                  onFavorite={() =>
-                    void act(
-                      'favorite',
-                      () => updateFavorites(selected, !allSelectedFavorite),
-                      allSelectedFavorite ? '已取消收藏' : '已加入收藏',
-                    )
-                  }
-                  onExit={() => {
-                    setBatchMode(false)
-                    setSelected([])
-                    setNotice('')
-                    setError('')
+          </div>
+          <div className={`asset-context-row ${styles.context}`}>
+            {batchMode ? (
+              <AssetSelectionToolbar
+                count={selected.length}
+                loadedCount={assets.length}
+                allFavorite={allSelectedFavorite}
+                busy={busy}
+                error={error}
+                notice={notice}
+                onSelectLoaded={() => setSelected(assets.slice(0, 100).map((item) => item.id))}
+                onClear={() => {
+                  setSelected([])
+                  setNotice('')
+                  setError('')
+                }}
+                onDownload={() => void act('download', downloadSelected)}
+                onMove={() => {
+                  setError('')
+                  setMoveAssets(selectedAssets)
+                }}
+                onFavorite={() =>
+                  void act(
+                    'favorite',
+                    () => updateFavorites(selected, !allSelectedFavorite),
+                    allSelectedFavorite ? '已取消收藏' : '已加入收藏',
+                  )
+                }
+                onExit={() => {
+                  setBatchMode(false)
+                  setSelected([])
+                  setNotice('')
+                  setError('')
+                }}
+              />
+            ) : (
+              <div className={`${layout.controls} ${styles.filters}`}>
+                <AssetAdvancedFilters
+                  showTag={view !== 'tasks'}
+                  tag={tag}
+                  from={from}
+                  to={to}
+                  onTag={setTag}
+                  onFrom={setFrom}
+                  onTo={setTo}
+                  onReset={() => {
+                    setTag('')
+                    setFrom('')
+                    setTo('')
                   }}
                 />
-              ) : (
-                <div className="library-filter-row">
-                  <AssetAdvancedFilters
-                    showTag={view !== 'tasks'}
-                    tag={tag}
-                    from={from}
-                    to={to}
-                    onTag={setTag}
-                    onFrom={setFrom}
-                    onTo={setTo}
-                    onReset={() => {
-                      setTag('')
-                      setFrom('')
-                      setTo('')
-                    }}
-                  />
-                  {view !== 'tasks' && (
-                    <div className="asset-list-options">
-                      <button
-                        type="button"
-                        className="library-command asset-batch-enter"
-                        disabled={loading || !!busy || !assets.length}
-                        onClick={() => {
-                          setBatchMode(true)
-                          setError('')
-                          setNotice('')
-                        }}
-                      >
-                        <ListChecks size={15} aria-hidden="true" />
-                        批量管理
-                      </button>
-                      <button
-                        className="library-density"
-                        onClick={() =>
-                          setDensity(density === 'comfortable' ? 'compact' : 'comfortable')
-                        }
-                      >
-                        {density === 'comfortable' ? '紧凑视图' : '舒适视图'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            {currentProject && (
-              <div className="library-project-heading">
-                <strong>
-                  {currentProject.name}
-                  {currentProject.archived && <small>已归档</small>}
-                </strong>
-                <div>
+                {view !== 'tasks' && (
                   <button
-                    className="library-command"
-                    onClick={() => {
-                      setProjectForm(currentProject)
-                      setProjectName(currentProject.name)
-                    }}
-                  >
-                    <Pencil size={14} />
-                    改名
-                  </button>
-                  <button
-                    className="library-command"
-                    disabled={!!busy}
+                    className="library-density"
                     onClick={() =>
-                      void act(
-                        'archive',
-                        async () => {
-                          await libraryRequest(`projects/${currentProject.id}`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ archived: !currentProject.archived }),
-                          })
-                          await loadProjects()
-                        },
-                        currentProject.archived ? '项目已恢复' : '项目已归档',
-                      )
+                      setDensity(density === 'comfortable' ? 'compact' : 'comfortable')
                     }
                   >
-                    <Archive size={14} />
-                    {currentProject.archived ? '恢复' : '归档'}
+                    {density === 'comfortable' ? '紧凑视图' : '舒适视图'}
                   </button>
-                  <button
-                    className="library-command"
-                    onClick={() => setConfirm({ project: currentProject })}
-                  >
-                    移除项目
-                  </button>
-                </div>
+                )}
               </div>
             )}
-            {error && !batchMode && (
-              <div className="library-feedback is-error" role="alert">
-                {error}
-                <button onClick={() => void load()}>重试</button>
-              </div>
-            )}
-            {notice && !batchMode && (
-              <p className="library-feedback" role="status">
-                {notice}
-              </p>
-            )}
-            <div
-              ref={recordsRef}
-              id="asset-records"
-              className="asset-records"
-              role="region"
-              aria-label={view === 'tasks' ? '创作记录内容' : '资产内容'}
-              tabIndex={0}
-            >
-              {loading ? (
-                <div className={`asset-grid is-${density}`} aria-label="正在加载资产">
-                  {Array.from({ length: 8 }, (_, i) => (
-                    <div key={i} className="asset-card is-skeleton" aria-hidden="true">
-                      <div className="asset-cover auth-image-loading" />
-                      <div className="asset-card-copy">
-                        <span className="skeleton-line" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : view !== 'tasks' ? (
-                <AssetGrid
-                  assets={assets}
-                  selected={selected}
-                  selectionMode={batchMode}
-                  density={density}
-                  busy={!!busy}
-                  onPreview={setPreview}
-                  onSelect={toggleSelect}
-                  onTag={setTag}
-                  onEdit={openEdit}
-                  onFavorite={(asset) =>
-                    void act(asset.id, () => updateFavorites([asset.id], !asset.favorite))
-                  }
-                  onDownload={(asset) =>
-                    void act('download', () =>
-                      downloadProtectedAsset(asset.contentPath, assetFilename(asset)),
-                    )
-                  }
-                  onDelete={(asset) => setConfirm({ asset })}
-                  onMove={(asset) => {
-                    setError('')
-                    setMoveAssets([asset])
-                  }}
-                />
-              ) : (
-                <TaskGrid
-                  tasks={tasks}
-                  density={density}
-                  onDetails={(task) => setDetailTaskId(task.id)}
-                  onDelete={(task) => setConfirm({ task })}
-                />
-              )}
-              {!loading && assetCount === 0 && !error && (
-                <div className="library-empty-state">
-                  <Folder size={32} />
-                  <strong>
-                    {hasFilters
-                      ? '没有匹配的作品'
-                      : view === 'uploads'
-                        ? '上传的参考素材会保存在这里'
-                        : view === 'tasks'
-                          ? '还没有创作记录'
-                          : '从第一张图片开始'}
-                  </strong>
-                  {hasFilters ? (
-                    <button className="studio-secondary" onClick={resetFilters}>
-                      清除筛选
-                    </button>
-                  ) : (
-                    <Link className="studio-primary" href={studioToolUrl('general')}>
-                      开始创作
-                    </Link>
-                  )}
-                </div>
-              )}
-              {!loading && cursor && (
+            <span className="library-count">
+              {loading ? '正在读取…' : `${total} ${view === 'tasks' ? '条记录' : '张图片'}`}
+            </span>
+          </div>
+          {currentProject && (
+            <div className="library-project-heading">
+              <strong>
+                {currentProject.name}
+                {currentProject.archived && <small>已归档</small>}
+              </strong>
+              <div>
                 <button
-                  className="library-load-more"
-                  disabled={moreBusy}
+                  className="library-command"
                   onClick={() => {
-                    setMoreBusy(true)
-                    void load(cursor, true)
+                    setProjectForm(currentProject)
+                    setProjectName(currentProject.name)
                   }}
                 >
-                  {moreBusy ? '正在加载…' : '加载更多'}
+                  <Pencil size={14} />
+                  改名
                 </button>
-              )}
-              {!loading && assetCount > 0 && (
-                <p className="library-end-note">
-                  已加载 {assetCount} / {total} {view === 'tasks' ? '条记录' : '张图片'}
-                </p>
-              )}
+                <button
+                  className="library-command"
+                  disabled={!!busy}
+                  onClick={() =>
+                    void act(
+                      'archive',
+                      async () => {
+                        await libraryRequest(`projects/${currentProject.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ archived: !currentProject.archived }),
+                        })
+                        await loadProjects()
+                      },
+                      currentProject.archived ? '项目已恢复' : '项目已归档',
+                    )
+                  }
+                >
+                  <Archive size={14} />
+                  {currentProject.archived ? '恢复' : '归档'}
+                </button>
+                <button
+                  className="library-command"
+                  onClick={() => setConfirm({ project: currentProject })}
+                >
+                  移除项目
+                </button>
+              </div>
             </div>
-          </section>
-        </div>
-      </main>
+          )}
+          {error && !batchMode && (
+            <div className="library-feedback is-error" role="alert">
+              {error}
+              <button onClick={() => void load()}>重试</button>
+            </div>
+          )}
+          {notice && !batchMode && (
+            <p className="library-feedback" role="status">
+              {notice}
+            </p>
+          )}
+          <div
+            ref={recordsRef}
+            id="asset-records"
+            className={`asset-records ${layout.scroll} ${styles.records} ${view === 'tasks' && showSidePreview ? styles.taskRows : ''}`}
+            role="region"
+            aria-label={view === 'tasks' ? '创作记录内容' : '资产内容'}
+            aria-busy={loading}
+            tabIndex={0}
+          >
+            {loading ? (
+              <div className={`asset-grid is-${density}`} role="status" aria-label="正在加载资产">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <div key={i} className="asset-card is-skeleton" aria-hidden="true">
+                    <div className="asset-cover auth-image-loading" />
+                    <div className="asset-card-copy">
+                      <span className="skeleton-line" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : view !== 'tasks' ? (
+              <AssetGrid
+                assets={assets}
+                selected={selected}
+                previewId={showSidePreview && !batchMode ? activeAsset?.id : undefined}
+                selectionMode={batchMode}
+                density={density}
+                busy={!!busy}
+                onPreview={inspectAsset}
+                onSelect={toggleSelect}
+                onTag={setTag}
+                onEdit={openEdit}
+                onFavorite={favoriteAsset}
+                onDownload={downloadAsset}
+                onDelete={(asset) => setConfirm({ asset })}
+                onMove={moveAsset}
+              />
+            ) : (
+              <TaskGrid
+                tasks={tasks}
+                density={density}
+                activeId={activeTask?.id}
+                onSelect={showSidePreview ? (task) => setActiveTaskId(task.id) : undefined}
+                onDetails={(task) => setDetailTaskId(task.id)}
+                onDelete={(task) => setConfirm({ task })}
+              />
+            )}
+            {!loading && assetCount === 0 && !error && (
+              <div className="library-empty-state">
+                <Folder size={32} />
+                <strong>
+                  {hasFilters
+                    ? '没有匹配的作品'
+                    : view === 'uploads'
+                      ? '上传的参考素材会保存在这里'
+                      : view === 'tasks'
+                        ? '还没有创作记录'
+                        : '从第一张图片开始'}
+                </strong>
+                {hasFilters ? (
+                  <button className="studio-secondary" onClick={resetFilters}>
+                    清除筛选
+                  </button>
+                ) : (
+                  <Link className="studio-primary" href={studioToolUrl('general')}>
+                    开始创作
+                  </Link>
+                )}
+              </div>
+            )}
+            {!loading && cursor && (
+              <button
+                className="library-load-more"
+                disabled={refreshing || loadingMore}
+                onClick={() => void load(cursor)}
+              >
+                {loadingMore ? '正在加载…' : '加载更多'}
+              </button>
+            )}
+            {!loading && assetCount > 0 && (
+              <p className="library-end-note">
+                已加载 {assetCount} / {total} {view === 'tasks' ? '条记录' : '张图片'}
+              </p>
+            )}
+          </div>
+        </section>
+        {showSidePreview &&
+          (view === 'tasks' ? (
+            <TaskPreviewPanel
+              task={activeTask}
+              onDetails={(task) => setDetailTaskId(task.id)}
+              onOpenResult={(path, title, index) =>
+                setLightbox({
+                  path,
+                  alt: `${title} · 生成结果 ${index}`,
+                  filename: `生成结果-${index}`,
+                })
+              }
+            />
+          ) : batchMode ? (
+            <BatchAssetPreview assets={selectedAssets} onPreview={setPreview} />
+          ) : (
+            <AssetPreviewPanel
+              asset={activeAsset}
+              title={view === 'uploads' ? '素材预览' : '作品预览'}
+              loading={loading}
+              busy={!!busy}
+              onPreview={setPreview}
+              onEdit={openEdit}
+              onCompare={compareAsset}
+              onZoom={zoomAsset}
+              onMove={moveAsset}
+              onFavorite={favoriteAsset}
+              onDownload={downloadAsset}
+              onTag={setTag}
+            />
+          ))}
+      </div>
       {preview && (
         <AssetPreview
           asset={preview}
           onCompare={() => compareAsset(preview)}
           onClose={() => setPreview(null)}
           onEdit={() => openEdit(preview)}
-          onZoom={() => {
-            setLightbox(preview)
-            setPreview(null)
-          }}
-          onReverse={() => {
-            const asset = preview
-            setPreview(null)
-            openReverse({ assetId: asset.id, imageName: assetTitle(asset) })
-          }}
+          onZoom={() => zoomAsset(preview)}
+          onReverse={() => reverseAsset(preview)}
         />
       )}
-      {lightbox && (
-        <ImageLightbox
-          path={lightbox.contentPath}
-          alt={assetTitle(lightbox)}
-          filename={assetFilename(lightbox)}
-          onClose={() => setLightbox(null)}
-        />
-      )}
+      {lightbox && <ImageLightbox {...lightbox} onClose={() => setLightbox(null)} />}
       {editing && (
         <LibraryDialog
           title="整理图片"
@@ -1135,22 +1222,7 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
           onClose={() => setDetailTaskId(null)}
           hideActions
         >
-          {detailTask.errorMessage && <FailureNotice message={detailTask.errorMessage} compact />}
-          <p className="library-task-prompt">
-            {detailTask.input.prompt || detailTask.input.requirements || '未填写补充描述'}
-          </p>
-          <dl className="library-parameters">
-            <div>
-              <dt>模型</dt>
-              <dd>{detailTask.input.model}</dd>
-            </div>
-            <div>
-              <dt>比例 / 清晰度</dt>
-              <dd>
-                {detailTask.input.aspectRatio} · {detailTask.input.resolution}
-              </dd>
-            </div>
-          </dl>
+          <TaskDetails task={detailTask} />
           <DialogActions className="library-form-actions">
             <Link className="studio-primary" href={historyWorkbenchUrl(detailTask)}>
               载入配置继续创作
@@ -1168,6 +1240,6 @@ function AssetLibraryContent({ view }: { view: 'images' | 'tasks' | 'uploads' })
           onClose={() => setComparison(null)}
         />
       )}
-    </StudioShell>
+    </>
   )
 }

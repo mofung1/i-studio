@@ -1,12 +1,22 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, LoaderCircle, Save, Sparkles, X } from 'lucide-react'
+import {
+  Box,
+  Check,
+  Image as ImageIcon,
+  LoaderCircle,
+  Pencil,
+  Save,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { AuthenticatedImage } from '@/components/authenticated-image'
 import { ImageUpload } from '@/components/image-upload'
 import { getAccessToken, uploadAsset } from '@/lib/api'
 import { creationImageTypes } from '@/lib/creation-images'
-import { frontendRequest, FrontendRequestError } from '@/lib/frontend-request'
+import { FrontendRequestError } from '@/lib/frontend-request'
+import type { LibraryProject } from '@/lib/library'
 import {
   productApi,
   productDraftKey,
@@ -23,8 +33,13 @@ export function ProductEditor({
   owner,
   product,
   defaultProjectId = '',
+  projects = [],
   visionEnabled,
   workflowHeader,
+  summaryAside,
+  action,
+  editing,
+  onEditingChange,
   onSaved,
   onDirty,
   onBusy,
@@ -32,26 +47,27 @@ export function ProductEditor({
   owner: string
   product?: CommerceProduct
   defaultProjectId?: string
+  projects?: LibraryProject[]
   visionEnabled: boolean
   workflowHeader?: ReactNode
+  summaryAside?: ReactNode
+  action?: ReactNode
+  editing?: boolean
+  onEditingChange?: (editing: boolean) => void
   onSaved: (product: CommerceProduct) => void
   onDirty: (dirty: boolean) => void
   onBusy: (busy: boolean) => void
 }) {
   const [draft, setDraft] = useState(() => restoreProductDraft(owner, product, defaultProjectId))
-  const [open, setOpen] = useState(
-    !product ||
-      !sameProductFields(
-        restoreProductDraft(owner, product, defaultProjectId),
-        productFields(product),
-      ),
+  const [localOpen, setLocalOpen] = useState(
+    () => !sameProductFields(draft, productFields(product)),
   )
+  const open = !product || (editing ?? localOpen)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [storageError, setStorageError] = useState(false)
   const [analysis, setAnalysis] = useState<ProductAnalysis | null>(null)
-  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([])
   const alive = useRef(true)
   const dirty = !sameProductFields(draft, productFields(product))
   const stale = Boolean(product && dirty && draft.version !== product.version)
@@ -78,19 +94,10 @@ export function ProductEditor({
       setStorageError(true)
     }
   }, [draft, dirty, key])
-  useEffect(() => {
-    const controller = new AbortController()
-    frontendRequest<{ projects: Array<{ id: string; name: string }> }>('projects', {
-      signal: controller.signal,
-    })
-      .then((data) => {
-        if (!controller.signal.aborted) setProjects(data.projects ?? [])
-      })
-      .catch(() => {
-        /* An existing project association is kept even when its label cannot be loaded. */
-      })
-    return () => controller.abort()
-  }, [])
+  function setOpen(next: boolean) {
+    if (onEditingChange) onEditingChange(next)
+    else setLocalOpen(next)
+  }
 
   function change<K extends keyof ProductDraft>(name: K, value: ProductDraft[K]) {
     setDraft((current) => ({ ...current, [name]: value }))
@@ -183,41 +190,78 @@ export function ProductEditor({
     <section className={styles.editor} aria-label="商品档案">
       {workflowHeader}
       <div className={styles.sectionHead}>
-        <div>
-          <h2>{product ? product.name : '建立商品档案'}</h2>
-          <p>{product ? '图片与商品资料会带入每次创作。' : '先保存商品资料，后续生成直接复用。'}</p>
-        </div>
+        <h2 className={styles.productTitle}>
+          <span className={styles.headingIcon}>
+            <Box size={15} aria-hidden="true" />
+          </span>
+          <span>{product ? (open ? '编辑商品档案' : product.name) : '建立商品档案'}</span>
+        </h2>
         {product && (
-          <button
-            type="button"
-            className="studio-secondary"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            disabled={Boolean(busy)}
-          >
-            <ChevronDown size={15} />
-            {open ? '收起档案' : '编辑档案'}
-          </button>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className="studio-secondary"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              disabled={Boolean(busy)}
+            >
+              {open ? <X size={14} aria-hidden="true" /> : <Pencil size={14} aria-hidden="true" />}
+              {open ? '收起档案' : '编辑档案'}
+            </button>
+            {action}
+          </div>
         )}
       </div>
-      {!open && (
-        <div className={styles.productSummary}>
-          <div className={styles.summaryImages}>
-            {draft.productAssetIds.slice(0, 4).map((id, index) => (
-              <AuthenticatedImage
-                key={id}
-                path={`/v1/assets/${encodeURIComponent(id)}/thumbnail`}
-                alt={`商品原图 ${index + 1}`}
-              />
-            ))}
-          </div>
-          <div>
-            <p>{draft.description || '还没有填写商品描述'}</p>
-            <span>
-              {draft.productAssetIds.length} 张商品原图 · {draft.referenceAssetIds.length}{' '}
-              张风格参考
-            </span>
-          </div>
+      {!open && product && (
+        <div className={styles.productSummary} data-split={Boolean(summaryAside)}>
+          <section className={styles.productDetails} aria-label="商品资料">
+            <h3>商品资料</h3>
+            <ProductSourceImage
+              key={product.productAssetIds[0]}
+              assetId={product.productAssetIds[0]}
+            />
+            {(product.productAssetIds.length > 1 || product.referenceAssetIds.length > 0) && (
+              <div className={styles.summaryImages}>
+                {product.productAssetIds.slice(1).map((id, index) => (
+                  <AuthenticatedImage
+                    key={id}
+                    path={`/v1/assets/${encodeURIComponent(id)}/thumbnail`}
+                    alt={`商品原图 ${index + 2}`}
+                  />
+                ))}
+                {product.referenceAssetIds.map((id, index) => (
+                  <AuthenticatedImage
+                    key={id}
+                    path={`/v1/assets/${encodeURIComponent(id)}/thumbnail`}
+                    alt={`风格参考 ${index + 1}`}
+                  />
+                ))}
+              </div>
+            )}
+            <dl className={styles.detailRows}>
+              <div>
+                <dt>商品描述</dt>
+                <dd>{product.description || '未填写'}</dd>
+              </div>
+              <div>
+                <dt>已确认的卖点</dt>
+                <dd>{product.sellingPoints || '未填写'}</dd>
+              </div>
+              <div>
+                <dt>必须保留的细节</dt>
+                <dd>{product.preserveDetails || '未填写'}</dd>
+              </div>
+              <div>
+                <dt>所属项目</dt>
+                <dd>
+                  {product.projectId
+                    ? (projects.find(({ id }) => id === product.projectId)?.name ?? '当前项目')
+                    : '不归入项目'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          {summaryAside}
         </div>
       )}
       {open && (
@@ -228,6 +272,9 @@ export function ProductEditor({
             void save()
           }}
         >
+          {product && draft.productAssetIds[0] && (
+            <ProductSourceImage key={draft.productAssetIds[0]} assetId={draft.productAssetIds[0]} />
+          )}
           {stale && (
             <div className={styles.analysis} role="alert">
               <strong>商品档案已有新版本，本地草稿尚未覆盖它</strong>
@@ -459,5 +506,23 @@ export function ProductEditor({
         </p>
       )}
     </section>
+  )
+}
+
+function ProductSourceImage({ assetId }: { assetId?: string }) {
+  return (
+    <div className={styles.sourceImage}>
+      {assetId ? (
+        <AuthenticatedImage
+          path={`/v1/assets/${encodeURIComponent(assetId)}/thumbnail`}
+          alt="商品原图"
+        />
+      ) : (
+        <>
+          <ImageIcon size={19} aria-hidden="true" />
+          暂无商品原图
+        </>
+      )}
+    </div>
   )
 }

@@ -132,7 +132,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   工作台骨架屏：与真实布局共用 rail / nav / panel / canvas 结构类
+   工作台面板占位样式
    --------------------------------------------------------------------------- */
 .ws-block {
   display: block;
@@ -145,48 +145,6 @@
   background-size: 400% 100%;
   border-radius: 10px;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-.ws-brand {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-}
-
-.ws-rail-item {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.ws-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-}
-
-.ws-label {
-  width: 46px;
-  height: 9px;
-  border-radius: 5px;
-}
-
-.ws-nav-title {
-  width: 128px;
-  height: 12px;
-}
-
-.ws-chip {
-  width: 78px;
-  height: 26px;
-  border-radius: 8px;
-}
-
-.ws-close {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
 }
 
 .ws-card {

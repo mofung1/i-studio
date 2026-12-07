@@ -1,16 +1,14 @@
 'use client'
 
-import type { CreationImage } from '@/lib/creation-images'
-import type { PublicImageModel } from '@/lib/generation-models'
-import { ModelGuidance } from './model-guidance'
-
-import { Shirt, Sparkles, UserRound } from 'lucide-react'
+import { Shirt, UserRound } from 'lucide-react'
 import { Fragment } from 'react'
 import type { ClothingMode, ClothingShot, ClothingStyle } from '@/lib/contracts'
-import noticeStyles from '../inspiration-template.module.css'
+import type { CreationImage } from '@/lib/creation-images'
+import type { PublicImageModel } from '@/lib/generation-models'
 import { clothingProductModules, clothingStyles } from '@/lib/clothing'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/select'
-import { ImageParameters, ImageSizeFields } from './image-parameters'
+import noticeStyles from '../inspiration-template.module.css'
+import { GenerationSettings } from './image-parameters'
 import { ReferenceUploader } from './reference-uploader'
 import { ProductPlatformSelector } from './product-platform-selector'
 import { languageOptions } from './shared'
@@ -37,12 +35,14 @@ export function ClothingSettings({
   value,
   onChange,
   endpoints,
+  modelsLoading,
   expectedCount,
   recipeTitle,
 }: {
   value: ClothingSettingsValue
   onChange: (patch: Partial<ClothingSettingsValue>) => void
   endpoints: PublicImageModel[]
+  modelsLoading?: boolean
   expectedCount: number
   recipeTitle?: string
 }) {
@@ -61,123 +61,66 @@ export function ClothingSettings({
   }
 
   const generationSettings = (
-    <section className="basic-settings compact-basic-settings" aria-label="生成参数">
-      <div className="compact-settings-row">
-        <div className="settings-model-control">
-          <span className="settings-control-label">生成模型</span>
-          <Select
-            value={model?.id ?? ''}
-            disabled={!endpoints.length}
-            onValueChange={(id) => {
-              const endpoint = endpoints.find((item) => item.id === id)
-              if (endpoint) onChange({ endpointId: id, model: endpoint.model })
-            }}
-          >
-            <SelectTrigger
-              className="settings-chip settings-chip-model"
-              aria-label="服装生图模型"
-              title={model?.name}
-            >
-              <Sparkles size={14} aria-hidden="true" />
-              <SelectValue placeholder={endpoints.length ? '请选择模型' : '暂无可用模型'}>
-                {model?.name}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {endpoints.map((endpoint) => (
-                <SelectItem key={endpoint.id} value={endpoint.id}>
-                  {endpoint.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <ImageParameters
-          context={recipeTitle ?? value.mode}
-          summary={`${value.aspectRatio} · ${value.resolution} · ${expectedCount} 张`}
+    <GenerationSettings
+      key={recipeTitle ?? value.mode}
+      imageEndpoints={endpoints}
+      endpointId={value.endpointId}
+      modelsLoading={modelsLoading}
+      onSetEndpoint={(id) => {
+        const endpoint = endpoints.find((item) => item.id === id)
+        if (endpoint) onChange({ endpointId: id, model: endpoint.model })
+      }}
+      aspectRatio={value.aspectRatio}
+      resolution={value.resolution}
+      onSetAspectRatio={(aspectRatio) => onChange({ aspectRatio })}
+      onSetResolution={(resolution) => onChange({ resolution })}
+      quantity={
+        !recipeTitle && value.mode === 'model'
+          ? { value: value.modelCount, onChange: (modelCount) => onChange({ modelCount }) }
+          : { value: expectedCount, source: recipeTitle ? '套图预设' : '图种合计' }
+      }
+    >
+      <label className="settings-field">
+        <span>拍摄风格</span>
+        <Select
+          value={value.style}
+          onValueChange={(style) => onChange({ style: style as ClothingStyle })}
         >
-          {(portalContainer) => (
-            <>
-              <label className="settings-field">
-                <span>拍摄风格</span>
-                <Select
-                  value={value.style}
-                  onValueChange={(style) => onChange({ style: style as ClothingStyle })}
-                >
-                  <SelectTrigger aria-label="拍摄风格">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent portalContainer={portalContainer}>
-                    {clothingStyles.map(([key, label]) => (
-                      <SelectItem key={key} value={key}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </label>
-              <label className="settings-field">
-                <span>画面文字</span>
-                <Select
-                  value={value.outputLanguage}
-                  onValueChange={(outputLanguage) => onChange({ outputLanguage })}
-                >
-                  <SelectTrigger aria-label="画面文字">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent portalContainer={portalContainer}>
-                    {languageOptions.map(([key, label]) => (
-                      <SelectItem key={key} value={key}>
-                        {key === 'none' ? '不新增文字' : label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </label>
-              <ImageSizeFields
-                aspectRatio={value.aspectRatio}
-                resolution={value.resolution}
-                onSetAspectRatio={(aspectRatio) => onChange({ aspectRatio })}
-                onSetResolution={(resolution) => onChange({ resolution })}
-                capabilities={capabilities}
-                portalContainer={portalContainer}
-                ratioLabel="服装画面比例"
-                resolutionLabel="服装清晰度"
-              />
-              <label className="settings-field">
-                <span>目标平台</span>
-                <ProductPlatformSelector
-                  value={value.platform}
-                  onChange={(platform) => onChange({ platform })}
-                  portalContainer={portalContainer}
-                />
-              </label>
-              {!recipeTitle && value.mode === 'model' && (
-                <label className="settings-field">
-                  <span>生成张数</span>
-                  <Select
-                    value={String(value.modelCount)}
-                    onValueChange={(number) => onChange({ modelCount: Number(number) })}
-                  >
-                    <SelectTrigger aria-label="模特图片张数">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent portalContainer={portalContainer}>
-                      {[1, 2, 3, 4].map((number) => (
-                        <SelectItem key={number} value={String(number)}>
-                          {number} 张
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-              )}
-            </>
-          )}
-        </ImageParameters>
-      </div>
-      <ModelGuidance model={model} />
-    </section>
+          <SelectTrigger aria-label="拍摄风格">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {clothingStyles.map(([key, label]) => (
+              <SelectItem key={key} value={key}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+      <ProductPlatformSelector
+        value={value.platform}
+        onChange={(platform) => onChange({ platform })}
+      />
+      <label className="settings-field">
+        <span>画面文字</span>
+        <Select
+          value={value.outputLanguage}
+          onValueChange={(outputLanguage) => onChange({ outputLanguage })}
+        >
+          <SelectTrigger aria-label="画面文字">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {languageOptions.map(([key, label]) => (
+              <SelectItem key={key} value={key}>
+                {key === 'none' ? '不新增文字' : label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+    </GenerationSettings>
   )
 
   return (
@@ -273,6 +216,7 @@ export function ClothingSettings({
             </fieldset>
           </>
         )}
+        {!recipeTitle && generationSettings}
         {recipeTitle ? (
           <fieldset className="form-section config-card">
             <legend>逐张拍摄要求</legend>
@@ -355,7 +299,6 @@ export function ClothingSettings({
             placeholder="例如：突出领口与袖口工艺、柔和自然光。面料成分与尺码请填写真实资料。"
           />
         </fieldset>
-        {!recipeTitle && generationSettings}
       </SettingsGroup>
     </>
   )

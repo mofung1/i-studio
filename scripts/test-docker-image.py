@@ -8,13 +8,85 @@ import json
 from pathlib import Path
 import re
 import secrets
+import struct
 import subprocess
 import tempfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_UPLOAD_BYTES = 10 << 20
+
+
+def api_request(base, path, payload=None, token=None, method=None, content_type='application/json'):
+    headers = {}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    data = None
+    if payload is not None:
+        headers['Content-Type'] = content_type
+        data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+    req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=20) as response:
+        return response.status, response.headers, response.read()
+
+
+def max_size_test_png():
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack('>I', len(data)) + body + struct.pack('>I', zlib.crc32(body))
+
+    pixels = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+              + chunk(b'IDAT', zlib.compress(b'\x00\x10\x30\x50')))
+    end = chunk(b'IEND', b'')
+    # Multipart framing takes this valid 10 MiB image above Next's default proxy limit.
+    name = b'Comment\x00'
+    padding = MAX_UPLOAD_BYTES - len(pixels) - len(end) - len(name) - 12
+    return pixels + chunk(b'tEXt', name + b'a' * padding) + end
+
+
+def verify_customer_api(base):
+    """Create synthetic records only in the caller's disposable test installation."""
+    credentials = {'username': 'smoke_' + secrets.token_hex(4), 'password': secrets.token_hex(12)}
+    created = json.loads(api_request(base, '/v1/auth/register', credentials)[2])
+    login = json.loads(api_request(base, '/v1/auth/login', credentials)[2])
+    token = login['accessToken']
+    assert login['user']['id'] == created['user']['id']
+
+    def customer(path, payload=None, method=None):
+        return json.loads(api_request(base, path, payload, token=token, method=method)[2])
+
+    account = customer('/v1/auth/me')
+    assert account['authenticated'] and account['user']['id'] == login['user']['id']
+    assert isinstance(customer('/v1/generation/capabilities')['imageEndpoints'], list)
+    assert customer('/v1/generation/tasks?limit=1')['tasks'] == []
+
+    asset = max_size_test_png()
+    boundary = 'istudio-smoke-' + secrets.token_hex(6)
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="smoke.png"\r\n'
+            'Content-Type: image/png\r\n\r\n').encode() + asset + f'\r\n--{boundary}--\r\n'.encode()
+    status, _, uploaded = api_request(base, '/v1/assets', body, token=token,
+                                      content_type=f'multipart/form-data; boundary={boundary}')
+    assert status == 201
+    asset_id = json.loads(uploaded)['asset']['id']
+    items = customer('/v1/library/assets?kind=uploads')['assets']
+    assert len(items) == 1 and items[0]['id'] == asset_id and items[0]['sizeBytes'] == len(asset)
+    assert api_request(base, items[0]['contentPath'], token=token)[2] == asset
+    assert customer('/v1/library/assets', {'ids': [asset_id], 'favorite': True}, method='PATCH')['updated'] == 1
+    assert customer('/v1/library/assets?kind=uploads&favorite=true')['assets'][0]['id'] == asset_id
+
+    for kind, config in [('prompt', {}), ('preset', {'mode': 'general', 'count': 1})]:
+        item = customer('/v1/personal/prompts', {
+            'kind': kind, 'title': 'Smoke test', 'prompt': 'A blue square', 'config': config,
+        })['item']
+        assert customer(f'/v1/personal/prompts?kind={kind}')['items'][0]['id'] == item['id']
+
+    canvas = customer('/v1/canvases', {'name': 'Smoke canvas'})['canvas']
+    assert customer('/v1/canvases')['canvases'][0]['id'] == canvas['id']
+    assert customer(f'/v1/canvases/{canvas["id"]}')['canvas']['name'] == canvas['name']
+    return token
 
 
 def main():
@@ -55,15 +127,8 @@ def main():
             port = run('port', 'app', '8080').rsplit(':', 1)[1]
             base = 'http://127.0.0.1:' + port
 
-            def request(path, payload=None, token=None, method=None):
-                headers = {'Content-Type': 'application/json'} if payload is not None else {}
-                if token:
-                    headers['Authorization'] = 'Bearer ' + token
-                req = urllib.request.Request(base + path,
-                    data=json.dumps(payload).encode() if payload is not None else None,
-                    headers=headers, method=method)
-                with urllib.request.urlopen(req, timeout=20) as response:
-                    return response.status, response.headers, response.read()
+            def request(path, payload=None, token=None):
+                return api_request(base, path, payload, token=token)
 
             pages = ['/', '/studio', '/inspiration', '/robots.txt', '/sitemap.xml']
             for path in pages:
@@ -128,6 +193,7 @@ def main():
                 "'administrators',(SELECT count(*) FROM admin_users),'assets',(SELECT count(*) FROM assets),"
                 "'generationTasks',(SELECT count(*) FROM generation_tasks),'aiEndpoints',(SELECT count(*) FROM ai_endpoints));"))
             assert private == {'users': 0, 'administrators': 1, 'assets': 0, 'generationTasks': 0, 'aiEndpoints': 0}
+            customer_token = verify_customer_api(base)
             key_hash = run('exec', '-T', 'app', 'node', '-e',
                 "const f=require('fs'),c=require('crypto');process.stdout.write(c.createHash('sha256').update(f.readFileSync('/data/uploads/.auth/signing.key')).digest('hex'))")
 
@@ -145,6 +211,8 @@ def main():
             assert run('exec', '-T', 'app', 'node', '-e',
                 "const f=require('fs'),c=require('crypto');process.stdout.write(c.createHash('sha256').update(f.readFileSync('/data/uploads/.auth/signing.key')).digest('hex'))") == key_hash
             assert request('/v1/admin/auth/me', token=token)[0] == 200
+            assert json.loads(request('/v1/auth/me', token=customer_token)[2])['authenticated']
+            assert len(json.loads(request('/v1/library/assets?kind=uploads', token=customer_token)[2])['assets']) == 1
 
             # A lost API must restart the entire application, not leave a healthy-looking web process.
             container = run('ps', '-q', 'app')
@@ -166,6 +234,7 @@ def main():
             report = {'image': args.image, 'imageId': image['Id'], 'architecture': image['Architecture'],
                       'imageBytes': image['Size'], 'pagesVerified': pages, 'publicPrompts': len(records),
                       'publicCovers': covers, 'freshPrivateData': private, 'editedAndDeletedPromptsPreserved': True,
+                      'customerApiVerified': True, 'uploadedImageBytes': MAX_UPLOAD_BYTES,
                       'signingKeyAndLoginSurviveRecreation': True, 'apiFailureRestartsApplication': True}
             if args.report:
                 args.report.parent.mkdir(parents=True, exist_ok=True)

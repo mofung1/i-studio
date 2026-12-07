@@ -26,7 +26,7 @@ export default async function WorkbenchPage({ searchParams }: WorkbenchPageProps
   const initialTask = studioCommerceTask(params.task)
 
   return (
-    <Suspense fallback={<WorkbenchSkeleton mode={initialMode} />}>
+    <Suspense fallback={<WorkbenchSkeleton mode={initialMode} task={initialTask} />}>
       <StudioToolLauncher />
       <Workbench
         initialMode={initialMode}

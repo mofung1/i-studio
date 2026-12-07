@@ -1,8 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, Download, ImagePlus, RefreshCw, SlidersHorizontal } from 'lucide-react'
-import { AuthenticatedImage, downloadProtectedAsset } from '@/components/authenticated-image'
+import { Columns2, Download, ImagePlus, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import {
+  AuthenticatedImage,
+  downloadProtectedAsset,
+  useProtectedImageUrl,
+} from '@/components/authenticated-image'
 import { useAccount } from '@/components/account-provider'
 import { useGenerationCost } from '@/components/generation-cost'
 import { GenerationFooter } from '@/components/generation-footer'
@@ -35,12 +39,18 @@ export function ProductCreation({
   dirty,
   editorBusy,
   models,
+  showForm = true,
+  showVersions = true,
+  inlineMask = false,
   onProductUpdated,
 }: {
   product: CommerceProduct
   dirty: boolean
   editorBusy: boolean
   models: PublicImageModel[]
+  showForm?: boolean
+  showVersions?: boolean
+  inlineMask?: boolean
   onProductUpdated: (product: CommerceProduct) => void
 }) {
   const { account } = useAccount()
@@ -53,6 +63,7 @@ export function ProductCreation({
   const [resolution, setResolution] = useState<string>(initial.resolution)
   const [count, setCount] = useState(initial.count)
   const [versions, setVersions] = useState<ProductVersion[]>([])
+  const [versionId, setVersionId] = useState('')
   const [nextCursor, setNextCursor] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -63,10 +74,11 @@ export function ProductCreation({
   const [comparison, setComparison] = useState<ProductVersion | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const active = useRef(true)
+  const editTrigger = useRef<HTMLButtonElement>(null)
   const generation = useGenerationTask(`product:${product.id}`)
   const eligibleModels = models.filter((item) => item.capabilities?.referenceImages !== false)
   const selected = eligibleModels.find((item) => item.id === modelId)
-  const cost = useGenerationCost(selected?.id, count)
+  const cost = useGenerationCost(showForm ? selected?.id : undefined, count)
   const pending = generation.isSubmitting || generation.isGenerating
   const compatibility = modelCompatibilityIssue(selected, {
     aspectRatio,
@@ -101,6 +113,7 @@ export function ProductCreation({
     }
   }, [models, modelId])
   useEffect(() => {
+    if (!showVersions) return
     const controller = new AbortController()
     setLoading(true)
     setError('')
@@ -119,11 +132,13 @@ export function ProductCreation({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [product.id, revision])
+  }, [product.id, revision, showVersions])
   const delivered = generation.generationTask?.resultImages?.length ?? 0
   useEffect(() => {
-    if (delivered || generation.generationTask?.status === 'succeeded')
+    if (delivered || generation.generationTask?.status === 'succeeded') {
+      setVersionId('')
       setRevision((value) => value + 1)
+    }
   }, [generation.generationTask?.id, generation.generationTask?.status, delivered])
 
   async function more() {
@@ -204,14 +219,18 @@ export function ProductCreation({
       : !selected
         ? '暂无支持商品参考图的可用模型。'
         : compatibility
+  const preview = versions.find((version) => version.assetId === versionId) ?? versions[0]
+  const adopted = preview && product.adoptedAssetIds?.[preview.purpose] === preview.assetId
+  const canEdit = Boolean(selected?.capabilities?.maskEditing)
   return (
     <>
-      <section className={styles.creation} aria-label="选择用途与生成">
+      <section
+        className={styles.creation}
+        aria-label="选择用途与生成"
+        hidden={!showForm || Boolean(editing)}
+      >
         <div className={styles.sectionHead}>
-          <div>
-            <h2>这次要做什么图片？</h2>
-            <p>根据已保存的商品档案生成，所有结果归入当前商品。</p>
-          </div>
+          <h2>生成候选</h2>
         </div>
         <div className={styles.purposes} role="group" aria-label="图片用途">
           {productPurposes.map((item) => (
@@ -343,20 +362,17 @@ export function ProductCreation({
           </GenerationFooter>
         </footer>
       </section>
-      <section className={styles.versions} aria-label="商品图片版本">
+      <section className={styles.versions} aria-label="商品图片版本" hidden={!showVersions}>
         <div className={styles.sectionHead}>
-          <div>
-            <h2>候选与采用版本</h2>
-            <p>每种用途可采用一张图片，随时可以改用旧版本。</p>
-          </div>
+          <h2>候选与采用版本</h2>
           <button
-            className="studio-secondary"
+            className={styles.iconButton}
             type="button"
+            aria-label="刷新商品图片版本"
             disabled={loading}
             onClick={() => setRevision((value) => value + 1)}
           >
-            <RefreshCw size={15} />
-            刷新
+            <RefreshCw size={15} aria-hidden="true" />
           </button>
         </div>
         {error && (
@@ -373,94 +389,95 @@ export function ProductCreation({
           <p role="status" className={styles.empty}>
             正在读取图片版本…
           </p>
-        ) : !versions.length ? (
+        ) : !preview ? (
           <div className={styles.empty}>
-            <ImagePlus size={32} />
-            <strong>这里会保存这个商品的每次生成</strong>
-            <p>先选择图片用途，生成第一组候选图。</p>
+            <ImagePlus size={26} aria-hidden="true" />
+            <strong>暂无候选图片</strong>
+            <p>生成候选后，可在这里比较、修改与采用。</p>
           </div>
         ) : (
-          <div className={styles.versionGrid}>
-            {versions.map((version) => {
-              const adopted = product.adoptedAssetIds?.[version.purpose] === version.assetId
-              const canEdit = Boolean(selected?.capabilities?.maskEditing)
-              return (
-                <article
+          <article className={styles.candidate}>
+            <div className={styles.versionImage}>
+              <AuthenticatedImage
+                key={preview.assetId}
+                path={preview.thumbnailPath || preview.contentPath}
+                alt={`${product.name} · ${productPurposeLabel(preview.purpose)}`}
+              />
+            </div>
+            <div className={styles.versionStrip} role="group" aria-label="候选图片">
+              {versions.map((version, index) => (
+                <CandidateThumbnail
                   key={version.assetId}
-                  className={`${styles.versionCard}${adopted ? ` ${styles.adopted}` : ''}`}
-                >
-                  <button
-                    className={styles.versionImage}
-                    type="button"
-                    aria-label={`查看${productPurposeLabel(version.purpose)}版本`}
-                    onClick={() => setComparison(version)}
-                  >
-                    <AuthenticatedImage
-                      path={version.thumbnailPath || version.contentPath}
-                      alt={`${product.name} · ${productPurposeLabel(version.purpose)}`}
-                    />
-                  </button>
-                  <div className={styles.versionMeta}>
-                    <strong>{productPurposeLabel(version.purpose)}</strong>
-                    {adopted && (
-                      <span>
-                        <Check size={13} />
-                        已采用
-                      </span>
-                    )}
-                    <p>
-                      {version.parentAssetId ? '局部修改版本' : '生成版本'} · {version.width} ×{' '}
-                      {version.height}
-                    </p>
-                  </div>
-                  <div className={styles.versionActions}>
-                    <button
-                      type="button"
-                      className={adopted ? 'studio-secondary' : 'studio-primary'}
-                      disabled={Boolean(adopting) || adopted}
-                      onClick={() => void adopt(version)}
-                    >
-                      {adopting === version.assetId ? '保存中…' : adopted ? '当前采用' : '采用此图'}
-                    </button>
-                    <button
-                      type="button"
-                      className="studio-secondary"
-                      disabled={!canEdit || pending || dirty || editorBusy}
-                      title={
-                        !canEdit
-                          ? '当前模型暂未开放局部修改，请选择支持的模型'
-                          : dirty
-                            ? '请先保存商品档案'
-                            : '涂抹需要修改的区域'
-                      }
-                      onClick={() => {
-                        generation.setNotice(null)
-                        setEditing(version)
-                      }}
-                    >
-                      <SlidersHorizontal size={14} />
-                      局部修改
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.iconButton}
-                      aria-label={`下载${productPurposeLabel(version.purpose)}图片`}
-                      onClick={() => {
-                        void downloadProtectedAsset(
-                          version.contentPath,
-                          `${product.name}-${productPurposeLabel(version.purpose)}.png`,
-                        ).catch((error) =>
-                          setError(error instanceof Error ? error.message : '下载失败'),
-                        )
-                      }}
-                    >
-                      <Download size={17} />
-                    </button>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+                  version={version}
+                  index={index}
+                  active={version.assetId === preview.assetId}
+                  onChoose={() => setVersionId(version.assetId)}
+                />
+              ))}
+            </div>
+            <div className={styles.versionMeta}>
+              <span>用途</span>
+              <strong>{productPurposeLabel(preview.purpose)}</strong>
+              {adopted && <span className={styles.adoptedBadge}>已采用</span>}
+              {preview.width > 0 && preview.height > 0 && (
+                <span>
+                  {preview.width} × {preview.height}
+                </span>
+              )}
+              {preview.parentAssetId && <span>局部修改版本</span>}
+            </div>
+            <div className={styles.versionActions}>
+              <button
+                type="button"
+                className="studio-secondary"
+                onClick={() => setComparison(preview)}
+              >
+                <Columns2 size={14} aria-hidden="true" />
+                对比图
+              </button>
+              <button
+                ref={editTrigger}
+                type="button"
+                className="studio-secondary"
+                disabled={!canEdit || pending || dirty || editorBusy || (inlineMask && !!editing)}
+                title={
+                  !canEdit
+                    ? '当前模型暂未开放局部修改，请选择支持的模型'
+                    : dirty
+                      ? '请先保存商品档案'
+                      : '涂抹需要修改的区域'
+                }
+                onClick={() => {
+                  generation.setNotice(null)
+                  setEditing(preview)
+                }}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                局部修改
+              </button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label={`下载${productPurposeLabel(preview.purpose)}图片`}
+                onClick={() => {
+                  void downloadProtectedAsset(
+                    preview.contentPath,
+                    `${product.name}-${productPurposeLabel(preview.purpose)}.png`,
+                  ).catch((error) => setError(error instanceof Error ? error.message : '下载失败'))
+                }}
+              >
+                <Download size={17} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={adopted ? 'studio-secondary' : 'studio-primary'}
+                disabled={Boolean(adopting) || adopted}
+                onClick={() => void adopt(preview)}
+              >
+                {adopting === preview.assetId ? '保存中…' : adopted ? '当前采用' : '采用此图'}
+              </button>
+            </div>
+          </article>
         )}
         {nextCursor && (
           <div className={styles.loadMore}>
@@ -472,6 +489,9 @@ export function ProductCreation({
       </section>
       {editing && selected && (
         <ProductMaskEditor
+          key={editing.assetId}
+          inline={inlineMask}
+          hidden={!showVersions}
           version={editing}
           modelId={selected.id}
           modelName={selected.name}
@@ -479,7 +499,13 @@ export function ProductCreation({
             generation.notice?.kind === 'error' ? generation.notice.message : undefined
           }
           onSubmit={(mask, text) => submit(mask, text)}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setEditing(null)
+            if (inlineMask && showVersions)
+              window.requestAnimationFrame(() =>
+                editTrigger.current?.focus({ preventScroll: true }),
+              )
+          }}
         />
       )}
       {comparison && (
@@ -508,5 +534,33 @@ export function ProductCreation({
         />
       )}
     </>
+  )
+}
+
+function CandidateThumbnail({
+  version,
+  index,
+  active,
+  onChoose,
+}: {
+  version: ProductVersion
+  index: number
+  active: boolean
+  onChoose: () => void
+}) {
+  const { source } = useProtectedImageUrl(
+    version.thumbnailPath || version.contentPath,
+    version.assetId,
+  )
+  return (
+    <button
+      type="button"
+      className={styles.versionThumbnail}
+      aria-label={`查看第 ${index + 1} 张候选图，${productPurposeLabel(version.purpose)}`}
+      aria-pressed={active}
+      onClick={onChoose}
+    >
+      {source ? <img alt="" src={source} /> : <ImagePlus size={18} aria-hidden="true" />}
+    </button>
   )
 }

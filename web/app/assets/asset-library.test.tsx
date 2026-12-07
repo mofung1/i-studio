@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HistoryTask } from '@/components/workbench/use-task-history'
 import type { LibraryAsset } from '@/lib/library'
 import { downloadProtectedAsset } from '@/components/authenticated-image'
-import { AssetLibrary } from './asset-library'
+import { AssetLibraryWorkspace } from './asset-library-workspace'
 
 const navigation = vi.hoisted(() => ({ router: { replace: vi.fn() }, query: '' }))
 vi.mock('next/navigation', () => ({
   useRouter: () => navigation.router,
   useSearchParams: () => new URLSearchParams(navigation.query),
 }))
-vi.mock('@/components/account-access', () => ({
-  AccountBoundary: ({ children }: { children: ReactNode }) => children,
+vi.mock('@/components/account-provider', () => ({
+  useAccount: () => ({ account: { authenticated: true, user: { id: 'asset-test' } } }),
 }))
 vi.mock('@/components/studio-shell', () => ({
   StudioShell: ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
@@ -31,7 +31,12 @@ vi.mock('@/components/image-comparison-button', async () => ({
 }))
 vi.mock('@/components/authenticated-image', () => ({
   AuthenticatedImage: ({ alt }: { alt: string }) => <img alt={alt} />,
-  useProtectedImageUrl: (path: string) => ({ source: path, state: 'loaded', retry: vi.fn() }),
+  useProtectedImageUrl: (path: string) => ({
+    source: path,
+    resolvedPath: path,
+    state: 'loaded',
+    retry: vi.fn(),
+  }),
   downloadProtectedAsset: vi.fn().mockResolvedValue(undefined),
 }))
 let root: Root
@@ -68,8 +73,15 @@ const escape = async (target: EventTarget = document) =>
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     )
   })
-const render = () => act(async () => root.render(<AssetLibrary view="images" />))
+const render = () => act(async () => root.render(<AssetLibraryWorkspace view="images" />))
 const enterBatch = () => act(async () => button('批量管理').click())
+function deferResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((finish) => {
+    resolve = finish
+  })
+  return { promise, resolve }
+}
 beforeEach(() => {
   navigation.query = ''
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -163,6 +175,88 @@ it('omits the project creation link for an unknown deep-linked project', async (
   expect(container.querySelector('header a')).toBeNull()
 })
 
+it('shows cached rows on return and waits for a fresh pagination cursor', async () => {
+  const originalFetch = fetch
+  const refresh = deferResponse()
+  const firstPage = vi.fn<() => Promise<Response>>()
+  firstPage
+    .mockResolvedValueOnce(Response.json({ assets: [asset(1)], total: 2, nextCursor: 'cached' }))
+    .mockReturnValueOnce(refresh.promise)
+  const nextPage = vi.fn(async (_cursor: string) =>
+    Response.json({ assets: [asset(10)], total: 2, nextCursor: '' }),
+  )
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input)
+    if (url.pathname !== '/v1/library/assets') return originalFetch(input, init)
+    if (url.searchParams.get('kind') === 'uploads') {
+      return Response.json({ assets: [asset(8)], total: 1, nextCursor: '' })
+    }
+    const cursor = url.searchParams.get('cursor')
+    return cursor ? nextPage(cursor) : firstPage()
+  })
+  await render()
+  const tabs = container.querySelector('[aria-label="资产库视图"]')
+  expect(button('加载更多').disabled).toBe(false)
+  await act(async () => root.render(<AssetLibraryWorkspace view="uploads" />))
+  expect(container.querySelector('.asset-records')?.textContent).toContain('作品 8')
+
+  await render()
+  const list = container.querySelector('.asset-records')
+  expect(container.querySelector('[aria-label="资产库视图"]')).toBe(tabs)
+  expect(list?.getAttribute('aria-busy')).toBe('false')
+  expect(list?.textContent).toContain('作品 1')
+  expect(list?.textContent).not.toContain('作品 8')
+  expect(firstPage).toHaveBeenCalledTimes(2)
+  expect(button('加载更多')).toBeUndefined()
+
+  await act(async () =>
+    refresh.resolve(Response.json({ assets: [asset(9)], total: 2, nextCursor: 'fresh' })),
+  )
+  expect(list?.textContent).toContain('作品 9')
+  expect(list?.textContent).not.toContain('作品 1')
+  await act(async () => button('加载更多').click())
+  expect(nextPage).toHaveBeenCalledExactlyOnceWith('fresh')
+  expect(list?.textContent).toContain('作品 10')
+})
+
+it('finishes loading when a favorite changes during a return to the asset list', async () => {
+  await render()
+  await act(async () => button('收藏 作品 2').click())
+  const originalFetch = fetch
+  const patch = deferResponse()
+  const stalePage = deferResponse()
+  const list = container.querySelector('.asset-records')
+  let waitingForReturn = true
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') return patch.promise
+    const url = new URL(input)
+    if (
+      url.pathname === '/v1/library/assets' &&
+      !url.searchParams.has('kind') &&
+      waitingForReturn
+    ) {
+      waitingForReturn = false
+      return stalePage.promise
+    }
+    return originalFetch(input, init)
+  })
+
+  await act(async () => button('取消收藏 作品 2').click())
+  await act(async () => root.render(<AssetLibraryWorkspace view="uploads" />))
+  await render()
+  expect(list?.getAttribute('aria-busy')).toBe('true')
+  const staleAssets = assets
+  assets = assets.map((item) => (item.id === 'asset-2' ? { ...item, favorite: false } : item))
+  await act(async () => patch.resolve(Response.json({ updated: 1 })))
+  await act(async () =>
+    stalePage.resolve(Response.json({ assets: staleAssets, total: 3, nextCursor: '' })),
+  )
+
+  expect(list?.getAttribute('aria-busy')).toBe('false')
+  expect(button('刷新作品').disabled).toBe(false)
+  expect(button('收藏 作品 2').getAttribute('aria-pressed')).toBe('false')
+})
+
 describe('task progress in the asset library', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -177,7 +271,7 @@ describe('task progress in the asset library', () => {
     createdAt: '2026-10-18T00:00:00Z',
     input: { prompt: id },
   })
-  const showTasks = () => act(async () => root.render(<AssetLibrary view="tasks" />))
+  const showTasks = () => act(async () => root.render(<AssetLibraryWorkspace view="tasks" />))
   const advance = (ms = 5000) => act(async () => vi.advanceTimersByTimeAsync(ms))
 
   function mockVisibility(initial: DocumentVisibilityState = 'visible') {
@@ -218,6 +312,30 @@ describe('task progress in the asset library', () => {
     })
     return { batch, unexpected }
   }
+
+  it('shows a selected task and its delivered images in the wide preview', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    serveTasks([
+      {
+        ...task('玻璃温室', 'succeeded'),
+        resultImages: ['/v1/assets/first/content', '/v1/assets/second/content'],
+      },
+    ])
+    await showTasks()
+    await act(async () => container.querySelector<HTMLButtonElement>('.asset-task-select')!.click())
+    const panel = container.querySelector('aside[aria-labelledby="asset-task-preview-title"]')!
+    expect(panel.textContent).toContain('玻璃温室')
+    const delivered = panel.querySelector('[aria-label="交付图片"]')!
+    expect(delivered.querySelectorAll('button')).toHaveLength(2)
+    await act(async () => button('查看 生成结果 2', delivered).click())
+    const viewer = document.querySelector(
+      '[role="dialog"][aria-label="玻璃温室 · 生成结果 2查看器"]',
+    )!
+    expect(viewer.querySelector('img')?.getAttribute('src')).toBe('/v1/assets/second/content')
+    await escape()
+    await act(async () => button('查看配置', panel).click())
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('载入配置继续创作')
+  })
 
   it('refreshes only active tasks in one request, merges by ID and stops at terminal states', async () => {
     const { batch, unexpected } = serveTasks([
@@ -374,6 +492,33 @@ describe('task progress in the asset library', () => {
     await advance()
     expect(container.querySelector('.asset-card')?.textContent).toContain('生成完成')
     expect(batch).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the first page before polling cached task history', async () => {
+    const processing = task('pending', 'processing')
+    const { batch } = serveTasks([processing])
+    batch.mockImplementation(() => Response.json({ tasks: [task('pending', 'succeeded')] }))
+    await showTasks()
+    await render()
+
+    const originalFetch = fetch
+    const refresh = deferResponse()
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (new URL(input).pathname === '/v1/generation/tasks') return refresh.promise
+      return originalFetch(input, init)
+    })
+    await showTasks()
+    expect(container.querySelector('.asset-card')?.textContent).toContain('正在生成')
+    expect(container.querySelector('.asset-records')?.getAttribute('aria-busy')).toBe('false')
+    await advance()
+    expect(batch).not.toHaveBeenCalled()
+
+    await act(async () =>
+      refresh.resolve(Response.json({ tasks: [processing], total: 1, nextCursor: '' })),
+    )
+    await advance()
+    expect(batch.mock.calls.map(([ids]) => ids)).toEqual([['pending']])
+    expect(container.querySelector('.asset-card')?.textContent).toContain('生成完成')
   })
 
   it('includes all loaded pages within the batch limit and retries only the failed group', async () => {

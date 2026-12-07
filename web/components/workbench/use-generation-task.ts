@@ -17,6 +17,13 @@ export type InlineGenerationTask = {
   status: string
   input?: GenerationInput & ImageRedoMetadata
   resultImages?: string[]
+  billing?: {
+    quantity: number
+    reservedMinor: number
+    chargedMinor: number
+    refundedMinor: number
+    settled: boolean
+  }
   resultDetails?: Array<{
     contentPath: string
     width: number

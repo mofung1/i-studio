@@ -1,7 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { BookOpen, FileText, Plus, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import layout from './assets/library-layout.module.css'
+import styles from './inspiration-submissions.module.css'
 import { apiBaseUrl, getAccessToken } from '@/lib/api'
 import { libraryRequest } from '@/lib/library'
 import { formatCredits, refreshAccount } from '@/lib/credits'
@@ -15,7 +18,7 @@ import {
 } from '@/lib/inspiration-submissions'
 import { AccountAccess } from './account-access'
 import { useAccount } from './account-provider'
-import { LibraryDialog, LibrarySelect } from './library-controls'
+import { LibraryDialog } from './library-controls'
 import { ConfirmDialog } from './confirm-dialog'
 import { InspirationSubmissionCover } from './inspiration-submission-cover'
 import { SubmissionHistory } from './inspiration-submission-history'
@@ -55,6 +58,7 @@ function SubmissionList({ creditName }: { creditName: string }) {
   const [detail, setDetail] = useState<SubmissionDetail | null>(null)
   const [withdrawing, setWithdrawing] = useState<InspirationSubmission | null>(null)
   const active = useRef(true)
+  const recordsRef = useRef<HTMLDivElement>(null)
   const intent = useRef<{ from: string | null; create: boolean } | null>(null)
   useEffect(() => {
     active.current = true
@@ -65,6 +69,7 @@ function SubmissionList({ creditName }: { creditName: string }) {
   useEffect(() => {
     const controller = new AbortController()
     const token = getAccessToken()
+    if (recordsRef.current) recordsRef.current.scrollTop = 0
     setLoading(true)
     setError('')
     Promise.all([
@@ -178,152 +183,194 @@ function SubmissionList({ creditName }: { creditName: string }) {
     }
   }
   return (
-    <main className="personal-library submission-library">
-      <div className="submission-heading">
-        <Link className="studio-secondary" href="/inspire">
-          返回发现灵感
-        </Link>
-        <button
-          type="button"
-          className="studio-primary"
-          disabled={!settings?.enabled}
-          onClick={() => {
-            setSeed(undefined)
-            setEditing('new')
-          }}
-        >
-          分享提示词
-        </button>
-      </div>
-      <div className="submission-toolbar">
-        <LibrarySelect
-          label="筛选投稿状态"
-          value={status}
-          options={submissionStatuses}
-          onChange={(value) => {
-            setPage(1)
-            setStatus(value)
-          }}
-        />
-        <button
-          type="button"
-          className="studio-secondary"
-          disabled={loading}
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          刷新投稿
-        </button>
-        <span className="library-count">{data?.total ?? 0} 条投稿</span>
-      </div>
-      {settings && (
-        <p className="library-count">
-          {settings.enabled
-            ? `每天最多提交 ${settings.dailyLimit} 次，修改重提计入次数。`
-            : '投稿暂未开放，已有投稿仍可查看和撤回。'}
-        </p>
-      )}
-      {error && (
-        <p className="settings-error" role="alert">
-          {error}
+    <main className={layout.page}>
+      <div className={layout.toolbar}>
+        <div className={layout.controls}>
+          <Link className="studio-secondary" href="/inspire">
+            <BookOpen size={15} aria-hidden="true" />
+            返回灵感库
+          </Link>
+          <div className={layout.segments} role="group" aria-label="筛选投稿状态">
+            {submissionStatuses.map(([value, label]) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={status === value}
+                onClick={() => {
+                  setPage(1)
+                  setStatus(value)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={layout.controls}>
           <button
             type="button"
-            className="library-command"
+            className="studio-secondary"
+            aria-label="刷新投稿"
+            title="刷新投稿"
+            disabled={loading}
             onClick={() => setRevision((value) => value + 1)}
           >
-            重试
+            <RefreshCw size={15} aria-hidden="true" />
           </button>
-        </p>
-      )}
-      {notice && (
-        <p className="library-feedback" role="status">
-          {notice}
-        </p>
-      )}
-      {loading && <p role="status">正在加载投稿…</p>}
-      {!loading && !data?.submissions.length && !error && (
-        <div className="library-empty-state">
-          <strong>{status === 'all' ? '还没有投稿' : '没有这个状态的投稿'}</strong>
-          <p>分享一份提示词和效果封面，通过审核后会出现在发现灵感中。</p>
+          <button
+            type="button"
+            className="studio-primary"
+            disabled={!settings?.enabled}
+            onClick={() => {
+              setSeed(undefined)
+              setEditing('new')
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            分享提示词
+          </button>
         </div>
-      )}
-      <div className="submission-grid">
-        {data?.submissions.map((item) => (
-          <article className="submission-card" key={item.id}>
-            <InspirationSubmissionCover path={item.coverPath} title={item.title} />
-            <div className="submission-card-content">
-              <span className="submission-status">{submissionStatus(item)}</span>
-              <small>
-                {item.category} · 版本 {item.version}
-              </small>
-              <h2>{item.title}</h2>
-              <p className="submission-excerpt">{item.prompt}</p>
-              {item.reviewReason && (
-                <p className="submission-review-reason">审核说明：{item.reviewReason}</p>
-              )}
-              {item.status !== 'approved' && item.published && (
-                <p>已通过的版本 {item.publishedVersion} 仍在公开展示。</p>
-              )}
-              {item.rewardMinor > 0 && (
-                <p>
-                  已获奖励 {formatCredits(item.rewardMinor)} {creditName}
-                </p>
-              )}
-              <div className="submission-actions">
-                <button
-                  type="button"
-                  className="studio-secondary"
-                  disabled={busy}
-                  onClick={() => void inspect(item)}
-                >
-                  查看记录
-                </button>
-                {item.status !== 'pending' && settings?.enabled && (
-                  <button
-                    type="button"
-                    className="studio-secondary"
-                    onClick={() => setEditing(item)}
-                  >
-                    修改重提
-                  </button>
-                )}
-                {(item.status === 'pending' || item.published) && (
-                  <button
-                    type="button"
-                    className="library-command"
-                    disabled={busy}
-                    onClick={() => setWithdrawing(item)}
-                  >
-                    撤回分享
-                  </button>
-                )}
-              </div>
-            </div>
-          </article>
-        ))}
       </div>
-      {data && data.totalPages > 1 && (
-        <nav className="submission-pagination" aria-label="投稿分页">
-          <button
-            type="button"
-            className="studio-secondary"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((value) => value - 1)}
-          >
-            上一页
-          </button>
-          <span>
-            {data.page} / {data.totalPages}
-          </span>
-          <button
-            type="button"
-            className="studio-secondary"
-            disabled={page >= data.totalPages || loading}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            下一页
-          </button>
-        </nav>
-      )}
+      <section
+        className={`${layout.panel} ${styles.results}`}
+        aria-labelledby="submission-list-title"
+        aria-busy={loading}
+      >
+        <div className={layout.panelHead}>
+          <h1 className={layout.heading} id="submission-list-title">
+            <span className={layout.headingIcon}>
+              <FileText size={15} aria-hidden="true" />
+            </span>
+            我的投稿
+          </h1>
+          <span className="library-count">共 {data?.total ?? 0} 条</span>
+        </div>
+        {settings && (
+          <p className={styles.limit}>
+            {settings.enabled
+              ? `每天最多提交 ${settings.dailyLimit} 次，修改重提计入次数。`
+              : '投稿暂未开放，已有投稿仍可查看和撤回。'}
+          </p>
+        )}
+        {error && (
+          <p className="settings-error" role="alert">
+            {error}
+            <button
+              type="button"
+              className="library-command"
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              重试
+            </button>
+          </p>
+        )}
+        {notice && (
+          <p className="library-feedback" role="status">
+            {notice}
+          </p>
+        )}
+        <div
+          className={layout.scroll}
+          ref={recordsRef}
+          id="submission-records"
+          role="region"
+          aria-label="投稿列表"
+          tabIndex={0}
+        >
+          {loading && (
+            <p className="library-count" role="status">
+              正在加载投稿…
+            </p>
+          )}
+          {!loading && !data?.submissions.length && !error && (
+            <div className="library-empty-state">
+              <strong>{status === 'all' ? '还没有投稿' : '没有这个状态的投稿'}</strong>
+              <p>分享一份提示词和效果封面，通过审核后会出现在灵感库中。</p>
+            </div>
+          )}
+          <div className={styles.grid}>
+            {data?.submissions.map((item) => (
+              <article className={styles.card} data-status={item.status} key={item.id}>
+                <InspirationSubmissionCover path={item.coverPath} title={item.title} />
+                <div className={styles.cardContent}>
+                  <div className={styles.cardMeta}>
+                    <span className={styles.status}>{submissionStatus(item)}</span>
+                    <small>
+                      {item.category} / 版本 {item.version}
+                    </small>
+                  </div>
+                  <h2>{item.title}</h2>
+                  <p className="submission-excerpt">{item.prompt}</p>
+                  {item.reviewReason && (
+                    <p className="submission-review-reason">审核说明：{item.reviewReason}</p>
+                  )}
+                  {item.status !== 'approved' && item.published && (
+                    <p>已通过的版本 {item.publishedVersion} 仍在公开展示。</p>
+                  )}
+                  {item.rewardMinor > 0 && (
+                    <p>
+                      已获奖励 {formatCredits(item.rewardMinor)} {creditName}
+                    </p>
+                  )}
+                  <div className={`${layout.actions} ${styles.cardActions}`}>
+                    <button
+                      type="button"
+                      className="studio-secondary"
+                      disabled={busy}
+                      onClick={() => void inspect(item)}
+                    >
+                      <FileText size={14} aria-hidden="true" />
+                      查看记录
+                    </button>
+                    {item.status !== 'pending' && settings?.enabled && (
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        onClick={() => setEditing(item)}
+                      >
+                        修改重提
+                      </button>
+                    )}
+                    {(item.status === 'pending' || item.published) && (
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        disabled={busy}
+                        onClick={() => setWithdrawing(item)}
+                      >
+                        撤回分享
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          {data && data.totalPages > 1 && (
+            <nav className="submission-pagination" aria-label="投稿分页">
+              <button
+                type="button"
+                className="studio-secondary"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((value) => value - 1)}
+              >
+                上一页
+              </button>
+              <span>
+                {data.page} / {data.totalPages}
+              </span>
+              <button
+                type="button"
+                className="studio-secondary"
+                disabled={page >= data.totalPages || loading}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                下一页
+              </button>
+            </nav>
+          )}
+        </div>
+      </section>
       {editing === 'new' && seed && settings?.enabled && (
         <PersonalPromptShare
           source={seed}

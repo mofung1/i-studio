@@ -1,30 +1,118 @@
 /* 无限画布：节点式生图工作流。占满 studio-content，视口平移缩放走 transform。 */
 
 .canvas-editor {
-  position: relative;
+  --canvas-selection: light-dark(#b74916, #ff9b69);
   height: 100%;
-  min-height: 0;
+  min-height: 420px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  gap: var(--layout-gap);
   outline: none;
-  background: var(--surface-2);
 }
 
-.canvas-toolbar {
+.canvas-page-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.canvas-page-toolbar h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.canvas-editor-header {
+  justify-content: flex-start;
+}
+
+.canvas-editor-back {
+  flex-shrink: 0;
+}
+
+.canvas-editor-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.canvas-editor-name h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-editor-name button {
+  flex-shrink: 0;
+}
+
+.canvas-name-input {
+  width: min(240px, 100%);
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: var(--text-small);
+}
+
+.canvas-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--app-background);
+}
+
+.canvas-toolbar,
+.canvas-zoom-toolbar {
   position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 12px;
   z-index: 10;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px;
+}
+
+.canvas-toolbar,
+.canvas-zoom-controls,
+.canvas-zoom-toolbar .canvas-fit-tool {
+  padding: 3px 5px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(23, 23, 23, 0.08);
+  border-radius: 11px;
+  box-shadow: var(--shadow-sm);
+}
+
+.canvas-toolbar {
+  top: 12px;
+  gap: 2px;
+}
+
+.canvas-zoom-toolbar {
+  bottom: 12px;
+}
+
+.canvas-zoom-toolbar .canvas-fit-tool {
+  height: 42px;
+  padding: 0 11px;
+}
+
+.canvas-zoom-toolbar .canvas-fit-tool:hover {
+  border-color: var(--line-strong);
 }
 
 .canvas-tool {
@@ -38,6 +126,7 @@
   color: var(--foreground-2);
   background: transparent;
   font-size: var(--text-small);
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -50,20 +139,6 @@
 .canvas-tool:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.canvas-toolbar-hint {
-  margin: 0 6px;
-  color: var(--muted);
-  font-size: var(--text-caption);
-  white-space: nowrap;
-}
-
-.canvas-toolbar-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--border);
 }
 
 .canvas-zoom-controls {
@@ -92,19 +167,39 @@
 }
 
 .canvas-save-state {
-  /* 固定占位宽度，文本在「保存中…/已保存/保存失败」之间切换时不改变居中工具栏的宽度，避免整条信息条左右晃动。 */
-  min-width: 4em;
-  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  margin-inline-start: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
   color: var(--muted);
   font-size: var(--text-caption);
+  font-weight: 600;
   white-space: nowrap;
 }
 
+.canvas-save-state:empty {
+  visibility: hidden;
+}
+
 .canvas-save-state.is-saved {
-  color: var(--foreground-2);
+  background: light-dark(#e7f5ee, #1f352c);
+  color: light-dark(#146950, #8ce0be);
+}
+
+.canvas-save-state.is-saved::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 .canvas-save-state.is-error {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -188,8 +283,8 @@
   overflow: hidden;
   touch-action: none;
   cursor: grab;
-  background-image: radial-gradient(var(--line-hover) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image: radial-gradient(var(--line-hover) 0.8px, transparent 1px);
+  background-size: 20px 20px;
   background-position: 0 0;
 }
 
@@ -228,11 +323,10 @@
 }
 
 .canvas-node.is-selected {
-  border-color: var(--foreground);
+  border-color: var(--canvas-selection);
   box-shadow:
-    0 0 0 1px var(--surface),
-    0 0 0 2px var(--foreground),
-    0 10px 28px rgba(23, 23, 23, 0.1);
+    0 0 0 1px var(--canvas-selection),
+    var(--shadow-md);
 }
 
 /* 执行流：正在生成的节点以呼吸边框高亮，区别于普通选中态。 */
@@ -261,9 +355,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 40px;
-  padding: 0 10px 0 14px;
-  border-bottom: 1px solid var(--border-soft);
-  background: var(--surface-subtle);
+  padding: 7px 10px 0;
   cursor: grab;
 }
 
@@ -275,9 +367,30 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--foreground-2);
-  font-size: var(--text-small);
-  font-weight: 600;
+  flex-shrink: 0;
+  color: var(--foreground);
+  font-size: var(--text-ui);
+  font-weight: 650;
+}
+
+.canvas-node-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-subtle);
+}
+
+.canvas-node-spec {
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-caption);
 }
 
 .canvas-node-actions {
@@ -307,6 +420,8 @@
 
 .canvas-node:hover .canvas-node-delete,
 .canvas-node:hover .canvas-node-duplicate,
+.canvas-node:focus-within .canvas-node-delete,
+.canvas-node:focus-within .canvas-node-duplicate,
 .canvas-node.is-selected .canvas-node-delete,
 .canvas-node.is-selected .canvas-node-duplicate {
   opacity: 1;
@@ -328,7 +443,7 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  padding: 12px;
+  padding: 7px 10px 10px;
   min-width: 0;
 }
 
@@ -351,14 +466,58 @@
   min-width: 0;
 }
 
-/* 提示词输入区：无边框、贴着节点底色，像独立创作面板的输入区。 */
+.canvas-node-form:has(> .canvas-node-parameters) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.canvas-node-form
+  > :is(
+    .canvas-node-results,
+    .canvas-node-parameters[open],
+    .canvas-node-error,
+    .canvas-node-status,
+    .canvas-node-placeholder
+  ) {
+  grid-column: 1 / -1;
+}
+
+.canvas-node-parameters {
+  min-width: 0;
+}
+
+.canvas-node-parameters > summary {
+  padding: 5px;
+  width: fit-content;
+  border-radius: 6px;
+  color: var(--foreground-2);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.canvas-node-parameters > summary:hover {
+  background: var(--control-hover);
+}
+
+.canvas-node-parameters > .canvas-node-form {
+  padding-top: 4px;
+}
+
+.canvas-node-run {
+  grid-column: 2;
+  justify-self: end;
+}
+
 .canvas-node-prompt {
   width: 100%;
   min-height: 76px;
-  resize: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
   color: var(--foreground);
   font-size: var(--text-small);
   line-height: 1.65;
@@ -373,6 +532,8 @@
 
 .canvas-node-prompt:focus {
   outline: none;
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .canvas-node-instruction {
@@ -436,9 +597,9 @@
   height: 32px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  background: var(--foreground);
-  color: var(--surface);
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
   font-size: var(--text-small);
   font-weight: 600;
   cursor: pointer;
@@ -494,8 +655,18 @@
 
 .canvas-node-results {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+
+.canvas-node-results:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.canvas-node-result-item:only-child .canvas-node-result-image {
+  max-height: 340px;
+  aspect-ratio: auto;
+  object-fit: contain;
 }
 
 .canvas-node-result-image {
@@ -507,24 +678,26 @@
   background: var(--surface-subtle);
 }
 
-.canvas-node-result-item {
+.canvas-node-result-media {
   position: relative;
+  overflow: hidden;
+  border-radius: 8px;
 }
 
 .canvas-node-result-actions {
-  position: absolute;
-  right: 4px;
-  top: 4px;
   display: flex;
   align-items: center;
-  gap: 3px;
-  opacity: 0;
-  transition: opacity 120ms ease;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
 }
 
-.canvas-node-result-item:hover .canvas-node-result-actions,
-.canvas-node-result-actions:focus-within {
-  opacity: 1;
+.canvas-node-result-actions > button > span {
+  display: none;
+}
+
+.canvas-node-result-item:only-child .canvas-node-result-actions > button > span {
+  display: inline;
 }
 
 /* 结果图 hover 元信息：分辨率 × 耗时，覆盖在图片底部 */
@@ -551,46 +724,40 @@
   opacity: 1;
 }
 
-.canvas-node-result-download,
-.canvas-node-result-remove,
-.canvas-node-result-pin {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  color: var(--surface);
-  background: var(--foreground);
-  cursor: pointer;
-  transition:
-    background 120ms ease,
-    opacity 120ms ease;
-}
-
-.canvas-node-result-download:hover,
-.canvas-node-result-remove:hover {
-  background: var(--foreground-2);
-}
-
-.canvas-node-result-remove:hover {
-  background: var(--danger);
-}
-
-/* 设为参考：默认半透明，勾选后实心高亮，未勾选时不作为下游参考 */
-.canvas-node-result-pin {
+.canvas-node-result-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
   color: var(--foreground);
   background: var(--surface);
-  border: 1px solid var(--line-strong);
-  opacity: 0.85;
+  cursor: pointer;
+  font-size: var(--text-caption);
 }
 
-.canvas-node-result-pin.is-active {
-  color: var(--surface);
-  background: var(--foreground);
-  border-color: var(--foreground);
-  opacity: 1;
+.canvas-node-result-actions button:hover:not(:disabled) {
+  background: var(--control-hover);
+}
+
+.canvas-node-result-actions .canvas-node-result-remove:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.canvas-node-result-actions .canvas-node-result-pin.is-active {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.canvas-node-result-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .is-spinning {
@@ -796,14 +963,14 @@
 /* 小地图：缩略节点与连线，视口框标记当前可见区域，点击跳转 */
 .canvas-minimap {
   position: absolute;
-  right: 16px;
-  bottom: 16px;
+  right: 12px;
+  bottom: 12px;
   z-index: 8;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(23, 23, 23, 0.08);
+  box-shadow: var(--shadow-sm);
   cursor: crosshair;
 }
 
@@ -820,9 +987,15 @@
 
 .canvas-minimap-node {
   position: absolute;
-  background: var(--foreground-2);
-  border-radius: 2px;
+  background: var(--line-hover);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
   pointer-events: none;
+}
+
+.canvas-minimap-node.is-selected {
+  background: color-mix(in srgb, var(--canvas-selection) 16%, var(--surface));
+  border-color: var(--canvas-selection);
 }
 
 .canvas-minimap-viewport {
@@ -905,12 +1078,42 @@
   line-height: 1.6;
 }
 
-/* 画布列表页 */
+/* 画布列表 */
 .canvas-manager {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 28px 20px 48px;
+  display: grid;
+  gap: var(--layout-gap);
+  align-content: start;
+  min-width: 0;
+}
+
+.canvas-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.canvas-page-heading > span:last-child {
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.canvas-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.canvas-gallery {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  container-type: inline-size;
 }
 
 .canvas-manager-status {
@@ -924,100 +1127,99 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin: 48px auto;
-  max-width: 360px;
-  padding: 32px 24px;
+  min-height: 220px;
+  padding: 24px;
   text-align: center;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px dashed var(--line-strong);
-  border-radius: 14px;
 }
 
 .canvas-manager-empty--center {
-  justify-content: center;
-  min-height: 60vh;
-  margin-top: 0;
+  min-height: 55vh;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
 }
 
 .canvas-manager-empty strong {
   color: var(--foreground-2);
-  font-size: var(--text-small);
-  font-weight: 600;
+  font-size: var(--text-ui);
+  font-weight: 650;
 }
 
 .canvas-manager-empty p {
   margin: 0;
-  font-size: var(--text-caption);
+  font-size: var(--text-small);
   line-height: 1.6;
 }
 
-.canvas-manager-empty .studio-primary,
-.canvas-manager-empty .studio-secondary {
-  margin-top: 8px;
-}
-
 .canvas-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--layout-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .canvas-card {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 86px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
 }
 
 .canvas-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 6px 20px rgba(23, 23, 23, 0.06);
 }
 
 .canvas-card-open {
-  flex: 1;
-  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px;
-  border-radius: inherit;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 4px 1px;
+  color: var(--foreground-2);
   text-decoration: none;
 }
 
-.canvas-card-open:focus-visible {
+.canvas-card-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  content: '';
+}
+
+.canvas-card-open:focus-visible::after {
   outline: 2px solid var(--foreground);
-  outline-offset: -2px;
+  outline-offset: 1px;
+}
+
+.canvas-card-open > svg {
+  flex-shrink: 0;
 }
 
 .canvas-card-preview {
   position: relative;
-  flex: none;
   display: grid;
   place-items: center;
-  width: 104px;
-  height: 64px;
+  aspect-ratio: 5 / 4;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface-subtle);
   color: var(--muted);
+  background-color: var(--surface-subtle);
+  background-image: radial-gradient(var(--line-hover) 0.8px, transparent 1px);
+  background-size: 12px 12px;
 }
 
 .canvas-card-graph {
-  width: 100%;
-  height: 100%;
+  width: 72%;
+  height: 72%;
 }
 
 .canvas-card-graph line {
@@ -1042,7 +1244,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   background: var(--surface-subtle);
   opacity: 0;
   transition: opacity 140ms ease-out;
@@ -1055,173 +1257,154 @@
 .canvas-card-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
+  line-height: 1.45;
 }
 
 .canvas-card-name {
   color: var(--foreground);
-  font-size: var(--text-small);
-  font-weight: 600;
+  font-size: var(--text-ui);
+  font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .canvas-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 10px;
   color: var(--muted);
   font-size: var(--text-caption);
 }
 
-.canvas-card-delete {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-right: 10px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted);
-  background: transparent;
-  cursor: pointer;
+.canvas-card-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
   opacity: 0;
-  transition:
-    opacity 120ms ease,
-    background 120ms ease,
-    color 120ms ease;
+  transition: opacity 120ms ease;
 }
 
-.canvas-card:hover .canvas-card-delete,
-.canvas-card-delete:focus-visible {
+.canvas-card:hover .canvas-card-actions,
+.canvas-card:focus-within .canvas-card-actions {
   opacity: 1;
 }
 
-.canvas-card-delete:hover {
+.canvas-card-actions button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--foreground);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.canvas-card-actions .canvas-card-delete:hover {
   color: var(--danger);
   background: var(--danger-soft);
 }
 
-.canvas-card-rename {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted);
-  background: transparent;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 120ms ease,
-    background 120ms ease,
-    color 120ms ease;
-}
-
-.canvas-card:hover .canvas-card-rename,
-.canvas-card-rename:focus-visible {
-  opacity: 1;
-}
-
-.canvas-card-rename:hover {
-  color: var(--foreground);
+.canvas-card-actions .canvas-card-rename:hover {
   background: var(--control-hover);
 }
 
 .canvas-card-rename-input {
-  flex: 1;
   min-width: 0;
-  height: 40px;
-  margin: 8px 10px;
-  padding: 0 12px;
-  border: 1px solid var(--foreground);
+  min-height: 39px;
+  margin: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
   color: var(--foreground);
   font-size: var(--text-small);
 }
 
-.canvas-card-rename-input:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-soft);
+.canvas-manager-error {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: var(--text-small);
 }
 
-.canvas-manager-error {
-  margin: 16px 0 0;
-  color: var(--danger);
-  font-size: var(--text-caption);
-  text-align: center;
+@container (max-width: 800px) {
+  .canvas-card-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 430px) {
+  .canvas-card-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (hover: none), (pointer: coarse) {
-  .canvas-card-delete,
-  .canvas-card-rename {
+  .canvas-card-actions {
     opacity: 1;
   }
-}
 
-@media (max-width: 520px) {
-  .canvas-manager {
-    padding: 16px 12px 32px;
-  }
-
-  .canvas-card {
-    gap: 0;
-    min-height: 72px;
-  }
-
-  .canvas-card-open {
-    gap: 10px;
-    padding: 8px;
-  }
-
-  .canvas-card-preview {
-    width: 78px;
-    height: 54px;
-  }
-
-  .canvas-card-delete,
-  .canvas-card-rename {
+  .canvas-card-actions button {
     width: 44px;
     height: 44px;
   }
+}
 
-  .canvas-card-delete {
-    margin-right: 2px;
+@media (max-width: 900px) {
+  .canvas-editor {
+    height: max(420px, calc(100svh - 138px));
+  }
+}
+
+@media (max-width: 540px) {
+  .canvas-page-toolbar,
+  .canvas-gallery {
+    padding-inline: 8px;
+  }
+
+  .canvas-page-heading {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .canvas-page-toolbar > .studio-primary {
+    flex-shrink: 0;
+    padding-inline: 10px;
+  }
+
+  .canvas-editor-name button span,
+  .canvas-zoom-toolbar .canvas-tool span {
+    display: none;
+  }
+
+  .canvas-editor-name button {
+    padding: 0 6px;
+  }
+
+  .canvas-minimap {
+    bottom: 64px;
+  }
+
+  .canvas-error {
+    bottom: 62px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+  }
+
+  .canvas-empty {
+    width: min(320px, calc(100% - 36px));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .canvas-stage *,
+  .canvas-card-actions,
   .canvas-card-thumbnail {
+    animation: none;
     transition: none;
   }
-}
-
-/* 顶栏里的画布名称输入与切换下拉 */
-.canvas-name-field input {
-  height: 36px;
-  width: 160px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: var(--text-small);
-}
-
-.canvas-name-field input:focus {
-  outline: none;
-  border-color: var(--foreground);
-  box-shadow: 0 0 0 3px var(--focus-soft);
-}
-
-.canvas-select {
-  max-width: 180px;
 }
