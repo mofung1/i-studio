@@ -19,6 +19,7 @@ export function LibrarySelect({
   disabled = false,
   placeholder = '请选择',
   title,
+  className,
 }: {
   label: string
   value: string
@@ -27,10 +28,11 @@ export function LibrarySelect({
   disabled?: boolean
   placeholder?: string
   title?: string
+  className?: string
 }) {
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger aria-label={label} title={title}>
+      <SelectTrigger aria-label={label} title={title} className={className}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

@@ -1,29 +1,13 @@
 // @vitest-environment jsdom
-import { act, type ComponentProps } from 'react'
+import { act, useState, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ImageComparisonDialog } from './image-comparison-dialog'
 
-vi.mock('./library-controls', () => ({
-  LibrarySelect: ({
-    label,
-    value,
-    options,
-    onChange,
-  }: ComponentProps<typeof import('./library-controls').LibrarySelect>) => (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-      {options.map(([path, name]) => (
-        <option key={path} value={path}>
-          {name}
-        </option>
-      ))}
-    </select>
-  ),
-}))
-
 let container: HTMLDivElement
 let root: Root
 let tokenNumber = 0
+let blobNumber = 0
 const originals = [1, 2, 3, 4].map((index) => ({
   path: `/v1/assets/original-${index}/content`,
   label: `商品原图 ${index}`,
@@ -35,8 +19,26 @@ const imageResponse = () => new Response('image', { headers: { 'Content-Type': '
 const missingResponse = () => new Response(null, { status: 404 })
 const image = (side: 'A' | 'B') =>
   document.querySelector<HTMLImageElement>(`img[alt^="图片 ${side}："]`)!
-const selection = (side: 'A' | 'B') =>
-  document.querySelector<HTMLSelectElement>(`select[aria-label="对比图片 ${side}"]`)!
+const button = (label: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => item.getAttribute('aria-label') === label || item.textContent?.trim() === label,
+  )!
+const choice = (side: 'A' | 'B') => button(`更换图片 ${side}`)
+const picker = () => document.querySelector('.asset-picker')
+const click = (label: string) => act(async () => button(label).click())
+const escape = () =>
+  act(async () =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    ),
+  )
+const defaultOptions = {
+  candidates: [...originals, result, manual],
+  initialLeft: originals[0]!.path,
+  initialRight: result.path,
+  originalFallbackPaths: originals.slice(1).map(({ path }) => path),
+}
+type ComparisonOptions = Partial<ComponentProps<typeof ImageComparisonDialog>>
 
 function trackRequests(reply: (path: string) => Response | Promise<Response>) {
   const paths: string[] = []
@@ -51,18 +53,48 @@ function trackRequests(reply: (path: string) => Response | Promise<Response>) {
   return paths
 }
 
-async function openDialog(originalFallbackPaths = originals.slice(1).map(({ path }) => path)) {
+async function openDialog(options: ComparisonOptions = {}) {
   await act(async () =>
-    root.render(
-      <ImageComparisonDialog
-        candidates={[...originals, result, manual]}
-        initialLeft={originals[0]!.path}
-        initialRight={result.path}
-        originalFallbackPaths={originalFallbackPaths}
-        onClose={vi.fn()}
-      />,
-    ),
+    root.render(<ImageComparisonDialog {...defaultOptions} onClose={vi.fn()} {...options} />),
   )
+}
+
+async function openFromTrigger(options: ComparisonOptions) {
+  const onClose = vi.fn()
+  function Harness() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          打开对比
+        </button>
+        {open && (
+          <ImageComparisonDialog
+            {...defaultOptions}
+            {...options}
+            onClose={() => {
+              onClose()
+              setOpen(false)
+            }}
+          />
+        )}
+      </>
+    )
+  }
+  await act(async () => root.render(<Harness />))
+  const trigger = button('打开对比')
+  trigger.focus()
+  await click('打开对比')
+  return { trigger, onClose }
+}
+
+async function chooseLocal(file: File) {
+  const input = picker()!.querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  const preview = picker()!.querySelector('.asset-picker-selected-cover img')!.getAttribute('src')
+  await click('使用所选素材')
+  return preview
 }
 
 async function finishImageLoad(side: 'A' | 'B') {
@@ -76,7 +108,13 @@ async function finishImageLoad(side: 'A' | 'B') {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  let blobNumber = 0
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   vi.stubGlobal(
     'URL',
     class extends URL {
@@ -104,13 +142,13 @@ it('advances past an unavailable default original and an undecodable backup whil
   )
 
   await openDialog()
-  expect(selection('A').value).toBe(second!.path)
+  expect(choice('A').title).toBe(second!.label)
   expect(image('A').src).toMatch(/^blob:/)
-  expect(selection('B').value).toBe(result.path)
+  expect(choice('B').title).toBe(result.label)
   await act(async () => image('A').dispatchEvent(new Event('error')))
 
-  expect(selection('A').value).toBe(third!.path)
-  expect(selection('B').value).toBe(result.path)
+  expect(choice('A').title).toBe(third!.label)
+  expect(choice('B').title).toBe(result.label)
   expect(image('A').alt).toContain(third!.label)
   expect(image('B').alt).toContain(result.label)
   await finishImageLoad('A')
@@ -132,8 +170,8 @@ it('offers a manual retry after exhausting the default originals', async () => {
     path === result.path || recovered ? imageResponse() : missingResponse(),
   )
 
-  await openDialog([second!.path])
-  expect(selection('B').value).toBe(result.path)
+  await openDialog({ originalFallbackPaths: [second!.path] })
+  expect(choice('B').title).toBe(result.label)
   const retry = [
     ...document.querySelectorAll<HTMLButtonElement>('.comparison-feedback button'),
   ].find((button) => button.textContent?.includes('重试图片 A'))
@@ -160,16 +198,98 @@ it('respects a manual choice when the pending default original fails', async () 
   )
 
   await openDialog()
-  await act(async () => {
-    const picker = selection('A')
-    picker.value = manual.path
-    picker.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  await click('更换图片 A')
+  await click(`选择对比图片 ${manual.label}`)
   await act(async () => failDefault(missingResponse()))
   await finishImageLoad('A')
   await finishImageLoad('B')
-  expect(selection('A').value).toBe(manual.path)
-  expect(selection('B').value).toBe(result.path)
+  expect(choice('A').title).toBe(manual.label)
+  expect(choice('B').title).toBe(result.label)
   expect(document.querySelector('.comparison-feedback')).toBeNull()
-  expect(requests.filter((path) => path !== result.path)).toEqual([first!.path, manual.path])
+  expect(requests.filter((path) => path.endsWith('/content') && path !== result.path)).toEqual([
+    first!.path,
+    manual.path,
+  ])
+})
+
+it('skips the new B image if the default A needs a different original', async () => {
+  const [first, second, third] = originals
+  let failDefault!: (response: Response) => void
+  const pendingDefault = new Promise<Response>((resolve) => {
+    failDefault = resolve
+  })
+  trackRequests((path) => (path === first!.path ? pendingDefault : imageResponse()))
+  await openDialog()
+  await click('更换图片 B')
+  await click(`选择对比图片 ${second!.label}`)
+  await act(async () => failDefault(missingResponse()))
+  expect(choice('A').title).toBe(third!.label)
+  expect(choice('B').title).toBe(second!.label)
+})
+
+it('applies a local B from the initial picker, then replaces A and releases both local URLs on close', async () => {
+  trackRequests(() => imageResponse())
+  const { trigger, onClose } = await openFromTrigger({
+    initialRight: undefined,
+    browseLibrary: {},
+  })
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  expect(document.activeElement).toBe(button('关闭'))
+  const previewB = await chooseLocal(new File(['local B'], 'local-b.png', { type: 'image/png' }))
+  const urlB = image('B').src
+  expect(urlB).toMatch(/^blob:/)
+  expect(choice('B').title).toBe('local-b.png')
+  expect(document.activeElement).toBe(choice('B'))
+  expect(onClose).not.toHaveBeenCalled()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith(previewB)
+  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(urlB)
+
+  await click('更换图片 A')
+  const previewA = await chooseLocal(new File(['local A'], 'local-a.png', { type: 'image/png' }))
+  const urlA = image('A').src
+  expect(urlA).toMatch(/^blob:/)
+  expect(choice('A').title).toBe('local-a.png')
+  expect(document.activeElement).toBe(choice('A'))
+  expect(image('B').src).toBe(urlB)
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith(previewA)
+  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(urlA)
+
+  await click('更换图片 B')
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  await escape()
+  expect(picker()).toBeNull()
+  expect(document.activeElement).toBe(choice('B'))
+  expect(image('B').src).toBe(urlB)
+  expect(onClose).not.toHaveBeenCalled()
+  await escape()
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(trigger)
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith(urlA)
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith(urlB)
+})
+
+it('closes the comparison with one Escape when canceling the initial B picker', async () => {
+  trackRequests(() => imageResponse())
+  const { trigger, onClose } = await openFromTrigger({
+    initialRight: undefined,
+    browseLibrary: {},
+  })
+  expect(document.activeElement).toBe(button('关闭'))
+  await escape()
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+})
+
+it('does not use blob URLs supplied as initial or related candidates', async () => {
+  trackRequests(() => imageResponse())
+  const url = 'blob:untrusted'
+  await openDialog({
+    candidates: [...defaultOptions.candidates, { path: url, label: '无效图片' }],
+    initialLeft: url,
+  })
+  expect(choice('A').title).toBe(originals[0]!.label)
+  await click('更换图片 B')
+  expect(button('选择对比图片 无效图片')).toBeUndefined()
+  expect(document.querySelector(`img[src="${url}"]`)).toBeNull()
 })

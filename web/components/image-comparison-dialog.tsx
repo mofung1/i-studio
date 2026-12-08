@@ -19,6 +19,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -27,7 +28,6 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useProtectedImageUrl } from './authenticated-image'
-import { LibrarySelect } from './library-controls'
 import { ComparisonAssetBrowser } from './assets/comparison-asset-browser'
 import { useDialogFocus } from './use-dialog-focus'
 import {
@@ -56,15 +56,19 @@ export function ImageComparisonDialog({
   browseLibrary?: { projectId?: string }
   onClose: () => void
 }) {
+  const titleId = useId()
   const [pickedImages, setPickedImages] = useState<ComparisonImage[]>([])
-  const images = comparisonCandidates([...candidates, ...pickedImages])
+  const supplied = comparisonCandidates(candidates)
+  const suppliedPaths = new Set(supplied.map(({ path }) => path))
+  // Only internally selected images can bypass the candidate URL filter (for local object URLs).
+  const images = [...supplied, ...pickedImages.filter(({ path }) => !suppliedPaths.has(path))]
   const [leftPath, setLeftPath] = useState(initialLeft ?? images[0]?.path ?? '')
   const [rightPath, setRightPath] = useState(
     initialRight ??
       (browseLibrary ? '' : (images.find((item) => item.path !== leftPath)?.path ?? '')),
   )
-  const [choosing, setChoosing] = useState<'a' | 'b' | null>(
-    browseLibrary && !initialRight ? 'b' : null,
+  const [picker, setPicker] = useState<{ side: 'A' | 'B'; open: boolean } | null>(
+    browseLibrary && !initialRight ? { side: 'B', open: true } : null,
   )
   const [mode, setMode] = useState<'side' | 'slider'>(() =>
     !browseLibrary && typeof window !== 'undefined' && window.innerWidth < 700 ? 'slider' : 'side',
@@ -78,13 +82,14 @@ export function ImageComparisonDialog({
       : null,
   )
   const panel = useRef<HTMLDivElement>(null)
-  const libraryEnabled = !!browseLibrary
+  const localImages = useRef(new Map<File, ComparisonImage>())
   useEffect(() => {
-    if (libraryEnabled && !choosing)
-      panel.current
-        ?.querySelector<HTMLButtonElement>('button[aria-label="更换图片 B"]')
-        ?.focus({ preventScroll: true })
-  }, [choosing, libraryEnabled])
+    const local = localImages.current
+    return () => {
+      for (const image of local.values()) URL.revokeObjectURL(image.path)
+      local.clear()
+    }
+  }, [])
   const drag = useRef<{
     pointerId: number
     x: number
@@ -93,13 +98,13 @@ export function ImageComparisonDialog({
     height: number
     pan: ComparisonPan
   } | null>(null)
+  // Show only one modal at a time. On return, restore focus to the A/B control that opened it.
   useDialogFocus(
     panel,
-    () => {
-      if (choosing && left && right) setChoosing(null)
-      else onClose()
-    },
-    'button[aria-label="关闭图片对比"]',
+    onClose,
+    picker ? `button[aria-label="更换图片 ${picker.side}"]` : 'button[aria-label="关闭图片对比"]',
+    undefined,
+    !picker?.open,
   )
   const left = images.find((item) => item.path === leftPath) ?? images[0]
   const right = rightPath
@@ -115,7 +120,7 @@ export function ImageComparisonDialog({
     (path: string, state: 'loaded' | 'failed') => {
       const search = originalSearch.current
       if (search?.path !== path) return
-      const [next, ...remaining] = search.remaining
+      const [next, ...remaining] = search.remaining.filter((candidate) => candidate !== right?.path)
       if (state === 'loaded' || !next) {
         originalSearch.current = null
         return
@@ -125,12 +130,8 @@ export function ImageComparisonDialog({
       setDivider(50)
       reset()
     },
-    [reset],
+    [reset, right?.path],
   )
-  function chooseImage(side: 'a' | 'b') {
-    originalSearch.current = null
-    setChoosing(side)
-  }
   function changeZoom(direction: -1 | 1) {
     const next =
       direction === 1
@@ -205,6 +206,47 @@ export function ImageComparisonDialog({
     },
     onKeyDown: keyPan,
   }
+  if (picker?.open) {
+    const anchor = picker.side === 'A' ? right : left
+    const returnToComparison = () => setPicker({ side: picker.side, open: false })
+    return (
+      <ComparisonAssetBrowser
+        side={picker.side}
+        anchor={anchor}
+        projectId={browseLibrary?.projectId}
+        suggestions={images}
+        onClose={left && right ? returnToComparison : onClose}
+        onSelect={(selection) => {
+          let image: ComparisonImage
+          if (selection instanceof File) {
+            const known = localImages.current.get(selection)
+            image = known ?? {
+              path: URL.createObjectURL(selection),
+              label: selection.name.trim().slice(0, 100) || '本地图片',
+            }
+            if (!known) localImages.current.set(selection, image)
+          } else {
+            image = selection
+          }
+          if (image.path === anchor?.path) return false
+          setPickedImages((current) =>
+            current.some(({ path }) => path === image.path) ? current : [...current, image],
+          )
+          if (picker.side === 'A') {
+            originalSearch.current = null
+            setLeftPath(image.path)
+          } else {
+            setRightPath(image.path)
+          }
+          reset()
+          setDivider(50)
+          returnToComparison()
+          return true
+        }}
+      />
+    )
+  }
+
   return createPortal(
     <div
       className="dialog-backdrop comparison-backdrop"
@@ -217,65 +259,49 @@ export function ImageComparisonDialog({
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="comparison-title"
+        aria-labelledby={titleId}
       >
         <header className="comparison-header">
           <div>
-            <h2 id="comparison-title">图片对比</h2>
-            {choosing && <p>固定当前图片，再选择另一张进行对比。</p>}
+            <h2 id={titleId}>图片对比</h2>
           </div>
-          {!choosing && (
-            <div className="comparison-mode" role="group" aria-label="对比模式">
-              <button
-                type="button"
-                aria-label="并排对比"
-                aria-pressed={mode === 'side'}
-                onClick={() => {
-                  setMode('side')
-                  reset()
-                }}
-              >
-                <Columns2 size={16} />
-                <span className="comparison-desktop-label">并排</span>
-                <span className="comparison-mobile-label">上下</span>
-              </button>
-              <button
-                type="button"
-                aria-label="滑杆对比"
-                aria-pressed={mode === 'slider'}
-                onClick={() => {
-                  setMode('slider')
-                  reset()
-                }}
-              >
-                <SplitSquareHorizontal size={16} />
-                滑杆
-              </button>
-            </div>
-          )}
-          <button className="comparison-close" aria-label="关闭图片对比" onClick={onClose}>
+          <div className="comparison-mode" role="group" aria-label="对比模式">
+            <button
+              type="button"
+              aria-label="并排对比"
+              aria-pressed={mode === 'side'}
+              onClick={() => {
+                setMode('side')
+                reset()
+              }}
+            >
+              <Columns2 size={16} />
+              <span className="comparison-desktop-label">并排</span>
+              <span className="comparison-mobile-label">上下</span>
+            </button>
+            <button
+              type="button"
+              aria-label="滑杆对比"
+              aria-pressed={mode === 'slider'}
+              onClick={() => {
+                setMode('slider')
+                reset()
+              }}
+            >
+              <SplitSquareHorizontal size={16} />
+              滑杆
+            </button>
+          </div>
+          <button
+            type="button"
+            className="comparison-close"
+            aria-label="关闭图片对比"
+            onClick={onClose}
+          >
             <X size={20} />
           </button>
         </header>
-        {choosing && browseLibrary ? (
-          <ComparisonAssetBrowser
-            key={choosing}
-            side={choosing}
-            anchor={choosing === 'a' ? right : left}
-            projectId={browseLibrary.projectId}
-            suggestions={images}
-            onBack={left && right ? () => setChoosing(null) : undefined}
-            onSelect={(image) => {
-              if (!comparisonCandidates([image]).length) return
-              setPickedImages((current) => comparisonCandidates([...current, image]))
-              if (choosing === 'a') setLeftPath(image.path)
-              else setRightPath(image.path)
-              reset()
-              setDivider(50)
-              setChoosing(null)
-            }}
-          />
-        ) : left && right ? (
+        {left && right ? (
           <>
             <ComparisonImages
               key={`${left.path}:${right.path}`}
@@ -292,28 +318,11 @@ export function ImageComparisonDialog({
             <div className="comparison-pickers">
               <label>
                 <span>图片 A</span>
-                {browseLibrary ? (
-                  <ComparisonChoice
-                    image={left}
-                    label="更换图片 A"
-                    onClick={() => chooseImage('a')}
-                  />
-                ) : (
-                  <LibrarySelect
-                    label="对比图片 A"
-                    value={left.path}
-                    title={left.label}
-                    onChange={(value) => {
-                      originalSearch.current = null
-                      reset()
-                      setDivider(50)
-                      setLeftPath(value)
-                    }}
-                    options={images
-                      .filter((item) => item.path !== right.path)
-                      .map((item) => [item.path, item.label])}
-                  />
-                )}
+                <ComparisonChoice
+                  image={left}
+                  label="更换图片 A"
+                  onClick={() => setPicker({ side: 'A', open: true })}
+                />
               </label>
               <button
                 className="library-command"
@@ -331,28 +340,11 @@ export function ImageComparisonDialog({
               </button>
               <label>
                 <span>图片 B</span>
-                {browseLibrary ? (
-                  <ComparisonChoice
-                    image={right}
-                    label="更换图片 B"
-                    onClick={() => chooseImage('b')}
-                  />
-                ) : (
-                  <LibrarySelect
-                    label="对比图片 B"
-                    value={right.path}
-                    title={right.label}
-                    onChange={(value) => {
-                      originalSearch.current = null
-                      reset()
-                      setDivider(50)
-                      setRightPath(value)
-                    }}
-                    options={images
-                      .filter((item) => item.path !== left.path)
-                      .map((item) => [item.path, item.label])}
-                  />
-                )}
+                <ComparisonChoice
+                  image={right}
+                  label="更换图片 B"
+                  onClick={() => setPicker({ side: 'B', open: true })}
+                />
               </label>
             </div>
             <div className="comparison-toolbar" role="toolbar" aria-label="同步查看控制">
@@ -440,6 +432,7 @@ function ComparisonChoice({
       type="button"
       className="comparison-image-choice"
       aria-label={label}
+      aria-haspopup="dialog"
       title={image.label}
       onClick={onClick}
     >

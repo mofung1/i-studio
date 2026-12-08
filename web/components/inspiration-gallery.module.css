@@ -275,11 +275,12 @@
   inset-inline-end: 6px;
   display: none;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 3px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 9px;
-  background: rgb(16 18 23 / 90%);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
 }
 
 @media (any-hover: hover) and (any-pointer: fine) {
@@ -313,8 +314,8 @@
 
 .quickUse {
   padding-inline: 7px;
-  color: #17191d;
-  background: #fff;
+  color: var(--primary-foreground);
+  background: var(--primary);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -322,16 +323,17 @@
 }
 
 .quickUse:hover {
-  background: #e9ebef;
+  background: var(--primary-hover);
 }
 
 .quickIcon {
-  color: #fff;
+  color: var(--foreground-2);
   background: transparent;
 }
 
 .quickIcon:hover:not(:disabled) {
-  background: rgb(255 255 255 / 18%);
+  color: var(--foreground);
+  background: var(--control-hover);
 }
 
 .quickIcon:disabled {
@@ -665,12 +667,12 @@
 }
 
 .gallery .quickIcon:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
 .gallery .quickUse:focus-visible {
-  outline: 2px solid #17191d;
+  outline: 2px solid var(--primary-foreground);
   outline-offset: -3px;
 }
 
@@ -829,6 +831,15 @@
   margin-block-start: 16px;
 }
 
+.pageGallery .listBackToTop {
+  position: static;
+  flex: none;
+  align-self: flex-end;
+  border-radius: var(--radius-control);
+  color: var(--foreground-2);
+  box-shadow: none;
+}
+
 .panelArtwork {
   display: grid;
   place-items: center;
@@ -927,6 +938,12 @@
 }
 
 @media (max-width: 780px) {
+  .pageGallery .listBackToTop {
+    position: sticky;
+    inset-inline-end: auto;
+    box-shadow: var(--shadow-md);
+  }
+
   .pageToolbar .search {
     flex: 1 1 200px;
     min-height: 44px;

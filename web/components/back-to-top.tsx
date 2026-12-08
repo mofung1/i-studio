@@ -5,7 +5,13 @@ import { useEffect, useState } from 'react'
 
 const showAfter = 480
 
-export function BackToTop({ targetId }: { targetId: string }) {
+export function BackToTop({
+  targetId,
+  className = 'studio-back-to-top',
+}: {
+  targetId: string
+  className?: string
+}) {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -41,7 +47,7 @@ export function BackToTop({ targetId }: { targetId: string }) {
   return (
     <button
       type="button"
-      className="studio-back-to-top"
+      className={className}
       aria-label="回到顶部"
       title="回到顶部"
       onClick={goToTop}

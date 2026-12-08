@@ -47,6 +47,10 @@ async function createProduct(name: string) {
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  })
   localStorage.clear()
   sessionStorage.clear()
   localStorage.setItem('istudio-access-token', 'customer')
@@ -88,6 +92,7 @@ afterEach(async () => {
   container.remove()
   localStorage.clear()
   sessionStorage.clear()
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -106,7 +111,9 @@ it('keeps a single product editor and creation panel after creating, saving and 
   expect(container.querySelectorAll('[aria-label="选择用途与生成"]')).toHaveLength(1)
   expect(workflow()).toBeNull()
   expect(container.querySelector('[aria-label="图片用途"] button')).not.toBeNull()
-  expect(container.querySelectorAll('[aria-label="选择用途与生成"] select')).toHaveLength(4)
+  expect(
+    container.querySelectorAll('[aria-label="选择用途与生成"] [role="combobox"]'),
+  ).toHaveLength(4)
   expect(
     Array.from(container.querySelectorAll('button')).filter(
       (element) => element.textContent?.trim() === '编辑档案',
@@ -161,11 +168,14 @@ it('finds a project match beyond the first result page and uses its actual adopt
   await act(async () => root.render(<ProductWorkspace />))
   const waitForList = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
   await waitForList()
-  const filter = container.querySelector<HTMLSelectElement>('[aria-label="按所属项目筛选"]')!
+  const filter = container.querySelector<HTMLButtonElement>('[aria-label="按所属项目筛选"]')!
   await act(async () => {
-    filter.value = 'project-1'
-    filter.dispatchEvent(new Event('change', { bubbles: true }))
+    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   })
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (item) => item.textContent?.trim() === '新品',
+  )!
+  await act(async () => option.click())
   await waitForList()
   const list = container.querySelector('[aria-label="商品列表"]')!
   expect(list.textContent).not.toContain('未分类商品')

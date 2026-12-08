@@ -3,11 +3,19 @@
 import { DialogActions } from '@/components/dialog-actions'
 import { FavoriteStar } from '@/components/favorite-star'
 import { Check, ChevronLeft, ChevronRight, Images, Maximize2, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { AccountAccess } from '@/components/account-access'
 import { useAccount } from '@/components/account-provider'
 import { AuthenticatedImage } from '@/components/authenticated-image'
-import { ImageUpload, ImageUploadDropArea } from '@/components/image-upload'
+import { handleImageUploadPaste, ImageUpload, ImageUploadDropArea } from '@/components/image-upload'
 import { LibraryDialog, LibrarySelect } from '@/components/library-controls'
 import { getAccessToken } from '@/lib/api'
 import {
@@ -49,7 +57,15 @@ function LocalPreview({ file }: { file: File }) {
   return source ? <img src={source} alt={file.name} onError={() => setFailed(true)} /> : null
 }
 
-function LocalLightbox({ file, onClose }: { file: File; onClose: () => void }) {
+function LocalLightbox({
+  file,
+  onClose,
+  portalContainer,
+}: {
+  file: File
+  onClose: () => void
+  portalContainer?: HTMLElement | null
+}) {
   const [source, setSource] = useState('')
   useEffect(() => {
     const url = URL.createObjectURL(file)
@@ -57,7 +73,13 @@ function LocalLightbox({ file, onClose }: { file: File; onClose: () => void }) {
     return () => URL.revokeObjectURL(url)
   }, [file])
   return source ? (
-    <ImageLightbox path={source} alt={file.name} filename={file.name} onClose={onClose} />
+    <ImageLightbox
+      path={source}
+      alt={file.name}
+      filename={file.name}
+      onClose={onClose}
+      portalContainer={portalContainer}
+    />
   ) : null
 }
 
@@ -202,22 +224,39 @@ export function AssetPicker({
   excludedIds,
   onClose,
   onSelect,
+  title = '选择创作素材',
+  initialProjectId,
+  initialKind = 'uploads',
+  suggestions,
+  hiddenIds = [],
+  maxFileSize = maxCreationImageSize,
+  allowAllLibraryImages = false,
+  portalContainer,
 }: {
   limit: number
   excludedIds: string[]
   onClose: () => void
   onSelect: (images: CreationImage[]) => void
+  title?: string
+  initialProjectId?: string
+  initialKind?: 'uploads' | 'generated'
+  suggestions?: ReactNode
+  hiddenIds?: string[]
+  maxFileSize?: number
+  allowAllLibraryImages?: boolean
+  portalContainer?: HTMLElement | null
 }) {
   const { account } = useAccount()
   const sourceId = useId()
   const owner = account.user?.id ?? ''
-  const [kind, setKind] = useState('uploads')
+  const [kind, setKind] = useState<string>(initialKind)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [favorite, setFavorite] = useState(false)
-  const [project, setProject] = useState('all')
+  const [project, setProject] = useState(initialProjectId || 'all')
   const [projects, setProjects] = useState<LibraryProject[]>([])
   const [assets, setAssets] = useState<LibraryAsset[]>([])
+  const visibleAssets = assets.filter(({ id }) => !hiddenIds.includes(id))
   const [selection, setSelection] = useState<{ owner: string; images: CreationImage[] }>({
     owner,
     images: [],
@@ -256,14 +295,17 @@ export function AssetPicker({
       ...(project !== 'all' ? { projectId: project } : {}),
     })
 
+  const maxFileMegabytes = maxFileSize / (1024 * 1024)
+
   function addLocal(files: File[]) {
     const valid = files.filter(
-      (file) => creationImageTypes.includes(file.type) && file.size <= maxCreationImageSize,
+      (file) => creationImageTypes.includes(file.type) && file.size > 0 && file.size <= maxFileSize,
     )
     const room = Math.max(0, limit - selected.length)
     const added = valid.slice(0, room)
     select((previous) => [...previous, ...added].slice(0, limit))
-    if (valid.length !== files.length) setFileError('仅支持 JPG / PNG / WebP，单张不超过 10 MB。')
+    if (valid.length !== files.length)
+      setFileError(`请选择非空 JPG / PNG / WebP 图片，单张不超过 ${maxFileMegabytes} MB。`)
     else if (valid.length > room) setFileError(`还可以选择 ${room} 张，超出的图片已忽略。`)
     else setFileError('')
   }
@@ -339,8 +381,9 @@ export function AssetPicker({
   }
   return (
     <LibraryDialog
-      title="选择创作素材"
+      title={title}
       onClose={onClose}
+      portalContainer={portalContainer}
       footer={
         <footer className="asset-picker-footer">
           <DialogActions className="asset-picker-footer-actions">
@@ -374,6 +417,7 @@ export function AssetPicker({
         className={`asset-picker${dragging ? ' is-dragging' : ''}`}
         onDraggingChange={setDragging}
         onFiles={addLocal}
+        onPaste={(event) => handleImageUploadPaste(event, addLocal)}
       >
         <div className="asset-picker-materials">
           <ImageUpload
@@ -399,8 +443,9 @@ export function AssetPicker({
           />
         </div>
         <p className="asset-picker-file-status" role={fileError ? 'alert' : undefined}>
-          {fileError || 'JPG / PNG / WebP · 单张不超过 10 MB'}
+          {fileError || `JPG / PNG / WebP · 单张不超过 ${maxFileMegabytes} MB`}
         </p>
+        {suggestions}
         {!account.authenticated ? (
           <div className="asset-picker-browser">
             <AccountAccess
@@ -463,20 +508,23 @@ export function AssetPicker({
                 options={[
                   ['all', '所有项目'],
                   ['unfiled', '未分类'],
-                  ...projects.map((item) => [item.id, item.name] as const),
+                  ...projects.map(
+                    ({ id, name, archived }) =>
+                      [id, archived ? `${name}（已归档）` : name] as const,
+                  ),
                 ]}
               />
             </div>
             <div className="asset-picker-browser">
               <div className="asset-picker-grid" aria-label="可用素材" aria-busy={loading}>
-                {assets.map((asset) => {
+                {visibleAssets.map((asset) => {
                   const checked = selected.some(
                     (item) => isStoredImage(item) && item.assetId === asset.id,
                   )
                   const excluded = excludedIds.includes(asset.id)
                   const unsupported =
-                    !creationImageTypes.includes(asset.mime) ||
-                    asset.sizeBytes > maxCreationImageSize
+                    !allowAllLibraryImages &&
+                    (!creationImageTypes.includes(asset.mime) || asset.sizeBytes > maxFileSize)
                   const disabled = excluded || (!checked && selected.length >= limit) || unsupported
                   return (
                     <div key={asset.id} className="asset-picker-item">
@@ -528,7 +576,7 @@ export function AssetPicker({
                   正在加载素材…
                 </p>
               )}
-              {!loading && !assets.length && !error && (
+              {!loading && !visibleAssets.length && !error && (
                 <div className="asset-picker-empty">
                   <Images size={28} aria-hidden="true" />
                   <p>
@@ -574,10 +622,15 @@ export function AssetPicker({
               alt={selectedPreview.name}
               filename={selectedPreview.name}
               onClose={() => setSelectedPreview(null)}
+              portalContainer={portalContainer}
             />
           )
         ) : (
-          <LocalLightbox file={selectedPreview} onClose={() => setSelectedPreview(null)} />
+          <LocalLightbox
+            file={selectedPreview}
+            onClose={() => setSelectedPreview(null)}
+            portalContainer={portalContainer}
+          />
         ))}
       {preview && account.authenticated && (
         <ImageLightbox
@@ -585,6 +638,7 @@ export function AssetPicker({
           alt={assetTitle(preview)}
           filename={preview.filename}
           onClose={() => setPreview(null)}
+          portalContainer={portalContainer}
         />
       )}
     </LibraryDialog>

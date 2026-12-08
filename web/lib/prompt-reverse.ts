@@ -103,7 +103,7 @@ export function applyReverseText(previous: string, next: string, action: 'replac
     ? next.trim()
     : `${previous.trimEnd()}\n\n${next.trim()}`
 }
-export function validateReverseFile(file: File) {
+export function validateReverseFile(file: Pick<File, 'type' | 'size'>) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
     throw new Error('请选择 JPG、PNG 或 WebP 图片')
   if (file.size === 0 || file.size > 10 * 1024 * 1024)

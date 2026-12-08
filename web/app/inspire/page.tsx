@@ -16,7 +16,7 @@ export async function generateMetadata() {
 
 export default function InspirePage() {
   return (
-    <StudioShell section="inspire" title="灵感库" backToTop="inspiration-records" actions={false}>
+    <StudioShell section="inspire" title="灵感库" actions={false}>
       <InspirationGallery
         pageActions={
           <div className={layout.controls}>

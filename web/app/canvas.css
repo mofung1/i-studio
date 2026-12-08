@@ -1156,7 +1156,7 @@
 
 .canvas-card-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: var(--layout-gap);
   margin: 0;
   padding: 0;
@@ -1165,10 +1165,12 @@
 
 .canvas-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 5px;
+  padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -1182,8 +1184,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 4px 1px;
+  gap: 4px;
+  min-width: 0;
   color: var(--foreground-2);
   text-decoration: none;
 }
@@ -1208,7 +1210,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 5 / 4;
+  inline-size: clamp(56px, 7cqi, 84px);
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: 8px;
   color: var(--muted);
@@ -1272,23 +1275,28 @@
 }
 
 .canvas-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
   color: var(--muted);
   font-size: var(--text-caption);
+  overflow-wrap: anywhere;
 }
 
 .canvas-card-actions {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+  position: relative;
+  z-index: 1;
   display: flex;
   gap: 4px;
   opacity: 0;
-  transition: opacity 120ms ease;
+  pointer-events: none;
+  transition: opacity var(--motion-feedback) var(--motion-ease-out);
 }
 
 .canvas-card:hover .canvas-card-actions,
 .canvas-card:focus-within .canvas-card-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .canvas-card-actions button {
@@ -1314,9 +1322,9 @@
 }
 
 .canvas-card-rename-input {
+  grid-column: 2 / -1;
   min-width: 0;
   min-height: 39px;
-  margin: 4px;
   padding: 0 8px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
@@ -1331,21 +1339,10 @@
   font-size: var(--text-small);
 }
 
-@container (max-width: 800px) {
-  .canvas-card-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 430px) {
-  .canvas-card-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (hover: none), (pointer: coarse) {
   .canvas-card-actions {
     opacity: 1;
+    pointer-events: auto;
   }
 
   .canvas-card-actions button {

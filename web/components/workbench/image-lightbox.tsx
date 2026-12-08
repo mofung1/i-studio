@@ -31,6 +31,7 @@ interface ImageLightboxProps {
   onNext?: () => void
   onClose: () => void
   fullscreen?: boolean
+  portalContainer?: HTMLElement | null
 }
 
 type CropBox = { x: number; y: number; w: number; h: number }
@@ -75,6 +76,7 @@ export function ImageLightbox({
   onNext,
   onClose,
   fullscreen = false,
+  portalContainer,
 }: ImageLightboxProps) {
   const { source, resolvedPath, state, retry } = useProtectedImageUrl(path, path)
   const imageSource = state === 'loaded' && resolvedPath === path ? source : ''
@@ -160,6 +162,7 @@ export function ImageLightbox({
       else onClose()
     },
     'button[aria-label="关闭"]',
+    portalContainer,
   )
 
   useEffect(() => {
@@ -570,6 +573,6 @@ export function ImageLightbox({
         </footer>
       </div>
     </div>,
-    document.body,
+    portalContainer ?? document.body,
   )
 }

@@ -90,36 +90,50 @@ export function CreationStarter({
 
   return (
     <section className="creation-starter creation-starter-general" aria-label="创作入门">
-      <h2>生成后在这里查看成片</h2>
-      {canApply && <p className="creation-starter-lead">填写画面描述，或选一条示例带入创作。</p>}
+      <div className="creation-preview-empty">
+        <Image
+          className="creation-preview-illustration"
+          src="/empty-creation.svg"
+          width={420}
+          height={280}
+          alt=""
+          draggable={false}
+        />
+        <h2>等待生成</h2>
+        <p className="creation-starter-lead">
+          {canApply ? '填写画面描述，或选用下方示例。' : '提交创作后，可在这里查看进度和成片。'}
+        </p>
+      </div>
       {canApply && (
-        <div className="creation-example-list" role="group" aria-label="描述示例">
-          {generalCreationExamples.map((example) => (
-            <button
-              key={example.title}
-              type="button"
-              aria-label={`填入描述 ${example.title}`}
-              disabled={disabled}
-              onClick={() => onApply(example)}
-            >
-              <span className="creation-example-art">
-                <Image
-                  src={example.preview.src}
-                  alt=""
-                  fill
-                  sizes="(max-width: 1080px) 134px, 196px"
-                  style={{ objectPosition: example.preview.position }}
-                />
-              </span>
-              <span className="creation-example-label">
-                <strong>{example.title}</strong>
-                <span>填入描述</span>
-              </span>
-            </button>
-          ))}
+        <div className="creation-example-suggestions" role="group" aria-label="描述示例">
+          <h3>选用示例描述</h3>
+          <div className="creation-example-list">
+            {generalCreationExamples.map((example) => (
+              <button
+                key={example.title}
+                type="button"
+                aria-label={`填入描述 ${example.title}`}
+                disabled={disabled}
+                onClick={() => onApply(example)}
+              >
+                <span className="creation-example-art">
+                  <Image
+                    src={example.preview.src}
+                    alt=""
+                    fill
+                    sizes="(max-width: 1080px) 134px, 196px"
+                    style={{ objectPosition: example.preview.position }}
+                  />
+                </span>
+                <span className="creation-example-label">
+                  <strong>{example.title}</strong>
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      {canApply && <p className="creation-starter-note">图片为风格示意，填入描述后可继续编辑。</p>}
     </section>
   )
 }

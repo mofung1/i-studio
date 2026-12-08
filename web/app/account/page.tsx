@@ -50,6 +50,7 @@ export default function AccountPage() {
   const data = snapshot?.owner === owner ? snapshot.data : null
   const requestVersion = useRef(0)
   const controller = useRef<AbortController | null>(null)
+  const ledgerScrollRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [claiming, setClaiming] = useState(false)
@@ -115,6 +116,9 @@ export default function AccountPage() {
       document.removeEventListener('visibilitychange', revalidate)
     }
   }, [owner, load])
+  useEffect(() => {
+    if (ledgerScrollRef.current) ledgerScrollRef.current.scrollTop = 0
+  }, [owner, data?.page, data?.pageSize])
   const resetAfter = data?.creditPolicy?.checkin.refreshAfterSeconds
   useEffect(() => {
     if (!resetAfter || resetAfter < 1) return
@@ -234,6 +238,7 @@ export default function AccountPage() {
                 </button>
               </header>
               <div
+                ref={ledgerScrollRef}
                 className={styles.tableScroll}
                 tabIndex={data?.ledger.length ? 0 : undefined}
                 role="region"

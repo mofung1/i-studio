@@ -27,14 +27,36 @@
   line-height: 1.4;
   margin: 0 0 12px;
 }
-.creation-starter .creation-starter-lead {
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--foreground-2);
-}
 .creation-starter-general {
   container: general-creation-examples / inline-size;
+  display: grid;
+  gap: 24px;
   width: min(600px, 100%);
+}
+.creation-preview-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.creation-preview-illustration {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+}
+.creation-preview-empty h2 {
+  margin-bottom: 4px;
+}
+.creation-preview-empty .creation-starter-lead {
+  margin: 0;
+  color: var(--foreground-2);
+  font-size: var(--text-small);
+  line-height: 1.65;
+}
+.creation-example-suggestions h3 {
+  margin: 0;
+  color: var(--foreground-2);
+  font-size: var(--text-small);
+  font-weight: 650;
 }
 .result-empty:has(.creation-starter-general) {
   grid-template-columns: minmax(0, 1fr);
@@ -136,7 +158,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 8px;
 }
 .creation-example-list button {
   display: grid;
@@ -172,9 +194,11 @@
   background: var(--surface-2);
 }
 .creation-example-label {
-  display: grid;
-  align-content: start;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
   padding: 9px 12px 10px;
   color: var(--foreground-2);
   font-size: var(--text-caption);
@@ -185,11 +209,8 @@
   font-size: var(--text-small);
   font-weight: 600;
 }
-.creation-starter .creation-starter-note {
-  margin: 12px 0 0;
-  font-size: var(--text-caption);
-  line-height: 1.6;
-  color: var(--foreground-3);
+.creation-example-label svg {
+  flex-shrink: 0;
 }
 @container general-creation-examples (max-width: 440px) {
   .creation-example-list {

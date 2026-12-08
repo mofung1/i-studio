@@ -1451,11 +1451,6 @@
   font-size: 18px;
   font-weight: 600;
 }
-.comparison-header p {
-  margin: 5px 0 0;
-  color: var(--foreground-3);
-  font-size: 12px;
-}
 .comparison-mode {
   display: flex;
   gap: 4px;
@@ -1731,9 +1726,6 @@
   .comparison-header h2 {
     font-size: 16px;
   }
-  .comparison-header p {
-    display: none;
-  }
   .comparison-mode button {
     padding: 0 8px;
   }
@@ -1793,7 +1785,6 @@
     padding-block: 8px;
     background: var(--surface);
   }
-  .comparison-header p,
   .comparison-sync {
     display: none;
   }
@@ -2678,150 +2669,85 @@
   font-size: 13px;
 }
 .comparison-choose-layout {
-  display: grid;
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.5fr);
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
 }
 .comparison-anchor {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex: 0 1 180px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  min-height: 0;
-  padding: 20px;
-  border-right: 1px solid var(--border-soft);
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
   background: var(--surface-subtle);
 }
-.comparison-anchor-label {
-  color: var(--foreground-3);
-  font-size: 12px;
-}
 .comparison-anchor-image {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 0;
+  position: relative;
+  flex: 0 0 36px;
+  height: 36px;
   overflow: hidden;
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--surface);
 }
 .comparison-anchor-image > img {
   width: 100%;
   height: 100%;
-  min-height: 0;
   object-fit: contain;
 }
-.comparison-anchor > strong {
+.comparison-anchor-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.comparison-anchor-copy > strong,
+.comparison-related-card > strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
-  font-weight: 550;
-}
-.comparison-anchor > p {
-  margin: 0;
-  color: var(--foreground-3);
-  font-size: 12px;
-}
-.comparison-browser {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  min-height: 0;
-  padding: 20px;
-}
-.comparison-browser-heading {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.comparison-browser-heading h3 {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 15px;
-  font-weight: 600;
-}
-.comparison-browser-heading p {
-  margin: 5px 0 0;
-  color: var(--foreground-3);
-  font-size: 12px;
-}
-.comparison-browser-filters {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.comparison-browser-filters .library-search {
-  flex-basis: 100%;
-}
-.comparison-browser-filters .select-trigger {
-  flex: 1;
-  min-width: 0;
-  background: var(--surface);
-}
-.comparison-browser-results {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 2px 4px 8px 2px;
-}
-.comparison-browser-results h4 {
-  margin: 0 0 10px;
-  color: var(--foreground-3);
   font-size: 12px;
   font-weight: 500;
 }
-.comparison-browser-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 20px;
+.comparison-anchor-copy > span,
+.comparison-related-title {
+  color: var(--foreground-3);
+  font-size: 12px;
 }
-.comparison-browser-card {
+.comparison-related {
+  flex: 1;
+  min-width: 0;
+}
+.comparison-related-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 4px 2px;
+}
+.comparison-related-list > .library-command {
+  flex-shrink: 0;
+}
+.comparison-related-card {
+  flex: 0 0 84px;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--surface);
 }
-.comparison-browser-card:hover {
+.comparison-related-card:hover {
   border-color: var(--line-strong);
 }
-.comparison-browser-card .asset-cover {
-  aspect-ratio: 1;
+.comparison-related-card .asset-cover {
+  aspect-ratio: 2;
 }
-.comparison-browser-card > strong {
+.comparison-related-card > strong {
   display: block;
-  padding: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 500;
-}
-.comparison-browser-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 180px;
-  color: var(--foreground-3);
-  text-align: center;
-  font-size: 13px;
-}
-.comparison-browser-status p {
-  margin: 0;
+  padding: 4px 6px;
 }
 .comparison-image-choice {
   display: flex;
@@ -2874,57 +2800,25 @@
     display: block;
   }
 }
-@media (max-width: 900px) {
-  .comparison-browser-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (max-width: 600px) {
+  .comparison-choose-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .comparison-anchor {
+    flex-basis: auto;
+  }
+}
+@media (max-height: 480px) {
+  .confirm-dialog:has(.comparison-choose-layout) > .library-dialog-body {
+    overflow-y: auto;
+  }
+  .asset-picker:has(.comparison-choose-layout) {
+    height: auto;
   }
 }
 @media (max-width: 700px) {
-  .comparison-choose-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .comparison-anchor {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    gap: 4px 12px;
-    padding: 12px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-soft);
-  }
-  .comparison-anchor-image {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    width: 64px;
-    height: 64px;
-  }
-  .comparison-anchor-label {
-    grid-column: 2;
-    align-self: end;
-  }
-  .comparison-anchor > strong {
-    grid-column: 2;
-    align-self: start;
-  }
-  .comparison-anchor > p {
-    display: none;
-  }
-  .comparison-browser {
-    gap: 12px;
-    padding: 14px;
-  }
-  .comparison-browser-heading p {
-    display: none;
-  }
-  .comparison-browser-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .comparison-browser-card > strong {
-    padding: 6px;
-    font-size: 12px;
-  }
   .asset-list-options {
     gap: 10px;
   }

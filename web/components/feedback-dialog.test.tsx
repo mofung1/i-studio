@@ -9,8 +9,37 @@ let root: Root, host: HTMLDivElement
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'feedback-one' }))),
+    vi.fn(async (url: string) => {
+      const path = new URL(url).pathname
+      if (path === '/v1/projects') return Response.json({ projects: [] })
+      if (path === '/v1/library/assets')
+        return Response.json({
+          assets: [
+            {
+              id: 'feedback-asset',
+              title: '素材库截图',
+              mime: 'image/png',
+              sizeBytes: 5,
+              width: 800,
+              height: 600,
+              contentPath: '/v1/assets/feedback-asset/content',
+              thumbnailPath: '/v1/assets/feedback-asset/thumbnail',
+            },
+          ],
+          nextCursor: '',
+        })
+      if (path.startsWith('/v1/assets/'))
+        return new Response('image', { headers: { 'Content-Type': 'image/png' } })
+      return Response.json({ id: 'feedback-one' })
+    }),
   )
   vi.stubGlobal('confirm', vi.fn())
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:feedback-preview')
@@ -34,12 +63,12 @@ async function fillContent(value: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
-async function selectFiles(files: File[]) {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
-  await act(async () => {
-    Object.defineProperty(input, 'files', { configurable: true, value: files })
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+const addButton = () => document.querySelector<HTMLButtonElement>('.feedback-upload')!
+async function dropFiles(files: File[]) {
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } })
+  await act(async () => addButton().dispatchEvent(drop))
+  expect(drop.defaultPrevented).toBe(true)
 }
 async function submit() {
   const button = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -47,19 +76,39 @@ async function submit() {
   )!
   await act(async () => button.click())
 }
-it('submits the actual footer form with three images and only the page pathname', async () => {
+it('submits mixed attachments as files in selection order with the page pathname', async () => {
   await act(async () => root.render(<FeedbackDialog pagePath="/studio" onClose={() => {}} />))
   await fillContent('手机端操作按钮有些拥挤')
-  const files = [1, 2, 3].map((n) => new File(['image'], `${n}.png`, { type: 'image/png' }))
-  await selectFiles(files)
+  await act(async () => addButton().click())
+  const picker = document.querySelector('.asset-picker')!.closest('[role="dialog"]')!
+  expect(picker.querySelector('h2')?.textContent).toBe('选择反馈图片')
+  expect(picker.textContent).toContain('单张不超过 5 MB')
+  await act(async () =>
+    picker.querySelector<HTMLButtonElement>('button[aria-label="素材库截图"]')!.click(),
+  )
+  const files = [1, 2].map((n) => new File(['image'], `${n}.png`, { type: 'image/png' }))
+  const input = picker.querySelector<HTMLInputElement>('input[aria-label="选择本地图片"]')!
+  Object.defineProperty(input, 'files', { value: files })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  const confirm = [...picker.querySelectorAll('button')].find(
+    (item) => item.textContent === '使用所选素材',
+  )!
+  await act(async () => confirm.click())
+  expect(document.querySelectorAll('.feedback-image')).toHaveLength(3)
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/content'))).toBe(false)
   await submit()
-  expect(fetch).toHaveBeenCalledOnce()
-  const [url, options] = vi.mocked(fetch).mock.calls[0]!
+  const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')
+  expect(posts).toHaveLength(1)
+  const [url, options] = posts[0]!
   expect(String(url)).toMatch(/\/v1\/feedback$/)
   const body = options!.body as FormData
   expect(body.get('content')).toBe('手机端操作按钮有些拥挤')
   expect(body.get('pagePath')).toBe('/studio')
-  expect(body.getAll('images')).toHaveLength(3)
+  expect(body.getAll('images').map((item) => (item as File).name)).toEqual([
+    '素材库截图',
+    '1.png',
+    '2.png',
+  ])
   expect(document.body.textContent).toContain('反馈已收到')
 })
 it('retains the text, attachments and request key after a failed request and retry', async () => {
@@ -70,7 +119,7 @@ it('retains the text, attachments and request key after a failed request and ret
     .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'feedback-one' })))
   await act(async () => root.render(<FeedbackDialog pagePath="/assets" onClose={() => {}} />))
   await fillContent('希望改进筛选')
-  await selectFiles([new File(['image'], 'screen.png', { type: 'image/png' })])
+  await dropFiles([new File(['image'], 'screen.png', { type: 'image/png' })])
   await submit()
   expect(document.querySelector('textarea')?.value).toBe('希望改进筛选')
   expect(document.querySelectorAll('.feedback-image')).toHaveLength(1)
@@ -84,23 +133,16 @@ it('retains the text, attachments and request key after a failed request and ret
 it('rejects excess, unsupported or oversized images and supports removal', async () => {
   await act(async () => root.render(<FeedbackDialog pagePath="/studio" onClose={() => {}} />))
   const image = new File(['image'], 'one.png', { type: 'image/png' })
-  await selectFiles([image, image, image, image])
+  await dropFiles([image, image, image, image])
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('最多上传 3 张')
   expect(document.querySelectorAll('.feedback-image')).toHaveLength(0)
-  await selectFiles([new File(['svg'], 'one.svg', { type: 'image/svg+xml' })])
+  await dropFiles([new File(['svg'], 'one.svg', { type: 'image/svg+xml' })])
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('仅支持')
   const large = new File(['image'], 'big.png', { type: 'image/png' })
   Object.defineProperty(large, 'size', { value: 5 * 1024 * 1024 + 1 })
-  await selectFiles([large])
+  await dropFiles([large])
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('5MB')
-  const drop = new Event('drop', { bubbles: true, cancelable: true })
-  Object.defineProperty(drop, 'dataTransfer', {
-    value: { types: ['Files'], files: [image, image, image] },
-  })
-  await act(async () =>
-    document.querySelector<HTMLButtonElement>('button[aria-label="添加图片"]')!.dispatchEvent(drop),
-  )
-  expect(drop.defaultPrevented).toBe(true)
+  await dropFiles([image, image, image])
   await act(async () =>
     document.querySelector<HTMLButtonElement>('[aria-label="移除第 2 张图片"]')!.click(),
   )

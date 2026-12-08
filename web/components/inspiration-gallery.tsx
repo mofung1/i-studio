@@ -1,5 +1,6 @@
 'use client'
 
+import { BackToTop } from '@/components/back-to-top'
 import { DialogActions } from '@/components/dialog-actions'
 import {
   ArrowUpRight,
@@ -40,6 +41,8 @@ import { SavePersonalPrompt } from './save-personal-prompt'
 import { useInspirationLoadMore } from './workbench/use-inspiration-load-more'
 import { type InspirationPrompt, useInspirationPrompts } from './workbench/use-inspiration-prompts'
 import styles from './inspiration-gallery.module.css'
+
+const inspirationRecordsId = 'inspiration-records'
 
 interface InspirationGalleryProps {
   onUsePrompt?: (template: InspirationTemplate) => void
@@ -483,7 +486,7 @@ export function InspirationGallery({
           <div
             ref={resultsRef}
             className={isPage ? layout.scroll : undefined}
-            id={isPage ? 'inspiration-records' : undefined}
+            id={isPage ? inspirationRecordsId : undefined}
             role={isPage ? 'region' : undefined}
             aria-label={isPage ? '灵感作品' : undefined}
             tabIndex={isPage ? 0 : undefined}
@@ -579,6 +582,12 @@ export function InspirationGallery({
               </p>
             )}
           </div>
+          {isPage && (
+            <BackToTop
+              targetId={inspirationRecordsId}
+              className={`studio-back-to-top ${styles.listBackToTop}`}
+            />
+          )}
         </section>
         {sidePreview && (
           <aside className={layout.panel} aria-labelledby="inspiration-preview-title">

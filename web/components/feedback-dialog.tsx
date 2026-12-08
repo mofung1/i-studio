@@ -4,12 +4,15 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, X } from 'lucide-react'
 import { useAccount } from './account-provider'
 import { AccountAccess } from './account-access'
+import { AuthenticatedImage } from './authenticated-image'
 import { LibraryDialog } from './library-controls'
 import { DialogActions } from './dialog-actions'
-import { ImageUpload } from './image-upload'
+import { ImageUploadButton, ImageUploadDropArea } from './image-upload'
 import { Field, FieldGroup, FieldLabel } from './ui/form-field'
+import { AssetPicker } from './workbench/asset-picker'
 import { apiBaseUrl, getAccessToken, readApiError } from '@/lib/api'
-import { feedbackFilesError } from '@/lib/feedback'
+import { isStoredImage, type CreationImage } from '@/lib/creation-images'
+import { feedbackFilesError, feedbackImageBytes } from '@/lib/feedback'
 
 function FeedbackPreview({ file }: { file: File }) {
   const [source, setSource] = useState('')
@@ -28,7 +31,8 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
   const imagesId = useId()
   const errorId = useId()
   const [content, setContent] = useState('')
-  const [files, setFiles] = useState<File[]>([])
+  const [images, setImages] = useState<CreationImage[]>([])
+  const [picking, setPicking] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -48,15 +52,15 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
     requestKey.current = crypto.randomUUID()
     setError('')
   }
-  function addImages(selected: File[]) {
+  function addImages(selected: CreationImage[]) {
     if (pending.current || !selected.length) return
-    const next = [...files, ...selected]
+    const next = [...images, ...selected]
     const problem = feedbackFilesError(next)
     if (problem) {
       setError(problem)
       return
     }
-    setFiles(next)
+    setImages(next)
     changed()
   }
   function close() {
@@ -64,8 +68,8 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending.current) return
-    const problem = !content.trim() ? '请填写反馈内容' : feedbackFilesError(files)
+    if (pending.current || picking) return
+    const problem = !content.trim() ? '请填写反馈内容' : feedbackFilesError(images)
     if (problem) {
       setError(problem)
       return
@@ -74,20 +78,37 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
     setBusy(true)
     setError('')
     const token = getAccessToken()
-    controller.current = new AbortController()
-    const timer = window.setTimeout(() => controller.current?.abort(), 60000)
+    const request = new AbortController()
+    controller.current = request
+    const timer = window.setTimeout(() => request.abort(), 60000)
     try {
       if (!token) throw new Error('请先登录后提交反馈')
+      const options = { headers: { Authorization: `Bearer ${token}` }, signal: request.signal }
+      // The feedback endpoint expects a snapshot of each attachment in its multipart body.
+      const files = await Promise.all(
+        images.map(async (image) => {
+          if (!isStoredImage(image)) return image
+          const response = await fetch(
+            `${apiBaseUrl}/v1/assets/${encodeURIComponent(image.assetId)}/content`,
+            options,
+          )
+          if (!response.ok) throw new Error(`无法读取「${image.name}」，请重新选择图片`)
+          const blob = await response.blob()
+          return new File([blob], image.name, { type: blob.type })
+        }),
+      )
+      if (!active.current || token !== getAccessToken()) return
+      const attachmentError = feedbackFilesError(files)
+      if (attachmentError) throw new Error(attachmentError)
       const body = new FormData()
       body.append('content', content.trim())
       body.append('pagePath', pagePath)
       body.append('requestKey', requestKey.current)
       files.forEach((file) => body.append('images', file))
       const response = await fetch(`${apiBaseUrl}/v1/feedback`, {
+        ...options,
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
         body,
-        signal: controller.current.signal,
       })
       if (!response.ok) throw new Error(await readApiError(response, '提交失败，请重试'))
       const result = (await response.json()) as { id?: string }
@@ -103,6 +124,8 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
       }
     } finally {
       window.clearTimeout(timer)
+      request.abort()
+      controller.current = null
       pending.current = false
       if (active.current) setBusy(false)
     }
@@ -171,18 +194,22 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
                 上传图片（选填）
               </span>
               <div className="feedback-images">
-                {files.map((file, index) => (
+                {images.map((image, index) => (
                   <div
                     className="feedback-image"
-                    key={`${index}-${file.name}-${file.lastModified}`}
+                    key={isStoredImage(image) ? image.assetId : `local-${index}`}
                   >
-                    <FeedbackPreview file={file} />
+                    {isStoredImage(image) ? (
+                      <AuthenticatedImage path={image.thumbnailPath} alt={image.name} />
+                    ) : (
+                      <FeedbackPreview file={image} />
+                    )}
                     <button
                       type="button"
                       aria-label={`移除第 ${index + 1} 张图片`}
                       disabled={busy}
                       onClick={() => {
-                        setFiles(files.filter((_, i) => i !== index))
+                        setImages(images.filter((_, i) => i !== index))
                         changed()
                       }}
                     >
@@ -190,16 +217,16 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
                     </button>
                   </div>
                 ))}
-                {files.length < 3 && (
-                  <ImageUpload
-                    variant="tile"
-                    className="feedback-upload"
-                    inputLabel="选择反馈图片"
-                    label="添加图片"
-                    disabled={busy}
-                    multiple
-                    onFiles={addImages}
-                  />
+                {images.length < 3 && (
+                  <ImageUploadDropArea disabled={busy || picking} onFiles={addImages}>
+                    <ImageUploadButton
+                      variant="tile"
+                      className="feedback-upload"
+                      label="添加图片"
+                      disabled={busy}
+                      onClick={() => setPicking(true)}
+                    />
+                  </ImageUploadDropArea>
                 )}
               </div>
               <small>最多 3 张，支持 JPG、PNG、WebP，每张不超过 5MB。</small>
@@ -211,6 +238,16 @@ export function FeedbackDialog({ pagePath, onClose }: { pagePath: string; onClos
             </p>
           )}
         </form>
+      )}
+      {account.authenticated && picking && (
+        <AssetPicker
+          title="选择反馈图片"
+          limit={3 - images.length}
+          maxFileSize={feedbackImageBytes}
+          excludedIds={images.flatMap((image) => (isStoredImage(image) ? [image.assetId] : []))}
+          onClose={() => setPicking(false)}
+          onSelect={addImages}
+        />
       )}
     </LibraryDialog>
   )

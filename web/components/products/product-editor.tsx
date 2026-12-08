@@ -12,9 +12,11 @@ import {
   X,
 } from 'lucide-react'
 import { AuthenticatedImage } from '@/components/authenticated-image'
-import { ImageUpload } from '@/components/image-upload'
+import { ImageUploadButton, ImageUploadDropArea } from '@/components/image-upload'
+import { LibrarySelect } from '@/components/library-controls'
+import { AssetPicker } from '@/components/workbench/asset-picker'
 import { getAccessToken, uploadAsset } from '@/lib/api'
-import { creationImageTypes } from '@/lib/creation-images'
+import { creationImageTypes, maxCreationImageSize, type CreationImage } from '@/lib/creation-images'
 import { FrontendRequestError } from '@/lib/frontend-request'
 import type { LibraryProject } from '@/lib/library'
 import {
@@ -28,6 +30,8 @@ import {
   type ProductDraft,
 } from '@/lib/products'
 import styles from './products.module.css'
+
+type ProductImageRole = 'productAssetIds' | 'referenceAssetIds'
 
 export function ProductEditor({
   owner,
@@ -64,6 +68,7 @@ export function ProductEditor({
   )
   const open = !product || (editing ?? localOpen)
   const [busy, setBusy] = useState('')
+  const [pickingRole, setPickingRole] = useState<ProductImageRole | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [storageError, setStorageError] = useState(false)
@@ -143,29 +148,41 @@ export function ProductEditor({
       if (alive.current) setBusy('')
     }
   }
-  async function upload(files: File[], role: 'productAssetIds' | 'referenceAssetIds') {
-    if (busy || !files.length) return
+  async function addImages(images: CreationImage[], role: ProductImageRole) {
+    if (busy || !images.length) return
     const total = draft.productAssetIds.length + draft.referenceAssetIds.length
-    if (total + files.length > 6) {
+    if (total + images.length > 6) {
       setError(`两类图片合计最多 6 张，目前还可添加 ${6 - total} 张`)
       return
     }
-    if (files.some((file) => !creationImageTypes.includes(file.type))) {
-      setError('请上传 PNG、JPG 或 WebP 图片')
+    if (
+      images.some(
+        (image) =>
+          !creationImageTypes.includes(image.type) ||
+          !image.size ||
+          image.size > maxCreationImageSize,
+      )
+    ) {
+      setError('请选择非空 JPG、PNG 或 WebP 图片，单张不超过 10 MB。')
       return
     }
     setBusy(role)
     setError('')
     setAnalysis(null)
     const token = getAccessToken()
+    const existing = new Set([...draft.productAssetIds, ...draft.referenceAssetIds])
     try {
-      for (const file of files) {
-        const assetId = await uploadAsset(file, token)
+      if (!token) throw new Error('请先登录后添加图片')
+      for (const image of images) {
+        const assetId = await uploadAsset(image, token)
         if (!alive.current || getAccessToken() !== token) return
+        if (existing.has(assetId)) continue
+        existing.add(assetId)
         setDraft((current) => ({ ...current, [role]: [...current[role], assetId] }))
       }
     } catch (error) {
-      if (alive.current) setError(error instanceof Error ? error.message : '上传失败，请重试')
+      if (alive.current && getAccessToken() === token)
+        setError(error instanceof Error ? error.message : '添加图片失败，请重试')
     } finally {
       if (alive.current) setBusy('')
     }
@@ -319,20 +336,21 @@ export function ProductEditor({
               </label>
               <label>
                 所属项目
-                <select
-                  value={draft.projectId}
-                  onChange={(event) => change('projectId', event.target.value)}
-                >
-                  <option value="">不归入项目</option>
-                  {draft.projectId && !projects.some((p) => p.id === draft.projectId) && (
-                    <option value={draft.projectId}>当前项目</option>
-                  )}
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <LibrarySelect
+                  label="所属项目"
+                  value={draft.projectId ? `project:${draft.projectId}` : 'unfiled'}
+                  disabled={Boolean(busy)}
+                  options={[
+                    ['unfiled', '不归入项目'],
+                    ...(draft.projectId && !projects.some(({ id }) => id === draft.projectId)
+                      ? [[`project:${draft.projectId}`, '当前项目'] as const]
+                      : []),
+                    ...projects.map(({ id, name }) => [`project:${id}`, name] as const),
+                  ]}
+                  onChange={(value) =>
+                    change('projectId', value === 'unfiled' ? '' : value.slice('project:'.length))
+                  }
+                />
               </label>
             </div>
             <label>
@@ -400,15 +418,18 @@ export function ProductEditor({
                       </div>
                     ))}
                     {totalImages < 6 && (
-                      <ImageUpload
-                        variant="tile"
-                        className={styles.uploadButton}
-                        inputLabel={`上传${role === 'productAssetIds' ? '商品原图' : '风格参考'}`}
-                        label={role === 'productAssetIds' ? '添加原图' : '添加参考'}
+                      <ImageUploadDropArea
                         disabled={Boolean(busy)}
-                        multiple
-                        onFiles={(files) => void upload(files, role)}
-                      />
+                        onFiles={(files) => void addImages(files, role)}
+                      >
+                        <ImageUploadButton
+                          variant="tile"
+                          className={styles.uploadButton}
+                          label={role === 'productAssetIds' ? '添加原图' : '添加参考'}
+                          disabled={Boolean(busy)}
+                          onClick={() => setPickingRole(role)}
+                        />
+                      </ImageUploadDropArea>
                     )}
                   </div>
                 </div>
@@ -494,6 +515,14 @@ export function ProductEditor({
             </div>
           )}
         </form>
+      )}
+      {open && pickingRole && (
+        <AssetPicker
+          limit={6 - totalImages}
+          excludedIds={[...draft.productAssetIds, ...draft.referenceAssetIds]}
+          onClose={() => setPickingRole(null)}
+          onSelect={(images) => void addImages(images, pickingRole)}
+        />
       )}
       {error && (
         <p role="alert" className={styles.error}>

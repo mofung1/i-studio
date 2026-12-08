@@ -154,7 +154,7 @@ export function CreatorPanel({
           <button
             type="button"
             aria-label="恢复默认创作布局"
-            title="恢复默认布局"
+            title="恢复默认布局（配置面板回到左侧并展开）"
             onClick={() => {
               orb.reset()
               onResetLayout?.()

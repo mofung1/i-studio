@@ -16,6 +16,13 @@ let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   vi.mocked(copyText).mockClear()
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
@@ -94,7 +101,7 @@ it('shows a user-facing unavailable message without asking for administrator log
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
-it('keeps one file chooser for adding and replacing a validated reference', async () => {
+it('reuses the picker inside the reverse dialog and submits stored references by asset ID', async () => {
   vi.stubGlobal(
     'URL',
     class extends URL {
@@ -102,40 +109,75 @@ it('keeps one file chooser for adding and replacing a validated reference', asyn
       static revokeObjectURL = vi.fn()
     },
   )
-  const fetch = vi.fn(async (url: string) =>
-    Response.json(
-      new URL(url).pathname.endsWith('/capabilities')
-        ? { available: true, reason: '', imageDetail: 'high' }
-        : { tasks: [] },
-    ),
-  )
+  const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+    const path = new URL(url).pathname
+    if (options?.method === 'POST')
+      return Response.json({ message: '反推服务暂不可用' }, { status: 503 })
+    if (path.endsWith('/capabilities'))
+      return Response.json({ available: true, reason: '', imageDetail: 'high' })
+    if (path === '/v1/projects') return Response.json({ projects: [] })
+    if (path === '/v1/library/assets')
+      return Response.json({
+        assets: [
+          {
+            id: 'stored-reference',
+            title: '素材库参考图',
+            mime: 'image/png',
+            sizeBytes: 100,
+            width: 800,
+            height: 600,
+            contentPath: '/v1/assets/stored-reference/content',
+            thumbnailPath: '/v1/assets/stored-reference/thumbnail',
+          },
+        ],
+        nextCursor: '',
+      })
+    if (path.startsWith('/v1/assets/')) return new Response('image')
+    return Response.json({ tasks: [] })
+  })
   vi.stubGlobal('fetch', fetch)
   await act(async () =>
     root.render(<PromptReverseDialog open request={{ revision: 1 }} onClose={() => {}} />),
   )
 
+  const picker = () => container.querySelector('dialog .asset-picker')!.closest('[role="dialog"]')!
+  const confirm = () =>
+    [...picker().querySelectorAll('button')].find(
+      (button) => button.textContent === '使用所选素材',
+    )!
   async function choose(file: File) {
-    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]')
-    expect(inputs).toHaveLength(1)
-    const input = inputs[0]!
-    expect(input.getAttribute('aria-label')).toBe('上传反推参考图片')
+    const input = picker().querySelector<HTMLInputElement>('input[aria-label="选择本地图片"]')!
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
   }
 
+  await act(async () => container.querySelector<HTMLButtonElement>('.reverse-upload')!.click())
   await choose(new File(['gif'], 'wrong.gif', { type: 'image/gif' }))
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-    '请选择 JPG、PNG 或 WebP',
-  )
+  expect(picker().querySelector('[role="alert"]')?.textContent).toContain('JPG / PNG / WebP')
+  expect(confirm().disabled).toBe(true)
   await choose(new File(['first'], 'first.png', { type: 'image/png' }))
+  await act(async () => confirm().click())
   expect(container.querySelector('.reverse-image img')?.getAttribute('src')).toBe(
     'blob:reverse-preview',
   )
-  expect(container.querySelector('button[aria-label="替换图片"]')).not.toBeNull()
+  const replace = () => container.querySelector<HTMLButtonElement>('[aria-label="替换图片"]')!
+  await act(async () => replace().click())
   await choose(new File(['next'], 'next.webp', { type: 'image/webp' }))
+  await act(async () => confirm().click())
   expect(container.querySelector('.reverse-image-meta > span')?.textContent).toBe('next.webp')
-  expect(container.querySelector('[role="alert"]')).toBeNull()
-  expect(fetch).toHaveBeenCalledTimes(2)
+
+  await act(async () => replace().click())
+  await act(async () =>
+    picker().querySelector<HTMLButtonElement>('button[aria-label="素材库参考图"]')!.click(),
+  )
+  await act(async () => confirm().click())
+  expect(container.querySelector('.reverse-image-meta > span')?.textContent).toBe('素材库参考图')
+  await act(async () => container.querySelector<HTMLButtonElement>('.reverse-analyze')!.click())
+  const body = fetch.mock.calls.find(([, options]) => options?.method === 'POST')![1]!
+    .body as FormData
+  expect(body.get('assetId')).toBe('stored-reference')
+  expect(body.has('image')).toBe(false)
+  expect(body.has('analysisImage')).toBe(false)
 })
 
 it('accepts dropped and pasted reference images without consuming text or outside paste', async () => {

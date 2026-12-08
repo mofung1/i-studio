@@ -86,6 +86,13 @@ beforeEach(() => {
   navigation.query = ''
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal(
     'URL',
     class extends URL {
       static createObjectURL = vi.fn(() => 'blob:zip')
@@ -571,8 +578,9 @@ it('starts comparison from one image, chooses B visually, and supports compariso
   await act(async () => button('对比', preview()!).click())
   expect(document.querySelector('.comparison-choose-layout')).not.toBeNull()
   expect(preview()).toBeNull()
-  expect(button('选择对比图片 作品 2', document)).toBeUndefined()
-  await act(async () => button('选择对比图片 作品 1', document).click())
+  expect(button('已添加：作品 2', document).disabled).toBe(true)
+  await act(async () => button('作品 1', document).click())
+  await act(async () => button('使用所选素材', document).click())
   const images = Array.from(document.querySelectorAll<HTMLImageElement>('.comparison-image'))
   expect(images.map((image) => image.getAttribute('src'))).toEqual([
     '/v1/assets/asset-2/content',

@@ -18,8 +18,9 @@ import {
 
 import { AuthenticatedImage, downloadProtectedAsset } from '@/components/authenticated-image'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/select'
+import { AssetPicker } from '@/components/workbench/asset-picker'
 import { completeText, deleteGeneratedAsset, getAccessToken, uploadAsset } from '@/lib/api'
-import { creationImageTypes, maxCreationImageSize } from '@/lib/creation-images'
+import type { CreationImage } from '@/lib/creation-images'
 import type { GeneralGenerationInput } from '@/lib/contracts'
 import type { PublicImageModel } from '@/lib/generation-models'
 import {
@@ -97,8 +98,12 @@ export function CanvasNodeCard({
       ref={cardRef}
       className={`canvas-node is-${node.type}${selected ? ' is-selected' : ''}${active ? ' is-active' : ''}`}
       style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
-      onPointerDown={onPointerDown}
-      onFocus={onSelect}
+      onPointerDown={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) onPointerDown(event)
+      }}
+      onFocus={(event) => {
+        if (event.currentTarget.contains(event.target)) onSelect()
+      }}
       role="group"
       aria-label={`${label}节点`}
       tabIndex={0}
@@ -324,9 +329,18 @@ function ImageNodeBody({
 
   const busy = isSubmitting || isGenerating
 
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [imageError, setImageError] = useState('')
+  const inputAssetIds = useRef(data.inputAssetIds)
+  inputAssetIds.current = data.inputAssetIds
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
 
   // 解析提示词里的 @图N 精确引用，再拼上游文本作为生图上下文。
   const { referenceAssetIds: linkedAssetIds, prompt: cleanedPrompt } = resolveReferenceImages(
@@ -389,27 +403,31 @@ function ImageNodeBody({
     })
   }
 
-  // 上传本节点直接使用的输入参考图，返回资产 ID 并入 inputAssetIds。
-  const handleInputFiles = async (files: File[]) => {
-    const valid = files.filter(
-      (file) => creationImageTypes.includes(file.type) && file.size <= maxCreationImageSize,
-    )
-    if (valid.length !== files.length) setUploadError('仅支持 JPG / PNG / WebP，单张不超过 10 MB。')
-    else setUploadError('')
-    const room = Math.max(0, 6 - data.inputAssetIds.length)
-    const added = valid.slice(0, room)
-    if (added.length === 0) return
-    setUploading(true)
+  const addInputImages = async (images: CreationImage[]) => {
+    const token = getAccessToken()
+    if (!token) {
+      setImageError('登录状态已失效，请重新登录')
+      return
+    }
+    setAdding(true)
+    setImageError('')
+    const ids: string[] = []
     try {
-      const token = getAccessToken()
-      if (!token) throw new Error('登录状态已失效，请重新登录')
-      const ids: string[] = []
-      for (const file of added) ids.push(await uploadAsset(file, token))
-      onUpdate({ data: { inputAssetIds: [...data.inputAssetIds, ...ids].slice(0, 6) } })
+      for (const image of images) {
+        ids.push(await uploadAsset(image, token))
+        if (!alive.current || token !== getAccessToken()) return
+      }
     } catch (reason) {
-      setUploadError(reason instanceof Error ? reason.message : '图片上传失败')
+      if (alive.current && token === getAccessToken())
+        setImageError(reason instanceof Error ? reason.message : '添加参考图失败，请重试')
     } finally {
-      setUploading(false)
+      if (alive.current) {
+        setAdding(false)
+        if (ids.length && token === getAccessToken()) {
+          const merged = [...new Set([...inputAssetIds.current, ...ids])].slice(0, 6)
+          onUpdate({ data: { inputAssetIds: merged } })
+        }
+      }
     }
   }
 
@@ -452,32 +470,21 @@ function ImageNodeBody({
             ))}
             <button
               type="button"
-              className={`canvas-node-input-add${uploading ? ' is-uploading' : ''}`}
-              disabled={uploading || data.inputAssetIds.length >= 6}
-              title={data.inputAssetIds.length >= 6 ? '参考图最多 6 张' : '选择本地参考图'}
+              className={`canvas-node-input-add${adding ? ' is-uploading' : ''}`}
+              disabled={adding || data.inputAssetIds.length >= 6}
+              aria-label="添加参考图"
+              title={data.inputAssetIds.length >= 6 ? '参考图最多 6 张' : '添加参考图'}
               onPointerDown={stopPointer}
-              onClick={() => inputRef.current?.click()}
+              onClick={() => setPicking(true)}
             >
-              {uploading ? (
+              {adding ? (
                 <Loader2 size={15} className="is-spinning" aria-hidden="true" />
               ) : (
                 <ImagePlus size={15} aria-hidden="true" />
               )}
-              <span>{uploading ? '上传中' : '上传'}</span>
+              <span>{adding ? '添加中' : '添加'}</span>
             </button>
           </div>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={creationImageTypes.join(',')}
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? [])
-              event.currentTarget.value = ''
-              void handleInputFiles(files)
-            }}
-          />
           <textarea
             className="canvas-node-prompt"
             value={data.prompt}
@@ -487,9 +494,9 @@ function ImageNodeBody({
             onPointerDown={stopPointer}
             onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
           />
-          {uploadError && (
+          {imageError && (
             <p className="canvas-node-error" role="alert">
-              {uploadError}
+              {imageError}
             </p>
           )}
           {referenceAssetIds.length > 0 && (
@@ -575,7 +582,7 @@ function ImageNodeBody({
       <button
         type="button"
         className="canvas-node-generate canvas-node-run"
-        disabled={busy || !endpointId}
+        disabled={busy || adding || !endpointId}
         onPointerDown={stopPointer}
         onClick={run}
       >
@@ -594,6 +601,15 @@ function ImageNodeBody({
       {busy && <p className="canvas-node-status">正在生成，结果将回填到本节点…</p>}
       {terminal && result && !hasResults && !result.error && (
         <p className="canvas-node-placeholder">暂无结果</p>
+      )}
+      {picking && (
+        <AssetPicker
+          title="选择参考图"
+          limit={6 - data.inputAssetIds.length}
+          excludedIds={data.inputAssetIds}
+          onClose={() => setPicking(false)}
+          onSelect={(images) => void addInputImages(images)}
+        />
       )}
     </div>
   )

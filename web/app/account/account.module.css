@@ -1,9 +1,16 @@
 .account {
   --account-positive: light-dark(#0f735b, #8ce0be);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--layout-gap);
+  block-size: 100%;
   min-width: 0;
+  min-height: 0;
   color: var(--foreground);
+}
+
+.account > :not(.ledger) {
+  flex: none;
 }
 
 .summary,
@@ -138,11 +145,16 @@
 }
 
 .ledger {
+  display: flex;
+  flex: 1 0 150px;
+  flex-direction: column;
+  min-height: 0;
   padding: 12px;
 }
 
 .ledgerHead {
   display: flex;
+  flex: none;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
@@ -169,15 +181,21 @@
   background: var(--surface-subtle);
 }
 
-.tableScroll {
+.ledger .tableScroll {
+  flex: 1;
   min-width: 0;
-  overflow-x: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--muted) transparent;
 }
 
 .table {
   width: 100%;
   min-width: 625px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-ui);
   text-align: start;
   font-variant-numeric: tabular-nums;
@@ -192,6 +210,9 @@
 }
 
 .table th {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
   padding-block: 8px;
   background: var(--surface-subtle);
   color: var(--foreground-2);
@@ -224,6 +245,7 @@
 
 .pagination {
   display: flex;
+  flex: none;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
@@ -277,6 +299,10 @@
 }
 
 @media (max-width: 780px) {
+  .account {
+    block-size: auto;
+  }
+
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -286,7 +312,12 @@
   }
 
   .ledger {
+    flex: none;
     padding: 8px;
+  }
+
+  .tableScroll {
+    max-block-size: 50dvh;
   }
 
   .table :is(th, td) {

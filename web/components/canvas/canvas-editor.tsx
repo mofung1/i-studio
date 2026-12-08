@@ -591,8 +591,9 @@ function CanvasEditorContent({ id }: { id: string }) {
 
   const onSurfaceContextMenu = (event: React.MouseEvent) => {
     const target = event.target instanceof Element ? event.target : null
+    if (!target || !event.currentTarget.contains(target)) return
     // 节点内保留浏览器原生右键（如文本框粘贴）；小地图右键也不弹添加菜单。
-    if (target?.closest('.canvas-node, .canvas-minimap')) {
+    if (target.closest('.canvas-node, .canvas-minimap')) {
       closeContextMenu()
       return
     }
@@ -678,6 +679,7 @@ function CanvasEditorContent({ id }: { id: string }) {
 
   // 指针事件：平移 / 框选 / 拖节点（支持多选整体移动）。
   const onSurfacePointerDown = (event: React.PointerEvent) => {
+    if (!event.currentTarget.contains(event.target as Node)) return
     setCtxMenu(null)
     if (event.button !== 0 && event.button !== 1) return
     const surface = surfaceRef.current
@@ -1014,6 +1016,7 @@ function CanvasEditorContent({ id }: { id: string }) {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement
+    if (event.defaultPrevented || !event.currentTarget.contains(target)) return
     // 焦点在输入框内时，复制/粘贴/撤销/删除都交给浏览器原生行为处理。
     const isEditing =
       target.tagName === 'INPUT' ||

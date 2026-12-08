@@ -11,6 +11,7 @@ import { useAccount } from '@/components/account-provider'
 import { useGenerationCost } from '@/components/generation-cost'
 import { GenerationFooter } from '@/components/generation-footer'
 import { ImageComparisonDialog } from '@/components/image-comparison-dialog'
+import { LibrarySelect } from '@/components/library-controls'
 import {
   generationStatusLabels,
   useGenerationTask,
@@ -78,6 +79,8 @@ export function ProductCreation({
   const generation = useGenerationTask(`product:${product.id}`)
   const eligibleModels = models.filter((item) => item.capabilities?.referenceImages !== false)
   const selected = eligibleModels.find((item) => item.id === modelId)
+  const aspectRatios = selected?.capabilities?.aspectRatios ?? ['1:1', '3:4', '4:3', '9:16', '16:9']
+  const resolutions = selected?.capabilities?.resolutions ?? ['1K', '2K', '4K']
   const cost = useGenerationCost(showForm ? selected?.id : undefined, count)
   const pending = generation.isSubmitting || generation.isGenerating
   const compatibility = modelCompatibilityIssue(selected, {
@@ -260,64 +263,52 @@ export function ProductCreation({
         <div className={styles.settings}>
           <label>
             生图模型
-            <select
-              value={modelId}
-              disabled={pending}
-              onChange={(event) => {
-                const next = eligibleModels.find((item) => item.id === event.target.value)
-                setModelId(event.target.value)
+            <LibrarySelect
+              label="生图模型"
+              placeholder="选择模型"
+              value={selected?.id ?? ''}
+              options={eligibleModels.map(({ id, name }) => [id, name] as const)}
+              disabled={pending || !eligibleModels.length}
+              onChange={(value) => {
+                const next = eligibleModels.find((item) => item.id === value)
+                setModelId(value)
                 const parameters = compatibleImageParameters(next, { aspectRatio, resolution })
                 setAspectRatio(parameters.aspectRatio)
                 setResolution(parameters.resolution)
               }}
-            >
-              {!selected && <option value="">选择模型</option>}
-              {eligibleModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label>
             画面比例
-            <select
-              value={aspectRatio}
+            <LibrarySelect
+              label="画面比例"
+              placeholder={aspectRatio}
+              value={aspectRatios.includes(aspectRatio) ? aspectRatio : ''}
+              options={aspectRatios.map((ratio) => [ratio, ratio] as const)}
               disabled={pending}
-              onChange={(event) => setAspectRatio(event.target.value)}
-            >
-              {(selected?.capabilities?.aspectRatios ?? ['1:1', '3:4', '4:3', '9:16', '16:9']).map(
-                (ratio) => (
-                  <option key={ratio}>{ratio}</option>
-                ),
-              )}
-            </select>
+              onChange={setAspectRatio}
+            />
           </label>
           <label>
             清晰度
-            <select
-              value={resolution}
+            <LibrarySelect
+              label="清晰度"
+              placeholder={resolution}
+              value={resolutions.includes(resolution) ? resolution : ''}
+              options={resolutions.map((value) => [value, value] as const)}
               disabled={pending}
-              onChange={(event) => setResolution(event.target.value)}
-            >
-              {(selected?.capabilities?.resolutions ?? ['1K', '2K', '4K']).map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
+              onChange={setResolution}
+            />
           </label>
           <label>
             生成张数
-            <select
-              value={count}
+            <LibrarySelect
+              label="生成张数"
+              value={String(count)}
+              options={[1, 2, 3, 4].map((value) => [String(value), `${value} 张`] as const)}
               disabled={pending}
-              onChange={(event) => setCount(Number(event.target.value))}
-            >
-              {[1, 2, 3, 4].map((value) => (
-                <option key={value} value={value}>
-                  {value} 张
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setCount(Number(value))}
+            />
           </label>
         </div>
         <footer className={styles.generateFooter}>

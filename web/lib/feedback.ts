@@ -10,7 +10,7 @@ export interface FeedbackItem {
 }
 export const feedbackImageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const feedbackImageBytes = 5 * 1024 * 1024
-export function feedbackFilesError(files: File[]) {
+export function feedbackFilesError(files: readonly Pick<File, 'type' | 'size'>[]) {
   if (files.length > 3) return '最多上传 3 张图片'
   if (files.some((file) => !feedbackImageTypes.includes(file.type)))
     return '仅支持 JPG、PNG、WebP 图片'

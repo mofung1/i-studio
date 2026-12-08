@@ -16,6 +16,7 @@ import {
 import { AccountBoundary } from '@/components/account-access'
 import { useAccount } from '@/components/account-provider'
 import { AuthenticatedImage, useProtectedImageUrl } from '@/components/authenticated-image'
+import { LibrarySelect } from '@/components/library-controls'
 import { StudioShell } from '@/components/studio-shell'
 import { frontendRequest } from '@/lib/frontend-request'
 import { getAccessToken } from '@/lib/api'
@@ -277,19 +278,18 @@ function ProductWorkspaceContent({
                     onChange={(event) => setQuery(event.target.value)}
                   />
                 </label>
-                <select
+                <LibrarySelect
                   className={styles.projectFilter}
-                  aria-label="按所属项目筛选"
-                  value={projectFilter}
-                  onChange={(event) => setProjectFilter(event.target.value)}
-                >
-                  <option value="">全部项目</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
+                  label="按所属项目筛选"
+                  value={projectFilter ? `project:${projectFilter}` : 'all'}
+                  options={[
+                    ['all', '全部项目'],
+                    ...projects.map(({ id, name }) => [`project:${id}`, name] as const),
+                  ]}
+                  onChange={(value) =>
+                    setProjectFilter(value === 'all' ? '' : value.slice('project:'.length))
+                  }
+                />
               </div>
               <button
                 type="button"

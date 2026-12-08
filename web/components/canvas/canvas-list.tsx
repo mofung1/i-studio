@@ -285,8 +285,12 @@ function CanvasListContent() {
                               {item.name}
                             </span>
                             <span className="canvas-card-meta">
-                              {item.nodeCount} 个节点 / {item.edgeCount} 条连线 /{' '}
-                              {formatLibraryDate(item.updatedAt)}
+                              <span>
+                                {item.nodeCount} 个节点 · {item.edgeCount} 条连线
+                              </span>
+                              <time dateTime={item.updatedAt}>
+                                {formatLibraryDate(item.updatedAt)}
+                              </time>
                             </span>
                           </span>
                           <ChevronRight size={16} aria-hidden="true" />

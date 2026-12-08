@@ -35,12 +35,13 @@ import {
   type ReverseOpenOptions,
   type ReverseTask,
 } from '@/lib/prompt-reverse'
-import type { CreationImage } from '@/lib/creation-images'
+import { isStoredImage, type CreationImage } from '@/lib/creation-images'
 import { loadStoredImage } from '@/lib/library'
 import { AuthenticatedImage, forgetProtectedImage, loadProtectedImage } from './authenticated-image'
-import { handleImageUploadPaste, ImageUpload, ImageUploadDropArea } from './image-upload'
+import { handleImageUploadPaste, ImageUploadButton, ImageUploadDropArea } from './image-upload'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { lockBodyScroll } from './use-scroll-lock'
+import { AssetPicker } from './workbench/asset-picker'
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : '请求失败，请稍后重试'
@@ -73,6 +74,8 @@ export function PromptReverseDialog({
   const revision = useRef(0)
   const [file, setFile] = useState<File | null>(null)
   const [assetId, setAssetId] = useState('')
+  const [assetName, setAssetName] = useState('')
+  const [picking, setPicking] = useState(false)
   const [localURL, setLocalURL] = useState('')
   const [task, setTask] = useState<ReverseTask | null>(null)
   const [history, setHistory] = useState<ReverseTask[]>([])
@@ -111,6 +114,7 @@ export function PromptReverseDialog({
   }, [file])
 
   useEffect(() => {
+    setPicking(false)
     if (!open) {
       dialogRef.current?.close()
       previousFocus.current?.isConnected && previousFocus.current.focus({ preventScroll: true })
@@ -147,6 +151,7 @@ export function PromptReverseDialog({
     if (request.files?.length || request.assetId) {
       setFile(request.files?.[0] ?? null)
       setAssetId(request.assetId ?? '')
+      setAssetName(request.imageName ?? '')
       setTask(null)
       setDrafts({ zh: '', en: '' })
       draftTask.current = ''
@@ -288,7 +293,9 @@ export function PromptReverseDialog({
     }
   }, [open, active, task?.id])
 
-  function chooseFile(next: File) {
+  function chooseImage(images: CreationImage[]) {
+    const next = images[0]
+    if (!next || active || busy) return
     try {
       validateReverseFile(next)
     } catch (reason) {
@@ -296,8 +303,9 @@ export function PromptReverseDialog({
       return
     }
     revision.current++
-    setFile(next)
-    setAssetId('')
+    setFile(isStoredImage(next) ? null : next)
+    setAssetId(isStoredImage(next) ? next.assetId : '')
+    setAssetName(next.name)
     setTask(null)
     setDrafts({ zh: '', en: '' })
     draftTask.current = ''
@@ -306,11 +314,8 @@ export function PromptReverseDialog({
     setNotice('')
     setCopied(false)
     setConfirmRerun(false)
-  }
-
-  function chooseImage(files: File[]) {
-    const next = files[0]
-    if (next) chooseFile(next)
+    setConfirmClear(false)
+    setPendingHistoryId('')
   }
 
   async function analyze() {
@@ -475,18 +480,20 @@ export function PromptReverseDialog({
   }
 
   const sourcePath = assetId ? `/v1/assets/${encodeURIComponent(assetId)}/content` : task?.imageUrl
-  const previewName = file?.name ?? request.imageName ?? task?.imageName ?? ''
+  const previewName = file?.name ?? ((assetId && assetName) || task?.imageName || '')
   return (
     <dialog
       ref={dialogRef}
       className="prompt-reverse-dialog"
       aria-labelledby="reverse-title"
       onPaste={(event) => {
-        if (open && loggedIn && !active && !busy) handleImageUploadPaste(event, chooseImage)
+        if (open && loggedIn && !active && !busy && !picking)
+          handleImageUploadPaste(event, chooseImage)
       }}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (picking) setPicking(false)
+        else onClose()
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -551,7 +558,7 @@ export function PromptReverseDialog({
                   </div>
                   <ImageUploadDropArea
                     className={`reverse-image${!localURL && !sourcePath ? ' is-empty' : ''}`}
-                    disabled={active || !!busy}
+                    disabled={active || !!busy || picking}
                     onFiles={chooseImage}
                   >
                     {localURL ? (
@@ -559,15 +566,13 @@ export function PromptReverseDialog({
                     ) : sourcePath ? (
                       <AuthenticatedImage key={sourcePath} path={sourcePath} alt="分析的参考图片" />
                     ) : (
-                      <ImageUpload
+                      <ImageUploadButton
                         className="reverse-upload"
-                        inputLabel="上传反推参考图片"
                         label="添加参考图片"
-                        hint="点击上传、拖入或粘贴图片"
+                        hint="点击选择、拖入或粘贴图片"
                         describedBy="reverse-upload-help"
                         disabled={active || !!busy || loading}
-                        allowDrop={false}
-                        onFiles={chooseImage}
+                        onClick={() => setPicking(true)}
                       />
                     )}
                   </ImageUploadDropArea>
@@ -579,14 +584,18 @@ export function PromptReverseDialog({
                   {(localURL || sourcePath) && (
                     <div className="reverse-image-meta">
                       <span title={previewName}>{previewName}</span>
-                      <ImageUpload
-                        variant="button"
-                        className="reverse-image-replace"
-                        inputLabel="上传反推参考图片"
-                        label="替换图片"
-                        disabled={active || !!busy}
+                      <ImageUploadDropArea
+                        disabled={active || !!busy || picking}
                         onFiles={chooseImage}
-                      />
+                      >
+                        <ImageUploadButton
+                          variant="button"
+                          className="reverse-image-replace"
+                          label="替换图片"
+                          disabled={active || !!busy}
+                          onClick={() => setPicking(true)}
+                        />
+                      </ImageUploadDropArea>
                       {task && !active && (
                         <button
                           type="button"
@@ -630,7 +639,7 @@ export function PromptReverseDialog({
                           key={`${item.name}-${index}`}
                           disabled={active || !!busy}
                           aria-pressed={item === file}
-                          onClick={() => chooseFile(item)}
+                          onClick={() => chooseImage([item])}
                         >
                           参考 {index + 1}
                         </button>
@@ -974,6 +983,16 @@ export function PromptReverseDialog({
           </>
         )}
       </div>
+      {open && loggedIn && picking && (
+        <AssetPicker
+          title="选择反推参考图片"
+          limit={1}
+          excludedIds={assetId ? [assetId] : []}
+          portalContainer={dialogRef.current}
+          onClose={() => setPicking(false)}
+          onSelect={chooseImage}
+        />
+      )}
     </dialog>
   )
 }
