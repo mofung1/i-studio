@@ -6,8 +6,26 @@
   padding: 0;
 }
 
+.admin-shell .admin-content > .admin-list-page {
+  block-size: 100%;
+  min-block-size: min-content;
+}
+
 .admin-shell .admin-list-page > :not(.admin-list-region, .admin-data-table) {
   flex-shrink: 0;
+}
+
+.admin-shell .admin-content > .admin-list-page > :is(.admin-list-region, .admin-data-table),
+.admin-shell .admin-content > .admin-list-page > .admin-list-region > .admin-data-table {
+  flex: 1 1 auto;
+}
+
+.admin-shell .admin-content > .admin-list-page .admin-data-scroll {
+  /* Leave room for the column headings and rows when the controls wrap. */
+  flex: 1 1 auto;
+  block-size: 8rem;
+  min-block-size: 8rem;
+  max-block-size: none;
 }
 
 .admin-shell .admin-list-region {
@@ -167,7 +185,7 @@
 
   max-height: clamp(14rem, calc(100dvh - 11.5rem), 54rem);
   overflow: auto;
-  overscroll-behavior-inline: contain;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
   border: 1px solid var(--border);
