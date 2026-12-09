@@ -89,7 +89,12 @@ export interface ImageMeasurement extends ImageOutputDetail {
   createdAt: string
 }
 
+export type AdminTaskKind = 'image' | 'text'
+
 export interface AdminTask {
+  kind?: AdminTaskKind
+  feature?: string
+  requestedCount?: number
   aspectRatio?: string
   resolution?: string
   resultDetails?: ImageOutputDetail[]

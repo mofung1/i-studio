@@ -9,6 +9,7 @@ const adminResources = new Set([
   'settings',
   'storage',
   'tasks',
+  'generation-traces',
   'audit',
   'ai-endpoints',
   'image-measurements',

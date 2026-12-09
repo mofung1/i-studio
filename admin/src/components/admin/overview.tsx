@@ -82,7 +82,7 @@ export function AdminOverview({
     {
       title: '今日提交任务',
       value: number(latestDay?.submitted ?? overview.todayTasks),
-      description: '查看任务记录',
+      description: '查看生成记录',
       icon: Images,
       href: '/admin/tasks',
     },

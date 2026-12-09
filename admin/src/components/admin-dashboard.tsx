@@ -6,7 +6,7 @@ import { useTransientMessage } from '@/hooks/use-transient-message'
 import { Alert, AlertDescription } from '@/components/admin/ui/alert'
 import { Input } from '@/components/admin/ui/input'
 import { Button } from '@/components/admin/ui/button'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import type { AIEndpoint } from '@/lib/ai-settings'
 import { parseCredits } from '@/lib/credits'
@@ -16,6 +16,7 @@ import type {
   AdminMember as Member,
   AdminOperations as Operations,
   AdminTask as Task,
+  AdminTaskKind,
   AdminAudit as Audit,
   AdminTaskPage,
   AdminUserPage,
@@ -23,6 +24,7 @@ import type {
   AdminModelPage,
   AdminOverviewData,
 } from '@/lib/admin'
+import { generationKindLabels } from '@/lib/generation-traces'
 import type { AdminSorting, AdminSortProps, AdminTableToolbarProps } from './admin/data-table'
 import { AdminUserTable } from './admin/user-table'
 import { adminRequest as request } from '@/lib/admin'
@@ -37,6 +39,7 @@ import { AdminPagination } from './admin/pagination'
 import { AdminEditorDialog as InfoDialog } from './admin/editor-dialog'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
+const taskKindOptions = ['all', 'image', 'text'] as const
 
 export function AdminDashboard({
   view,
@@ -49,6 +52,7 @@ export function AdminDashboard({
   const [endpoints, setEndpoints] = useState<AIEndpoint[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [taskKind, setTaskKind] = useState<'all' | AdminTaskKind>('all')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [revision, setRevision] = useState(0)
@@ -88,7 +92,7 @@ export function AdminDashboard({
   useEffect(() => {
     const scroll = listRegion.current?.querySelector('.admin-data-scroll')
     if (scroll) scroll.scrollTop = 0
-  }, [pagination.page, pagination.pageSize, query, sorting])
+  }, [pagination.page, pagination.pageSize, query, sorting, taskKind])
   const load = useCallback(async () => {
     const version = ++loadVersion.current
     const current = () => version === loadVersion.current
@@ -135,6 +139,7 @@ export function AdminDashboard({
       }
     }
     if (view === 'tasks') {
+      params.set('kind', taskKind)
       const data = await request<AdminTaskPage>(`tasks?${params}`)
       if (current()) {
         setTasks(data.tasks)
@@ -150,7 +155,15 @@ export function AdminDashboard({
         if (data.page !== page) setPage(data.page)
       }
     }
-  }, [view, query, page, pageSize, revision, sorting])
+  }, [view, query, page, pageSize, revision, sorting, taskKind])
+  function changeTaskKind(next: typeof taskKind) {
+    if (next === taskKind) return
+    setLoading(true)
+    setTaskKind(next)
+    setTasks([])
+    setPagination({ page: 1, pageSize, total: 0, totalPages: 1 })
+    setPage(1)
+  }
   function changeSorting(next: AdminSorting) {
     setLoading(true)
     setSorting(next)
@@ -317,7 +330,7 @@ export function AdminDashboard({
       models: '模型与定价',
       users: '用户与余额',
       operations: '运营设置',
-      tasks: '生成任务',
+      tasks: '生成记录',
       audit: '操作日志',
     } as const
   )[view]
@@ -336,6 +349,46 @@ export function AdminDashboard({
       <span data-admin-refresh-label>刷新</span>
     </Button>
   )
+  let filters: ReactNode
+  if (view === 'tasks') {
+    filters = (
+      <div className="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="生成类型">
+        {taskKindOptions.map((kind) => (
+          <Button
+            key={kind}
+            type="button"
+            size="sm"
+            variant={kind === taskKind ? 'outline' : 'ghost'}
+            aria-pressed={kind === taskKind}
+            onClick={() => changeTaskKind(kind)}
+          >
+            {kind === 'all' ? '全部' : generationKindLabels[kind]}
+          </Button>
+        ))}
+      </div>
+    )
+  }
+  if (view === 'users') {
+    filters = (
+      <form role="search" aria-label="搜索用户" onSubmit={(event) => event.preventDefault()}>
+        <label className="sr-only" htmlFor="member-search">
+          搜索账号
+        </label>
+        <Input
+          ref={memberSearch}
+          id="member-search"
+          type="search"
+          placeholder="输入用户名"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
+          maxLength={80}
+        />
+      </form>
+    )
+  }
   const tableProps: AdminTableToolbarProps & AdminSortProps & { loading: boolean } = {
     loading,
     sorting,
@@ -343,26 +396,7 @@ export function AdminDashboard({
     total: pagination.total,
     loadError,
     toolbar: {
-      filters:
-        view === 'users' ? (
-          <form role="search" aria-label="搜索用户" onSubmit={(event) => event.preventDefault()}>
-            <label className="sr-only" htmlFor="member-search">
-              搜索账号
-            </label>
-            <Input
-              ref={memberSearch}
-              id="member-search"
-              type="search"
-              placeholder="输入用户名"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setPage(1)
-              }}
-              maxLength={80}
-            />
-          </form>
-        ) : undefined,
+      filters,
       actions: (
         <>
           {refreshAction}

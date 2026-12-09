@@ -1,0 +1,70 @@
+.graph {
+  --trace-node-height: 3.75rem;
+  --trace-row-gap: 0.5rem;
+  --trace-row-height: calc(var(--trace-node-height) + var(--trace-row-gap));
+  position: relative;
+  padding-inline-start: var(--trace-gutter);
+}
+
+.nodes {
+  display: grid;
+  gap: var(--trace-row-gap);
+}
+
+.node {
+  height: var(--trace-node-height);
+}
+
+.edges {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--trace-gutter);
+  pointer-events: none;
+}
+
+.edge {
+  --edge-offset: 0.25rem;
+  position: absolute;
+  inset-block-start: calc(var(--edge-start) * var(--trace-row-height) + var(--trace-node-height) / 2 + var(--edge-offset));
+  inset-inline: calc(var(--edge-inset) * var(--trace-gutter)) 4px;
+  block-size: calc(var(--edge-length) * var(--trace-row-height) - 2 * var(--edge-offset));
+  border: 1px solid currentColor;
+  border-inline-end: 0;
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+  color: var(--muted-foreground);
+}
+
+.edge[data-backward='true'] {
+  --edge-offset: -0.25rem;
+}
+
+.edge::after {
+  position: absolute;
+  inset-block-end: -3px;
+  inset-inline-end: 0;
+  width: 5px;
+  height: 5px;
+  border-block-start: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  transform: rotate(45deg);
+  content: '';
+}
+
+.edge[data-backward='true']::after {
+  inset-block: -3px auto;
+}
+
+.payload {
+  max-block-size: min(24rem, 50dvh);
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  font: 0.8125rem/1.55 var(--font-geist-mono);
+  white-space: pre-wrap;
+}

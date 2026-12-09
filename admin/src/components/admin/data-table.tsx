@@ -31,6 +31,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -187,6 +188,8 @@ export function AdminDataTable<T>({
   columns,
   data,
   getRowId,
+  onRowClick,
+  preferenceId = title,
   loading = false,
   sorting = noSorting,
   onSortingChange,
@@ -203,6 +206,8 @@ export function AdminDataTable<T>({
   columns: AdminColumn<T>[]
   data: T[]
   getRowId: (item: T) => string
+  onRowClick?: (item: T, event: MouseEvent<HTMLTableRowElement>) => void
+  preferenceId?: string
   loading?: boolean
   emptyTitle?: string
   emptyDescription?: string
@@ -225,7 +230,7 @@ export function AdminDataTable<T>({
   })
   const [density, setDensity] = useState<'comfortable' | 'compact'>('compact')
   const [visibility, setVisibility] = useState<VisibilityState>({})
-  const preferenceKey = `istudio-admin-table:${title}`
+  const preferenceKey = `istudio-admin-table:${preferenceId}`
   function remember(nextDensity: typeof density, nextVisibility: VisibilityState) {
     try {
       localStorage.setItem(
@@ -551,7 +556,21 @@ export function AdminDataTable<T>({
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow
+                key={row.id}
+                className={onRowClick && 'cursor-pointer'}
+                onClick={onRowClick && ((event) => {
+                  const target = event.target
+                  if (target instanceof Element && target.closest('a, button, details, input, select, textarea')) {
+                    return
+                  }
+                  const selection = event.currentTarget.ownerDocument.getSelection()
+                  if (!selection?.isCollapsed && event.currentTarget.contains(selection?.anchorNode ?? null)) {
+                    return
+                  }
+                  onRowClick(row.original, event)
+                })}
+              >
                 {row.getVisibleCells().map((cell) => {
                   const pinned = pinColumns && cell.column.getIsPinned()
                   return (

@@ -38,8 +38,8 @@ export const adminNavigation = [
       },
       {
         href: '/admin/tasks',
-        title: '生成任务',
-        description: '查看任务进度、生成结果和失败原因，按需排序排查。',
+        title: '生成记录',
+        description: '查看生图与文本的生成结果、执行链路和失败原因。',
         icon: Images,
       },
       {

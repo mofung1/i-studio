@@ -110,7 +110,7 @@ export function AdminMonitoring({
                   {data.expiredGenerationLeases} 项，反推 {data.expiredReverseRuns} 项。
                 </p>
                 <Link href="/admin/tasks">
-                  查看生成任务
+                  查看生成记录
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </Link>
               </section>

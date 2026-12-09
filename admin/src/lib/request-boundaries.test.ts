@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { adminRequest } from './admin'
 import { saveSiteBranding } from './admin-site-settings'
+import { generationImageResource } from './generation-traces'
 
 const fetcher = vi.fn<typeof fetch>()
 beforeEach(() => {
@@ -46,4 +47,25 @@ it('authenticates multipart branding changes with the administrator session', as
   const textBody = fetcher.mock.calls[1]![1]?.body as FormData
   expect(textBody.get('contactText')).toBe('微信：studio')
   expect(textBody.has('contactQr')).toBe(false)
+})
+
+const imagePath = '/v1/admin/generation-traces/image/task%20id/images/asset'
+
+it('accepts the current image record and asset path in the admin API scope', () => {
+  expect(generationImageResource({ id: 'task id' }, { id: 'asset', contentPath: imagePath })).toBe(
+    'generation-traces/image/task%20id/images/asset',
+  )
+  expect(generationImageResource({ id: 'task id', kind: 'text' }, { id: 'asset', contentPath: imagePath })).toBeUndefined()
+})
+
+it.each([
+  `https://example.invalid${imagePath}`,
+  `//example.invalid${imagePath}`,
+  `${imagePath}?token=hidden`,
+  `${imagePath}#fragment`,
+  '/v1/admin/generation-traces/image/other/images/asset',
+  '/v1/admin/generation-traces/image/task%20id/images/other',
+  '/v1/admin/generation-traces/image/task%20id/images/%2E%2E/asset',
+])('rejects a preview path outside the exact record and asset scope', (contentPath) => {
+  expect(generationImageResource({ id: 'task id' }, { id: 'asset', contentPath })).toBeUndefined()
 })
