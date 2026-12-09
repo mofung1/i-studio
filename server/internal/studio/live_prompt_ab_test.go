@@ -181,7 +181,7 @@ func TestLivePromptAB(t *testing.T) {
 		if err := validateGenerationInput(input); err != nil {
 			t.Fatal("invalid A/B scenario before any paid call", testCase.Name, err)
 		}
-		job, _, err := s.reserveGeneration("member", "prompt-ab-"+testCase.Name, sourceModel.PriceMinor, input)
+		job, _, err := s.reserveGeneration(t.Context(), "member", "prompt-ab-"+testCase.Name, sourceModel.PriceMinor, input)
 		if err != nil {
 			t.Fatal(testCase.Name, err)
 		}

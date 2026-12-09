@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -105,6 +106,11 @@ func (s *Service) startStorageMaintenance() {
 			}
 			if err := s.retryStorageDeletions(); err != nil {
 				fmt.Printf("object cleanup deferred\n")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := s.pruneGenerationTraces(ctx); err != nil {
+				fmt.Printf("generation trace retention cleanup deferred\n")
 			}
 		}
 		run()

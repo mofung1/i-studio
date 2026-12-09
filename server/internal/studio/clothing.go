@@ -177,6 +177,9 @@ func (s *Service) clothingPlanHandler(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuxiliaryUser(w, r) {
 		return
 	}
+	uid, _ := s.authenticatedUserID(r)
+	w, r, finishTrace := s.observeText(w, r, uid, "clothing_plan")
+	defer finishTrace()
 	if s.promptClient == nil || (s.ai != nil && !s.ai.hasAny("prompt")) {
 		s.error(w, 503, "CLOTHING_ANALYSIS_UNAVAILABLE", "未配置识图服务，请使用手动规划")
 		return
@@ -249,7 +252,7 @@ func (s *Service) clothingPlanHandler(w http.ResponseWriter, r *http.Request) {
 	starter, _ := json.Marshal(plan)
 	system := templates["clothing.plan"] + "\n" + clothingPlanOutputContract
 	userText := fmt.Sprintf("模式：%s；风格：%s；比例：%s；平台：%s；画面文字语言：%s\n补充要求：%s\n%s\n请优化这份规划：%s", mode, options["clothingStyle"], options["aspectRatio"], options["platform"], options["outputLanguage"], requirements, strings.Join(roles, "\n"), starter)
-	uid, _ := s.authenticatedUserID(r)
+	traceInput(r.Context(), map[string]any{"mode": mode, "options": options, "moduleCounts": counts, "requirements": requirements, "imageCount": len(images)})
 	ctx, release, err := s.acquireAuxiliary(r.Context(), uid, "clothing_plan")
 	if err != nil {
 		s.auxiliaryFailure(w, err)

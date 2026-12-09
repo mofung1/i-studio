@@ -40,6 +40,7 @@ type imageProtocolTransport struct {
 	client   *http.Client
 	protocol string
 	model    string
+	channel  string
 }
 
 func (p *imageProtocolTransport) Submit(ctx context.Context, input map[string]any) (providerTask, error) {
@@ -168,7 +169,22 @@ func (p *imageProtocolTransport) submitOpenAIEdit(ctx context.Context, model, pr
 		return providerTask{}, err
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	return p.sendProviderRequest(req, input, false)
+	var wire map[string]any
+	if generationTraceFrom(ctx) != nil {
+		wire = make(map[string]any, len(fields)+2)
+		for name, value := range fields {
+			wire[name] = value
+		}
+		attachments := make([]map[string]any, 0, len(images))
+		for _, item := range images {
+			attachments = append(attachments, map[string]any{"mimeType": item["mime"], "data": traceRedacted})
+		}
+		wire["image[]"] = attachments
+		if input["sourceMask"] != nil {
+			wire["mask"] = map[string]any{"mimeType": "image/png", "data": traceRedacted}
+		}
+	}
+	return p.sendProviderRequest(req, input, path, wire, false)
 }
 
 func (p *imageProtocolTransport) submitJSON(ctx context.Context, path string, input map[string]any, body map[string]any, gemini bool) (providerTask, error) {
@@ -178,26 +194,43 @@ func (p *imageProtocolTransport) submitJSON(ctx context.Context, path string, in
 		return providerTask{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	return p.sendProviderRequest(req, input, gemini)
+	return p.sendProviderRequest(req, input, path, body, gemini)
 }
 
-func (p *imageProtocolTransport) sendProviderRequest(req *http.Request, input map[string]any, gemini bool) (providerTask, error) {
+func (p *imageProtocolTransport) sendProviderRequest(req *http.Request, input map[string]any, path string, wire map[string]any, gemini bool) (result providerTask, resultErr error) {
 	if gemini {
 		req.Header.Set("x-goog-api-key", p.apiKey)
 	} else {
 		req.Header.Set("Authorization", "Bearer "+p.apiKey)
 	}
 	req.Header.Set("Idempotency-Key", stringValue(input["taskId"], idgen.New()))
+	model := p.model
+	if model == "" {
+		model = stringValue(input["model"], "")
+	}
+	req, observation := observeProviderRequest(req, p.protocol, path, model, p.channel, p.apiKey, p.client.Timeout, wire)
+	defer func() {
+		if observation != nil {
+			if resultErr == nil {
+				observation.detail("outputCount", len(result.Images))
+			}
+			observation.finish(req.Context(), resultErr)
+		}
+	}()
 	resp, err := p.client.Do(req)
 	if err != nil {
+		observation.transportError(err)
 		return providerTask{}, fmt.Errorf("AI request failed: %s", safeAIError(err, p.apiKey))
 	}
 	defer resp.Body.Close()
+	observation.received(resp)
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
+		observation.transportError(err)
 		return providerTask{}, fmt.Errorf("read provider response: %w", err)
 	}
 	if resp.StatusCode >= 300 {
+		observation.httpError(data)
 		return providerTask{}, fmt.Errorf("AI endpoint %s: %s", resp.Status, safeAIError(fmt.Errorf("%s", providerErrorMessage(data)), p.apiKey))
 	}
 	var payload struct {
@@ -226,6 +259,8 @@ func (p *imageProtocolTransport) sendProviderRequest(req *http.Request, input ma
 		return providerTask{}, fmt.Errorf("decode AI response: %w", err)
 	}
 	if payload.Error.Message != "" {
+		observation.failure("provider_reported_error", "第三方响应包含业务错误")
+		observation.errorMetadata(data)
 		return providerTask{}, fmt.Errorf("AI endpoint error: %s", safeAIError(fmt.Errorf("%s", payload.Error.Message), p.apiKey))
 	}
 	if p.protocol == "openai_chat" {
@@ -244,10 +279,18 @@ func (p *imageProtocolTransport) sendProviderRequest(req *http.Request, input ma
 			return providerTask{}, err
 		}
 		if safety.PromptFeedback.BlockReason != "" {
+			observation.failure("provider_content_filtered", "第三方内容安全策略未通过")
+			if reason := safeTraceCode(safety.PromptFeedback.BlockReason, p.apiKey); reason != "" {
+				observation.detail("blockReason", reason)
+			}
 			return providerTask{}, fmt.Errorf("Gemini safety refusal: %s", safety.PromptFeedback.BlockReason)
 		}
 		for _, candidate := range safety.Candidates {
 			if candidate.FinishReason != "" && candidate.FinishReason != "STOP" {
+				observation.failure("provider_result_incomplete", "第三方拒绝生成或未完整返回结果")
+				if reason := safeTraceCode(candidate.FinishReason, p.apiKey); reason != "" {
+					observation.detail("finishReason", reason)
+				}
 				return providerTask{}, fmt.Errorf("Gemini generation refused or incomplete: %s", candidate.FinishReason)
 			}
 		}

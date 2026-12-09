@@ -110,7 +110,7 @@ func TestConcurrentReservationCannotOverdrawAndIsIdempotent(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			t1, fresh, err := s.reserveGeneration("member", fmt.Sprintf("request-%08d", i), 125, operationInput(m, 2))
+			t1, fresh, err := s.reserveGeneration(t.Context(), "member", fmt.Sprintf("request-%08d", i), 125, operationInput(m, 2))
 			if err == nil && fresh {
 				mu.Lock()
 				success = append(success, t1)
@@ -129,13 +129,13 @@ func TestConcurrentReservationCannotOverdrawAndIsIdempotent(t *testing.T) {
 	}
 	var key string
 	s.db.QueryRow("SELECT request_key FROM generation_charges WHERE task_id=$1", success[0].ID).Scan(&key)
-	same, fresh, err := s.reserveGeneration("member", key, 999, operationInput(m, 2))
+	same, fresh, err := s.reserveGeneration(t.Context(), "member", key, 999, operationInput(m, 2))
 	if err != nil || fresh || same.ID != success[0].ID {
 		t.Fatalf("lost response duplicated reservation: %+v %v %v", same, fresh, err)
 	}
 	changed := operationInput(m, 2)
 	changed["prompt"] = "改了内容"
-	if _, _, err = s.reserveGeneration("member", key, 125, changed); err == nil {
+	if _, _, err = s.reserveGeneration(t.Context(), "member", key, 125, changed); err == nil {
 		t.Fatal("same key accepted different input")
 	}
 }
@@ -185,7 +185,7 @@ func TestInsufficientCreditsRejectsSubmissionAndRetryBeforeEnqueue(t *testing.T)
 
 func TestPartialDeliverySettlesOnceAndTaskDeletionRetainsLedger(t *testing.T) {
 	s, m, _ := operationTestServer(t)
-	job, _, err := s.reserveGeneration("member", "partial-00001", 125, operationInput(m, 3))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "partial-00001", 125, operationInput(m, 3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,10 +223,10 @@ func TestPartialDeliverySettlesOnceAndTaskDeletionRetainsLedger(t *testing.T) {
 
 func TestFailureRefundAndPriceSnapshot(t *testing.T) {
 	s, m, _ := operationTestServer(t)
-	if _, _, err := s.reserveGeneration("member", "price-00001", 100, operationInput(m, 1)); err == nil {
+	if _, _, err := s.reserveGeneration(t.Context(), "member", "price-00001", 100, operationInput(m, 1)); err == nil {
 		t.Fatal("stale price accepted")
 	}
-	job, _, err := s.reserveGeneration("member", "price-00002", 125, operationInput(m, 1))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "price-00002", 125, operationInput(m, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestFailureRefundAndPriceSnapshot(t *testing.T) {
 	if input["model"] != "custom/future-model" || input["generationPrompts"] == nil {
 		t.Fatal("provider and prompts snapshot missing")
 	}
-	if _, _, err = s.reserveGeneration("member", "price-00003", 999, operationInput(m, 1)); err == nil {
+	if _, _, err = s.reserveGeneration(t.Context(), "member", "price-00003", 999, operationInput(m, 1)); err == nil {
 		t.Fatal("disabled model accepted")
 	}
 	if err = s.settleGeneration(job.ID, "failed", nil, nil, "mock failure"); err != nil {
@@ -409,7 +409,7 @@ func TestHTTPGenerationPipelineReservesSettlesAndNeverSubmitsDuplicate(t *testin
 
 func TestFullWakeupChannelKeepsDurableTaskAndReservation(t *testing.T) {
 	s, m, _ := operationTestServer(t)
-	job, _, err := s.reserveGeneration("member", "queued-full-0001", 125, operationInput(m, 1))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "queued-full-0001", 125, operationInput(m, 1))
 	if err != nil {
 		t.Fatal(err)
 	}

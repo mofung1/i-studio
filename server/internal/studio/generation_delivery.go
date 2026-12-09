@@ -111,26 +111,48 @@ func (run *generationRun) keepSource(ctx context.Context, position int, provider
 	return encrypted, nil
 }
 
-func (run *generationRun) save(ctx context.Context, position int, encrypted string) (string, error) {
+func (run *generationRun) save(ctx context.Context, position int, encrypted string) (path string, saveErr error) {
 	s := run.server
+	tr := generationTraceFrom(ctx)
+	readSource := tr.start(ctx, "source", traceEvidence{}, nil)
 	source, err := s.ai.decryptValue(deliveryEncryptionID(run.id, position), encrypted)
 	if err != nil {
+		readSource.finish(ctx, traceFailed, "result_source_unreadable", "应用无法读取已暂存的生成结果", nil)
 		return "", err
 	}
 	data, mime, err := readGeneratedImage(generatedImageClient, source)
 	if err != nil {
+		readSource.finish(ctx, traceFailed, "image_download_failed", "读取、下载或解码上游图片失败", nil)
 		return "", fmt.Errorf("生成图片保存失败: %w", err)
 	}
 	data, mime, err = s.protectMaskedDelivery(ctx, run.id, data, mime)
 	if err != nil {
+		readSource.finish(ctx, traceFailed, "image_processing_failed", "应用处理生成图片失败", nil)
 		return "", fmt.Errorf("局部修改保存失败: %w", err)
 	}
+	readSource.finish(ctx, traceSucceeded, "", "", nil)
 	ext := extensionForMime(mime)
 	assetID := idgen.New()
 	key := s.newStorageKey(generatedImageStorageKey(time.Now().In(generationStorageLocation), idgen.New(), ext))
+	storage := tr.start(ctx, "storage", traceEvidence{}, nil)
 	if err = s.storage.Save(key, bytes.NewReader(data)); err != nil {
+		storage.finish(ctx, traceFailed, "storage_write_failed", "上游已返回图片，但本系统写入存储失败", nil)
 		return "", fmt.Errorf("生成图片保存失败: %w", err)
 	}
+	storage.finish(ctx, traceSucceeded, "", "", nil)
+	publish := tr.start(ctx, "publish", traceEvidence{}, nil)
+	defer func() {
+		switch {
+		case errors.Is(saveErr, errGenerationLeaseLost), errors.Is(saveErr, context.Canceled):
+			publish.finish(ctx, traceInterrupted, "delivery_interrupted", "应用交付时任务已停止或租约失效", nil)
+		case isStorageQuotaError(saveErr):
+			publish.finish(ctx, traceFailed, "storage_quota_exceeded", "账号存储额度不足，图片未交付", nil)
+		case saveErr != nil:
+			publish.finish(ctx, traceFailed, "delivery_persistence_failed", "图片已写入存储，业务交付记录未确认完成", nil)
+		default:
+			publish.finish(ctx, traceSucceeded, "", "", nil)
+		}
+	}()
 	keepFile := false
 	defer func() {
 		if !keepFile {
@@ -216,12 +238,15 @@ type recoverableImageProvider interface {
 }
 
 func (q *taskQueue) generateImage(ctx context.Context, id string, input map[string]any, position int, module string, run *generationRun, prepareInput func() error) (string, error) {
+	ctx = withTracePosition(ctx, position)
+	tr := generationTraceFrom(ctx)
 	client := q.imageClient(input)
 	delivery, fresh := generationDelivery{}, true
 	if run != nil {
 		var err error
 		delivery, fresh, err = run.begin(ctx, position, stringValue(input["taskId"], ""), module)
 		if err != nil {
+			tr.start(ctx, "prepare", traceEvidence{}, nil).finish(ctx, traceFailed, "delivery_start_failed", "应用无法登记此次生图位置", nil)
 			return "", err
 		}
 		if delivery.status == "saved" && delivery.assetID != "" {
@@ -233,6 +258,7 @@ func (q *taskQueue) generateImage(ctx context.Context, id string, input map[stri
 		if !fresh {
 			capability, supported := client.(recoverableImageProvider)
 			if delivery.status != "waiting_provider" || delivery.providerID == "" || !supported || !capability.SupportsTaskRecovery() {
+				tr.start(ctx, "recovery", traceEvidence{}, nil).finish(ctx, traceInterrupted, "provider_result_unknown", "上次调用中断，无法确认其上游结果；未重新发送请求", nil)
 				return "", fmt.Errorf("上次生成被中断，当前同步服务无法重新查询未交付结果；已保存图片保留，剩余积分退回。重新生成会创建新任务并计费")
 			}
 		}
@@ -241,9 +267,12 @@ func (q *taskQueue) generateImage(ctx context.Context, id string, input map[stri
 	remote := providerTask{ID: delivery.providerID}
 	if fresh {
 		if prepareInput != nil {
+			prepare := tr.start(ctx, "prepare", traceEvidence{}, nil)
 			if err := prepareInput(); err != nil {
+				prepare.finish(ctx, traceFailed, "reference_image_unavailable", "无法准备此图片所需的参考素材", nil)
 				return "", err
 			}
+			prepare.finish(ctx, traceSucceeded, "", "", nil)
 		}
 		if run == nil {
 			q.server.updateTaskStatus(id, "processing")
@@ -266,13 +295,22 @@ func (q *taskQueue) generateImage(ctx context.Context, id string, input map[stri
 		} else {
 			q.server.updateTaskStatus(id, "waiting_provider")
 		}
+		poll := tr.start(ctx, "provider_poll", traceEvidence{}, nil)
 		var err error
 		images, err = q.waitForImagesContext(ctx, id, remote.ID, client)
 		if err != nil {
+			code, message := "provider_poll_failed", "查询第三方生成结果失败"
+			if errors.Is(err, context.DeadlineExceeded) {
+				code, message = "provider_poll_timeout", "等待第三方异步结果超时"
+			}
+			poll.finish(ctx, traceFailed, code, message, nil)
 			return "", err
 		}
+		poll.finish(ctx, traceSucceeded, "", "", nil)
 	}
 	if len(images) != 1 {
+		tr.start(ctx, "validate", traceEvidence{Details: map[string]any{"expectedCount": 1, "outputCount": len(images)}}, nil).
+			finish(ctx, traceFailed, "invalid_image_count", "第三方返回的图片数量不符合要求", nil)
 		return "", fmt.Errorf("预期一张图片，供应商实际返回 %d 张", len(images))
 	}
 	if run == nil {
@@ -280,6 +318,7 @@ func (q *taskQueue) generateImage(ctx context.Context, id string, input map[stri
 	}
 	encrypted, err := run.keepSource(ctx, position, remote.ID, images[0], time.Since(started).Milliseconds())
 	if err != nil {
+		tr.start(ctx, "source", traceEvidence{}, nil).finish(ctx, traceFailed, "result_source_persistence_failed", "上游结果已返回，但应用无法暂存结果", nil)
 		return "", err
 	}
 	return run.save(ctx, position, encrypted)

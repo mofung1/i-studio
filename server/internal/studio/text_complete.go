@@ -23,6 +23,9 @@ func (s *Service) textComplete(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuxiliaryUser(w, r) {
 		return
 	}
+	uid, _ := s.authenticatedUserID(r)
+	w, r, finishTrace := s.observeText(w, r, uid, "text_complete")
+	defer finishTrace()
 	if s.promptClient == nil || (s.ai != nil && !s.ai.hasAny("prompt")) {
 		s.error(w, http.StatusServiceUnavailable, "TEXT_AI_UNAVAILABLE", "请先在设置中配置提示词 AI 服务")
 		return
@@ -47,7 +50,7 @@ func (s *Service) textComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uid, _ := s.authenticatedUserID(r)
+	traceInput(r.Context(), map[string]any{"text": input.Text, "instruction": input.Instruction, "imageAssetIds": input.ImageAssetIDs})
 	images, err := s.loadTextReferenceImages(uid, input.ImageAssetIDs)
 	if err != nil {
 		s.error(w, http.StatusBadRequest, "TEXT_IMAGE_INVALID", err.Error())

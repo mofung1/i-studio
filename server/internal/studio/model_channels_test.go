@@ -135,7 +135,7 @@ func TestModelChannelsSwitchRemoveDisableAndOptimisticConcurrency(t *testing.T) 
 	if w := saveAdminModel(s, m); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	if _, _, err = s.reserveGeneration("member", "no-channel-0001", 125, operationInput(id, 1)); err == nil {
+	if _, _, err = s.reserveGeneration(t.Context(), "member", "no-channel-0001", 125, operationInput(id, 1)); err == nil {
 		t.Fatal("generation without primary accepted")
 	}
 	if err = s.ai.mutate(e.ID, true); err != nil {
@@ -146,7 +146,7 @@ func TestModelChannelsSwitchRemoveDisableAndOptimisticConcurrency(t *testing.T) 
 func TestFrozenChannelSwitchRotationAndDisable(t *testing.T) {
 	s, id, first := operationTestServer(t)
 	s.provider = &dynamicImageProvider{server: s}
-	job, _, err := s.reserveGeneration("member", "snapshot-first-01", 125, operationInput(id, 1))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "snapshot-first-01", 125, operationInput(id, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestFrozenChannelSwitchRotationAndDisable(t *testing.T) {
 	if w := saveAdminModel(s, m); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	next, _, err := s.reserveGeneration("member", "snapshot-second-1", 125, operationInput(id, 1))
+	next, _, err := s.reserveGeneration(t.Context(), "member", "snapshot-second-1", 125, operationInput(id, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestNoFallbackOnFrozenChannelFailure(t *testing.T) {
 	if w := saveAdminModel(s, m); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	job, _, err := s.reserveGeneration("member", "no-fallback-0001", 125, operationInput(id, 1))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "no-fallback-0001", 125, operationInput(id, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,13 +301,13 @@ func TestUnavailableModelAndParametersDoNotReserveCredits(t *testing.T) {
 	if _, err := s.db.Exec(`UPDATE public_models SET capabilities='{"referenceImages":false,"aspectRatios":["1:1"],"resolutions":["1K"]}' WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.reserveGeneration("member", "unsupported-0001", 125, operationInput(id, 1)); err == nil {
+	if _, _, err := s.reserveGeneration(t.Context(), "member", "unsupported-0001", 125, operationInput(id, 1)); err == nil {
 		t.Fatal("unsupported parameters reserved")
 	}
 	if _, err := s.db.Exec("UPDATE public_model_channels SET is_active=false WHERE public_model_id=$1", id); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.reserveGeneration("member", "missing-main-001", 125, operationInput(id, 1)); err == nil {
+	if _, _, err := s.reserveGeneration(t.Context(), "member", "missing-main-001", 125, operationInput(id, 1)); err == nil {
 		t.Fatal("no active binding accepted")
 	}
 	var held int64
@@ -355,7 +355,7 @@ func TestReservationUsesSingleDatabaseConnection(t *testing.T) {
 	}
 	input := operationInput(id, 1)
 	input["referenceAssetIds"] = []any{"owned-source"}
-	job, _, err := s.reserveGeneration("member", "single-connection-01", 125, input)
+	job, _, err := s.reserveGeneration(t.Context(), "member", "single-connection-01", 125, input)
 	if err != nil || job.ID == "" {
 		t.Fatal("reservation with bounded pool failed", err)
 	}

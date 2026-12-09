@@ -91,6 +91,9 @@ func (s *Service) promptEnhance(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuxiliaryUser(w, r) {
 		return
 	}
+	uid, _ := s.authenticatedUserID(r)
+	w, r, finishTrace := s.observeText(w, r, uid, "prompt_enhance")
+	defer finishTrace()
 	if s.promptClient == nil || (s.ai != nil && !s.ai.hasAny("prompt")) {
 		s.error(w, http.StatusServiceUnavailable, "PROMPT_AI_UNAVAILABLE", "请先在设置中配置提示词 AI 服务")
 		return
@@ -138,7 +141,7 @@ func (s *Service) promptEnhance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uid, _ := s.authenticatedUserID(r)
+	traceInput(r.Context(), map[string]any{"target": target, "text": text, "imageCount": len(images)})
 	ctx, release, err := s.acquireAuxiliary(r.Context(), uid, "prompt_enhance")
 	if err != nil {
 		s.auxiliaryFailure(w, err)

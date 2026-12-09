@@ -136,6 +136,7 @@ func (s *Service) promptReverseTasks(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuxiliaryUser(w, r) {
 		return
 	}
+	received := time.Now()
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 	if err := r.ParseMultipartForm(4 << 20); err != nil {
 		s.error(w, 400, "REVERSE_IMAGE_INVALID", "请选择不超过 10 MB 的 JPG、PNG 或 WebP 图片")
@@ -281,6 +282,8 @@ func (s *Service) promptReverseTasks(w http.ResponseWriter, r *http.Request) {
 		s.error(w, 500, "REVERSE_STORAGE_ERROR", "分析任务创建失败")
 		return
 	}
+	s.recordQueuedGenerationTrace(r.Context(), tx, job.ID, uid, "text", "image_reverse", endpoint.Model, received,
+		map[string]any{"mode": mode, "requirements": requirements, "imageWidth": width, "imageHeight": height, "templateVersion": version})
 	if err := tx.Commit(); err != nil {
 		s.error(w, 500, "REVERSE_STORAGE_ERROR", "分析任务创建失败")
 		return

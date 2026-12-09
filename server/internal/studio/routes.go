@@ -42,6 +42,8 @@ func (s *Service) router() *gin.Engine {
 		AdminSettings:                s.adminSettings,
 		AdminStorage:                 s.adminStorage,
 		AdminTasks:                   s.adminTasks,
+		AdminGenerationTrace:         s.adminGenerationTrace,
+		AdminTraceImage:              s.adminTraceImage,
 		AdminUsers:                   s.adminUsers,
 		AIEndpointByID:               s.aiEndpointByID,
 		AIEndpoints:                  s.aiEndpoints,

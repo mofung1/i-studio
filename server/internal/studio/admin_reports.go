@@ -103,6 +103,10 @@ func (s *Service) adminTasks(w http.ResponseWriter, r *http.Request) {
 		s.error(w, 405, "METHOD_NOT_ALLOWED", "不支持的请求方法")
 		return
 	}
+	if kind := r.URL.Query().Get("kind"); kind != "" {
+		s.adminGenerationRecords(w, r, kind)
+		return
+	}
 	tx, page, err := s.beginAdminPage(r, `SELECT count(*) FROM generation_tasks t JOIN users u ON u.id=t.user_id`)
 	if err != nil {
 		s.error(w, 500, "TASK_STORAGE_ERROR", "任务读取失败")

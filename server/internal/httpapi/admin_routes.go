@@ -26,6 +26,16 @@ func (s Handlers) registerAdminRoutes(admin *gin.RouterGroup) {
 	admin.GET("/overview", gin.WrapF(s.AdminOverview))
 	admin.GET("/monitoring", gin.WrapF(s.AdminMonitoring))
 	admin.GET("/tasks", gin.WrapF(s.AdminTasks))
+	admin.GET("/generation-traces/:kind/:id", func(c *gin.Context) {
+		s.AdminGenerationTrace(c.Writer, c.Request, c.Param("kind"), c.Param("id"))
+	})
+	admin.GET("/generation-traces/:kind/:id/images/:assetId", func(c *gin.Context) {
+		if c.Param("kind") != "image" {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		s.AdminTraceImage(c.Writer, c.Request, c.Param("id"), c.Param("assetId"))
+	})
 	admin.GET("/audit", gin.WrapF(s.AdminAudit))
 
 	measurements := func(c *gin.Context) { s.AdminImageMeasurements(c.Writer, c.Request, c.Param("id")) }

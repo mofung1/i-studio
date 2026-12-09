@@ -168,7 +168,7 @@ func TestLiveCommerceFiveImages(t *testing.T) {
 		if err = validateGenerationInput(input); err != nil {
 			t.Fatal("invalid live scenario before any paid call", kind, err)
 		}
-		job, _, err := s.reserveGeneration("member", "live-l05-"+kind, sourceModel.PriceMinor, input)
+		job, _, err := s.reserveGeneration(t.Context(), "member", "live-l05-"+kind, sourceModel.PriceMinor, input)
 		if err != nil {
 			t.Fatal(kind, err)
 		}

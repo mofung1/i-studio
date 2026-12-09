@@ -112,7 +112,7 @@ func TestClothingGeneratedModelUsesFirstDeliveryForNextAngle(t *testing.T) {
 	shots := input["clothingPlan"].([]any)
 	shots[0].(map[string]any)["description"] = "正面站立"
 	shots[1].(map[string]any)["description"] = "从侧面拍摄"
-	job, _, err := s.reserveGeneration("member", "clothing-duo", 125, input)
+	job, _, err := s.reserveGeneration(t.Context(), "member", "clothing-duo", 125, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestClothingRedoSideUsesSavedFrontModelAndChargesOneImage(t *testing.T) {
 	input["redoSourceAssetId"], input["redoModelAssetId"] = sideID, frontID
 	input["redoInstructions"] = "让手臂稍向后"
 	input["clothingPlan"].([]any)[0].(map[string]any)["description"] = "从侧面拍摄"
-	job, _, err := s.reserveGeneration("member", "redo-side-worker", 125, input)
+	job, _, err := s.reserveGeneration(t.Context(), "member", "redo-side-worker", 125, input)
 	if err != nil {
 		t.Fatal(err)
 	}

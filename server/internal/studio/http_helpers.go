@@ -25,7 +25,16 @@ func decode(r *http.Request, v any) bool {
 	return decoder.Decode(&extra) == io.EOF
 }
 
-func (s *Service) json(w http.ResponseWriter, status int, v any) { httpapi.JSON(w, status, v) }
+func (s *Service) json(w http.ResponseWriter, status int, v any) {
+	if reply, ok := w.(*traceTextReply); ok {
+		reply.status, reply.result = status, v
+	}
+	httpapi.JSON(w, status, v)
+}
+
 func (s *Service) error(w http.ResponseWriter, status int, code, message string) {
+	if reply, ok := w.(*traceTextReply); ok {
+		reply.status, reply.code = status, code
+	}
 	httpapi.Error(w, status, code, message)
 }

@@ -188,7 +188,7 @@ func TestRenameCanvas(t *testing.T) {
 func TestCancelTaskRefundsFrozenCredits(t *testing.T) {
 	s, model, _ := operationTestServer(t)
 	member := s.testToken(domain.User{ID: "member"})
-	job, _, err := s.reserveGeneration("member", "cancel-fixture", 125, operationInput(model, 2))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "cancel-fixture", 125, operationInput(model, 2))
 	if err != nil {
 		t.Fatal(err)
 	}

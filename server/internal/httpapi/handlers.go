@@ -33,6 +33,8 @@ type Handlers struct {
 	AdminSettings                  func(http.ResponseWriter, *http.Request)
 	AdminStorage                   func(http.ResponseWriter, *http.Request)
 	AdminTasks                     func(http.ResponseWriter, *http.Request)
+	AdminGenerationTrace           func(http.ResponseWriter, *http.Request, string, string)
+	AdminTraceImage                func(http.ResponseWriter, *http.Request, string, string)
 	AdminUsers                     func(http.ResponseWriter, *http.Request, string)
 	AIEndpointByID                 func(http.ResponseWriter, *http.Request)
 	AIEndpoints                    func(http.ResponseWriter, *http.Request)

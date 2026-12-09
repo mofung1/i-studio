@@ -57,6 +57,9 @@ func (s *Service) commerceProductAnalyze(w http.ResponseWriter, r *http.Request)
 	if !s.requireAuxiliaryUser(w, r) {
 		return
 	}
+	w, r, finishTrace := s.observeText(w, r, uid, "product_analysis")
+	defer finishTrace()
+	traceInput(r.Context(), map[string]any{"name": input.Name, "description": input.Description, "sellingPoints": input.SellingPoints, "preserveDetails": input.PreserveDetails, "productAssetIds": input.ProductAssetIDs})
 	// Reuse the bounded image loader and ownership checks. Only actual product
 	// photos are analyzed; style references must not become product facts.
 	sources := []imageSource{}

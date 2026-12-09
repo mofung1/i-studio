@@ -98,7 +98,7 @@ func TestCommerceTemplateUpgradeOnlyAffectsNewTaskSnapshots(t *testing.T) {
 	}
 	reserve := func(requestKey string) string {
 		t.Helper()
-		job, _, err := s.reserveGeneration("member", requestKey, 125, operationInput(model, 1))
+		job, _, err := s.reserveGeneration(t.Context(), "member", requestKey, 125, operationInput(model, 1))
 		if err != nil {
 			t.Fatal(err)
 		}

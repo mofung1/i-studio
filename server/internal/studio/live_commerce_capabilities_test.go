@@ -191,7 +191,7 @@ func TestLiveCommerceCapabilities(t *testing.T) {
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	transport := &imageProtocolTransport{baseURL: endpoint.BaseURL, apiKey: key, client: client, protocol: endpoint.Protocol, model: endpoint.Model}
-	generated, err := transport.sendProviderRequest(req, map[string]any{"taskId": "capability-" + phase + "-" + labels[0]}, false)
+	generated, err := transport.sendProviderRequest(req, map[string]any{"taskId": "capability-" + phase + "-" + labels[0]}, "/v1/images/edits", nil, false)
 	if err != nil {
 		result["error"] = "image edit request failed or returned unsupported response"
 		t.Error("image edit request failed; no raw provider content logged")

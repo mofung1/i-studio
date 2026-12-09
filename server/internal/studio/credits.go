@@ -105,13 +105,16 @@ func (s *Service) createChargedTask(w http.ResponseWriter, r *http.Request, uid 
 		s.error(w, 400, "SUBMISSION_INVALID", "请刷新模型价格后重新提交")
 		return
 	}
-	t, fresh, err := s.reserveGeneration(uid, key, expected, input)
+	ctx := r.Context()
+	t, fresh, err := s.reserveGeneration(ctx, uid, key, expected, input)
 	if err != nil {
 		s.operationFailure(w, err)
 		return
 	}
 	if fresh && (s.queue == nil || !s.queue.enqueue(t.ID)) {
-		s.updateTaskResult(t.ID, "failed", nil, nil, "生成队列暂时不可用，预留余额已退回")
+		tr, queued := s.loadGenerationTrace(ctx, t.ID)
+		queued.finish(ctx, traceFailed, "queue_unavailable", "任务未能进入生成队列", nil)
+		s.finishTracedImage(ctx, tr, t.ID, "failed", nil, nil, "生成队列暂时不可用，预留余额已退回")
 		s.error(w, 503, "GENERATION_QUEUE_FULL", "生成队列暂时不可用，预留余额已退回")
 		return
 	}
@@ -119,7 +122,8 @@ func (s *Service) createChargedTask(w http.ResponseWriter, r *http.Request, uid 
 	s.json(w, 202, map[string]any{"task": t, "aiEnabled": true, "message": "任务已创建，余额已预留"})
 }
 
-func (s *Service) reserveGeneration(uid, key string, expected int64, input map[string]any) (domain.GenerationTask, bool, error) {
+func (s *Service) reserveGeneration(ctx context.Context, uid, key string, expected int64, input map[string]any) (domain.GenerationTask, bool, error) {
+	received := time.Now()
 	if s.db == nil {
 		return domain.GenerationTask{}, false, fmt.Errorf("database required")
 	}
@@ -234,6 +238,7 @@ func (s *Service) reserveGeneration(uid, key string, expected int64, input map[s
 	}
 	providerRaw, _ := json.Marshal(frozenProvider{Version: 1, PublicModelID: m.ID, EndpointID: endpoint.ID, Protocol: endpoint.Protocol, BaseURL: endpoint.BaseURL, UpstreamModelID: endpoint.Model, TimeoutSeconds: endpoint.TimeoutSeconds, ModelParameters: map[string]any{"aspectRatio": stringValue(input["aspectRatio"], "1:1"), "resolution": stringValue(input["resolution"], "2K"), "count": quantity}, CreditPrice: m.PriceMinor})
 	promptsRaw, _ := json.Marshal(prompts)
+	businessInput := imageTraceInput(input)
 	// Persist public model identifiers; real connection details live only in the private charge snapshot.
 	input["endpointId"] = m.ID
 	input["model"] = m.Name
@@ -250,6 +255,7 @@ func (s *Service) reserveGeneration(uid, key string, expected int64, input map[s
 		_, err = tx.Exec(`INSERT INTO credit_ledger(user_id,kind,available_delta,held_delta,available_after,held_after,task_id,request_key,note) VALUES($1,'reserve',$2,$3,$4,$5,$6,$7,$8)`, uid, -total, total, available-total, held+total, t.ID, "reserve:"+t.ID, m.Name+" · "+strconv.Itoa(quantity)+" 张")
 	}
 	if err == nil {
+		s.recordQueuedGenerationTrace(ctx, tx, t.ID, uid, "image", stringValue(input["taskType"], "image_generation"), m.Name, received, businessInput)
 		err = tx.Commit()
 	}
 	return t, err == nil, err
@@ -398,7 +404,7 @@ func (s *Service) loadFrozenGeneration(id string, input map[string]any) error {
 	if err != nil {
 		return err
 	}
-	endpoint := endpointConfig{ID: frozen.EndpointID, Purpose: "image", Protocol: frozen.Protocol, BaseURL: frozen.BaseURL, Model: frozen.UpstreamModelID, TimeoutSeconds: frozen.TimeoutSeconds, Enabled: true}
+	endpoint := endpointConfig{ID: frozen.EndpointID, Name: current.Name, Purpose: "image", Protocol: frozen.Protocol, BaseURL: frozen.BaseURL, Model: frozen.UpstreamModelID, TimeoutSeconds: frozen.TimeoutSeconds, Enabled: true}
 	if _, ok := s.provider.(*dynamicImageProvider); ok {
 		input["protocolClient"] = s.imageProtocolClient(endpoint, key)
 	}

@@ -128,9 +128,11 @@ func (q *taskQueue) processTask(id string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	tr := q.server.resumeGenerationTrace(ctx, id, recovering)
+	ctx = withGenerationTrace(ctx, tr)
 	var run *generationRun
 	finish := func(status string, images, modules []string, message string) {
-		q.server.updateTaskResult(id, status, images, modules, message, token)
+		q.server.finishTracedImage(ctx, tr, id, status, images, modules, message, token)
 	}
 	if q.server.db != nil {
 		run = &generationRun{server: q.server, id: id, token: token}
@@ -157,46 +159,57 @@ func (q *taskQueue) processTask(id string) {
 				return
 			}
 		}
+	}
+	prepare := tr.start(ctx, "prepare", traceEvidence{}, nil)
+	failPreparation := func(code, message string) {
+		prepare.finish(ctx, traceFailed, code, message, nil)
+		finish("failed", nil, nil, message)
+	}
+	if q.server.db != nil {
 		var active, charged bool
 		if err := q.server.db.QueryRow("SELECT u.status='active',EXISTS(SELECT 1 FROM generation_charges c WHERE c.task_id=t.id) FROM generation_tasks t JOIN users u ON u.id=t.user_id WHERE t.id=$1", id).Scan(&active, &charged); err != nil || !active || !charged {
-			finish("failed", nil, nil, "账号不可用或任务需要重新提交，预留余额已退回")
+			failPreparation("task_admission_failed", "账号不可用或任务需要重新提交，预留余额已退回")
 			return
 		}
 		if q.server.ai == nil {
-			finish("failed", nil, nil, "无法读取任务保存配置，预留余额已退回")
+			failPreparation("task_configuration_missing", "无法读取任务保存配置，预留余额已退回")
 			return
 		}
 		if _, err := q.server.ai.encryptionKey(); err != nil {
-			finish("failed", nil, nil, "无法读取任务保存配置，预留余额已退回")
+			failPreparation("task_configuration_unreadable", "无法读取任务保存配置，预留余额已退回")
 			return
 		}
 	}
 	if q.server.provider == nil {
-		finish("failed", nil, nil, "AI 服务尚未配置")
+		failPreparation("provider_unavailable", "AI 服务尚未配置")
 		return
 	}
 	input, ok := q.server.taskInput(id)
 	if !ok {
-		finish("failed", nil, nil, "无法读取任务参数")
+		failPreparation("task_input_unavailable", "无法读取任务参数")
 		return
 	}
 	if err := q.server.loadFrozenGeneration(id, input); err != nil {
-		finish("failed", nil, nil, "无法读取任务模型配置，预留余额已退回")
+		failPreparation("provider_configuration_unavailable", "无法读取任务模型配置，预留余额已退回")
 		return
 	}
 	if err := q.server.attachSourceImages(input); err != nil {
-		finish("failed", nil, nil, "参考图片无法读取，请重新选择素材。")
+		failPreparation("reference_image_unavailable", "参考图片无法读取，请重新选择素材。")
 		return
 	}
 	if err := q.server.attachRedoReferences(ctx, id, input); err != nil {
-		finish("failed", nil, nil, "重做参考图无法读取，未交付图片的预留积分已退回。")
+		failPreparation("reference_image_unavailable", "重做参考图无法读取，未交付图片的预留积分已退回。")
 		return
 	}
+	prepare.finish(ctx, traceSucceeded, "", "", nil)
 	images, modules, err := q.generateBatchesContext(ctx, id, input, run)
 	if errors.Is(err, errGenerationLeaseLost) || ctx.Err() != nil {
 		return
 	}
 	if err != nil {
+		if tr != nil && !tr.failed {
+			tr.start(ctx, "prepare", traceEvidence{}, nil).finish(ctx, traceFailed, "generation_execution_failed", "应用未能继续执行生图任务", nil)
+		}
 		fmt.Printf("task %s generation failed (%s): %s\n", id, generationFailureReason(err), publicGenerationError(err.Error()))
 		finish("failed", images, modules, publicGenerationError(err.Error()))
 		return

@@ -22,11 +22,24 @@ const platformDaySQL = `(date_trunc('day',now() AT TIME ZONE 'Asia/Shanghai') AT
 
 var errAuxiliaryBusy = &operationError{429, "PLATFORM_AUXILIARY_BUSY", "平台辅助服务繁忙，请稍后再试"}
 
-func (s *Service) acquireAuxiliary(ctx context.Context, uid, kind string) (context.Context, func(), error) {
+func (s *Service) acquireAuxiliary(ctx context.Context, uid, kind string) (_ context.Context, _ func(), acquireErr error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	if s.db == nil {
 		return ctx, cancel, nil
 	}
+	span := generationTraceFrom(ctx).start(ctx, "admission", traceEvidence{}, nil)
+	defer func() {
+		if acquireErr == nil {
+			span.finish(ctx, traceSucceeded, "", "", nil)
+			return
+		}
+		code, message := "auxiliary_unavailable", "应用无法取得文本生成额度"
+		var limit *operationError
+		if errors.As(acquireErr, &limit) {
+			code, message = limit.code, limit.message
+		}
+		span.finish(ctx, traceFailed, code, message, nil)
+	}()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		cancel()
@@ -82,7 +95,9 @@ func (s *Service) auxiliaryFailure(w http.ResponseWriter, err error) {
 }
 
 func isStorageQuotaError(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "account storage quota exceeded")
+	var problem *operationError
+	return (errors.As(err, &problem) && problem.code == "ACCOUNT_STORAGE_QUOTA") ||
+		(err != nil && strings.Contains(err.Error(), "account storage quota exceeded"))
 }
 
 func (s *Service) ensureStorageCapacity(ctx context.Context, tx *sql.Tx, uid string, incoming int64) error {

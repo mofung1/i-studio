@@ -47,7 +47,7 @@ func deliveryFixture(t *testing.T, count int) (*Service, domain.GenerationTask, 
 	t.Helper()
 	s, model, _ := operationTestServer(t)
 	s.storage = objectstore.NewLocal(s.storageRoot)
-	job, _, err := s.reserveGeneration("member", "delivery-fixture", 125, operationInput(model, count))
+	job, _, err := s.reserveGeneration(t.Context(), "member", "delivery-fixture", 125, operationInput(model, count))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestInterruptedCommerceDeliveryKeepsModuleAttribution(t *testing.T) {
 				input["mode"], input["taskType"], input["productAssetIds"] = "commerce", "product-main", []any{"garment"}
 				input["moduleMode"], input["moduleCounts"] = "custom", map[string]any{"hero": float64(1), "scene": float64(1)}
 			}
-			job, _, err := s.reserveGeneration("member", "module-delivery", 125, input)
+			job, _, err := s.reserveGeneration(t.Context(), "member", "module-delivery", 125, input)
 			if err != nil {
 				t.Fatal(err)
 			}
