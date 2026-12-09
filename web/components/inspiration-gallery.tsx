@@ -38,7 +38,7 @@ import { useLibraryPreview } from './assets/use-library-preview'
 import layout from './assets/library-layout.module.css'
 import { arrangeInspirationRows, inspirationRowGap } from './inspiration-rows'
 import { SavePersonalPrompt } from './save-personal-prompt'
-import { useInspirationLoadMore } from './workbench/use-inspiration-load-more'
+import { useScrollLoadMore } from './use-scroll-load-more'
 import { type InspirationPrompt, useInspirationPrompts } from './workbench/use-inspiration-prompts'
 import styles from './inspiration-gallery.module.css'
 
@@ -306,7 +306,7 @@ export function InspirationGallery({
     () => (resultsWidth > 0 ? arrangeInspirationRows(prompts, resultsWidth) : null),
     [prompts, resultsWidth],
   )
-  const loadMoreRef = useInspirationLoadMore(
+  const loadMoreRef = useScrollLoadMore(
     !onUsePrompt &&
       !selectedPrompt &&
       hasMore &&

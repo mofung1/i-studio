@@ -28,6 +28,7 @@ import { AssetLibraryActions } from './assets/asset-library-navigation'
 import { AssetListCacheContext, type PromptListPage } from './assets/asset-list-cache'
 import { useLibraryPreview } from './assets/use-library-preview'
 import layout from './assets/library-layout.module.css'
+import { LibraryLoadMore } from './assets/library-load-more'
 import styles from './personal-prompt-library.module.css'
 import { LibrarySelect } from './library-controls'
 import { ConfirmDialog } from './confirm-dialog'
@@ -63,6 +64,7 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
   const [filtersKind, setFiltersKind] = useState(kind)
   const [loading, setLoading] = useState(true)
   const [moreBusy, setMoreBusy] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState('')
   const [cursor, setCursor] = useState('')
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
@@ -76,6 +78,8 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
   const [sharing, setSharing] = useState<PersonalPrompt | null>(null)
   const [busy, setBusy] = useState('')
   const epoch = useRef(0)
+  const listScope = useRef<AbortController | null>(null)
+  const listRequestPending = useRef(false)
   const listToken = useRef('')
   const navigationLock = useRef(false)
   if (filtersKind !== kind) {
@@ -104,18 +108,30 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
     setNavigationTarget('')
   }, [navigating, navigationTarget])
   const load = useCallback(
-    async (next = '', signal?: AbortSignal) => {
+    async (next = '') => {
+      const signal = listScope.current?.signal
+      if (
+        !signal ||
+        signal.aborted ||
+        key !== filterRef.current ||
+        (next && listRequestPending.current)
+      )
+        return
+      listRequestPending.current = true
+      setLoadMoreError('')
       const id = ++epoch.current
       const token = getAccessToken()
       const cacheRevision = cache?.revision ?? 0
       const isCurrent = () =>
-        !signal?.aborted &&
+        !signal.aborted &&
         id === epoch.current &&
         key === filterRef.current &&
         token === getAccessToken()
       const queryParams = new URLSearchParams(key)
-      if (next) queryParams.set('cursor', next)
-      else setCursor('')
+      if (next) {
+        queryParams.set('cursor', next)
+        setMoreBusy(true)
+      } else setCursor('')
       try {
         const data = await libraryRequest<PromptListPage>(`personal/prompts?${queryParams}`, {
           signal,
@@ -127,11 +143,16 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
         setCategories(data.categories)
         setTotal(data.total)
         setCursor(data.nextCursor)
-        setError('')
+        if (!next) setError('')
       } catch (reason) {
-        if (isCurrent()) setError(reason instanceof Error ? reason.message : '读取失败')
+        if (isCurrent()) {
+          const message = reason instanceof Error ? reason.message : '读取失败'
+          if (next) setLoadMoreError(message)
+          else setError(message)
+        }
       } finally {
         if (isCurrent()) {
+          listRequestPending.current = false
           setLoading(false)
           setMoreBusy(false)
         }
@@ -139,6 +160,9 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
     },
     [cache, key],
   )
+  const loadMore = useCallback(() => {
+    if (cursor) void load(cursor)
+  }, [cursor, load])
   const reloadRef = useRef(load)
   reloadRef.current = load
   useLayoutEffect(() => {
@@ -148,6 +172,7 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
       return
     }
     const controller = new AbortController()
+    listScope.current = controller
     const previous = cache?.read(key)
     listToken.current = previous ? token : ''
     setLoading(!previous)
@@ -159,9 +184,10 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
     setError('')
     setMoreBusy(false)
     setApplyError(null)
-    void load('', controller.signal)
+    void load()
     return () => {
       controller.abort()
+      listScope.current = null
       epoch.current += 1
     }
   }, [cache, key, load, router, kind])
@@ -587,17 +613,12 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
               </div>
             )}
             {cursor && (
-              <button
-                type="button"
-                className="library-load-more"
-                disabled={moreBusy}
-                onClick={() => {
-                  setMoreBusy(true)
-                  void load(cursor)
-                }}
-              >
-                {moreBusy ? '正在加载…' : '加载更多'}
-              </button>
+              <LibraryLoadMore
+                loading={moreBusy}
+                paused={Boolean(busy) || search.trim() !== query}
+                error={loadMoreError}
+                loadMore={loadMore}
+              />
             )}
           </div>
         </section>

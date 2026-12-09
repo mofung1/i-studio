@@ -189,6 +189,14 @@
   outline-offset: -2px;
 }
 
+.pagination {
+  min-block-size: 1px;
+}
+
+.paginationStatus:empty {
+  margin: 0;
+}
+
 .detail {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useInspirationLoadMore } from './use-inspiration-load-more'
+import { useScrollLoadMore } from '../use-scroll-load-more'
 import { useInspirationPrompts, type InspirationPrompt } from './use-inspiration-prompts'
 
 let root: Root
@@ -37,7 +37,7 @@ function urlOf(input: RequestInfo | URL) {
 }
 function Harness() {
   gallery = useInspirationPrompts()
-  const loadMoreRef = useInspirationLoadMore(
+  const loadMoreRef = useScrollLoadMore(
     gallery.hasMore && !gallery.isLoading && !gallery.loadMoreError,
     gallery.loadMore,
   )

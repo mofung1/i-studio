@@ -248,6 +248,62 @@ it('shows cached rows on return and waits for a fresh pagination cursor', async 
   expect(list?.textContent).toContain('作品 10')
 })
 
+it('automatically appends each page once and retries a failed page without clearing records', async () => {
+  const observers: Observer[] = []
+  class Observer {
+    observe() {}
+    disconnect() {}
+
+    constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {
+      observers.push(this)
+    }
+
+    notify(isIntersecting: boolean) {
+      this.callback([{ isIntersecting }])
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', Observer)
+  const originalFetch = fetch
+  const failedPage = deferResponse()
+  const nextPage = vi.fn<(_cursor: string) => Promise<Response>>()
+  nextPage
+    .mockReturnValueOnce(failedPage.promise)
+    .mockResolvedValueOnce(Response.json({ assets: [asset(4)], total: 5, nextCursor: 'last' }))
+    .mockResolvedValueOnce(Response.json({ assets: [asset(5)], total: 5, nextCursor: '' }))
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input)
+    if (url.pathname !== '/v1/library/assets') return originalFetch(input, init)
+    const cursor = url.searchParams.get('cursor')
+    return cursor ? nextPage(cursor) : Response.json({ assets, total: 5, nextCursor: 'next' })
+  })
+
+  await render()
+  const list = container.querySelector('.asset-records')!
+  const observer = observers.at(-1)!
+  expect(button('加载更多')).toBeUndefined()
+  await act(async () => observer.notify(false))
+  expect(nextPage).not.toHaveBeenCalled()
+  await act(async () => {
+    observer.notify(true)
+    observer.notify(true)
+  })
+  expect(nextPage).toHaveBeenCalledExactlyOnceWith('next')
+  expect(list.textContent).toContain('正在加载更多…')
+
+  await act(async () => failedPage.resolve(new Response('{}', { status: 503 })))
+  expect(list.querySelectorAll('article')).toHaveLength(3)
+  await act(async () => observer.notify(true))
+  expect(nextPage).toHaveBeenCalledTimes(1)
+  await act(async () => button('重试加载').click())
+  expect(list.textContent).toContain('作品 4')
+
+  await act(async () => observers.at(-1)!.notify(true))
+  expect(nextPage.mock.calls.map(([cursor]) => cursor)).toEqual(['next', 'next', 'last'])
+  expect(list.querySelectorAll('article')).toHaveLength(5)
+  expect(list.textContent).toContain('已加载 5 / 5 张图片')
+  expect(button('重试加载')).toBeUndefined()
+})
+
 it('finishes loading when a favorite changes during a return to the asset list', async () => {
   await render()
   await act(async () => button('收藏 作品 2').click())

@@ -14,7 +14,7 @@ function scrollRoot(element: HTMLElement) {
   return null
 }
 
-export function useInspirationLoadMore(enabled: boolean, loadMore: () => void) {
+export function useScrollLoadMore(enabled: boolean, loadMore: () => void) {
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {

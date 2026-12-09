@@ -37,6 +37,7 @@ import {
   BatchAssetPreview,
 } from '@/components/assets/asset-preview'
 import layout from '@/components/assets/library-layout.module.css'
+import { LibraryLoadMore } from '@/components/assets/library-load-more'
 import { useLibraryPreview } from '@/components/assets/use-library-preview'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { InfoDialog } from '@/components/info-dialog'
@@ -83,6 +84,7 @@ const taskPollInterval = 5000
 const taskBatchSize = 100
 
 type AssetContentView = Exclude<AssetLibraryView, 'prompts'>
+type ListRequest = 'first-page' | 'next-page'
 
 export function AssetLibrary({ view }: { view: AssetContentView }) {
   const cache = useContext(AssetListCacheContext)?.assets
@@ -106,9 +108,10 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   const [total, setTotal] = useState(0)
   const [cursor, setCursor] = useState('')
   const [loading, setLoading] = useState(true)
-  const [listRequest, setListRequest] = useState<'first-page' | 'next-page' | null>(null)
+  const [listRequest, setListRequest] = useState<ListRequest | null>(null)
   const refreshing = listRequest === 'first-page'
   const loadingMore = listRequest === 'next-page'
+  const [loadMoreError, setLoadMoreError] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -145,7 +148,7 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   } | null>(null)
   const epoch = useRef(0)
   const listScope = useRef<AbortController | null>(null)
-  const firstPagePending = useRef(false)
+  const pendingListRequest = useRef<ListRequest | null>(null)
   const recordsRef = useRef<HTMLDivElement>(null)
   const projectMenu = useRef<HTMLDetailsElement>(null)
 
@@ -174,14 +177,22 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   const load = useCallback(
     async (next = '') => {
       const signal = listScope.current?.signal
-      if (!signal || signal.aborted || (next && firstPagePending.current)) return
+      const requestFilter = `${view}:${queryString}`
+      if (
+        !signal ||
+        signal.aborted ||
+        requestFilter !== currentFilter.current ||
+        (next && pendingListRequest.current)
+      )
+        return
       const append = Boolean(next)
       const requestEpoch = ++epoch.current
-      const requestFilter = `${view}:${queryString}`
       const token = getAccessToken()
       const cacheRevision = cache?.revision ?? 0
-      firstPagePending.current = !append
-      setListRequest(append ? 'next-page' : 'first-page')
+      const request = append ? 'next-page' : 'first-page'
+      pendingListRequest.current = request
+      setListRequest(request)
+      setLoadMoreError('')
       const isCurrent = () =>
         !signal.aborted &&
         requestEpoch === epoch.current &&
@@ -212,15 +223,19 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
         )
         setTotal(data.total)
         setCursor(data.nextCursor)
-        setError('')
+        if (!append) setError('')
       } catch (reason) {
         if (isCurrent()) {
-          if (!append) setCursor('')
-          setError(reason instanceof Error ? reason.message : '加载失败')
+          const message = reason instanceof Error ? reason.message : '加载失败'
+          if (append) setLoadMoreError(message)
+          else {
+            setCursor('')
+            setError(message)
+          }
         }
       } finally {
         if (isCurrent()) {
-          firstPagePending.current = false
+          pendingListRequest.current = null
           setListRequest(null)
           setLoading(false)
         }
@@ -228,6 +243,9 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
     },
     [cache, queryString, view],
   )
+  const loadMore = useCallback(() => {
+    if (cursor) void load(cursor)
+  }, [cursor, load])
   const latestLoad = useRef(load)
   latestLoad.current = load
   useLayoutEffect(() => {
@@ -272,7 +290,11 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
     }
 
     async function refresh(signal: AbortSignal) {
-      if (signal.aborted || firstPagePending.current || document.visibilityState === 'hidden')
+      if (
+        signal.aborted ||
+        pendingListRequest.current === 'first-page' ||
+        document.visibilityState === 'hidden'
+      )
         return
       const requestEpoch = epoch.current
       const updates = new Map<string, HistoryTask>()
@@ -398,11 +420,12 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   function canUpdateLoadedAssets(requestScope: AbortController | null) {
     cache?.invalidate()
     if (!currentFilter.current.startsWith(`${view}:`)) return false
-    if (listScope.current !== requestScope || firstPagePending.current) {
+    if (listScope.current !== requestScope || pendingListRequest.current === 'first-page') {
       void latestLoad.current()
       return false
     }
     epoch.current += 1
+    pendingListRequest.current = null
     setListRequest(null)
     return true
   }
@@ -1009,13 +1032,12 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
               </div>
             )}
             {!loading && cursor && (
-              <button
-                className="library-load-more"
-                disabled={refreshing || loadingMore}
-                onClick={() => void load(cursor)}
-              >
-                {loadingMore ? '正在加载…' : '加载更多'}
-              </button>
+              <LibraryLoadMore
+                loading={loadingMore}
+                paused={refreshing || Boolean(busy) || search.trim() !== query}
+                error={loadMoreError}
+                loadMore={loadMore}
+              />
             )}
             {!loading && assetCount > 0 && (
               <p className="library-end-note">
