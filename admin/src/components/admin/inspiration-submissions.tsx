@@ -594,7 +594,6 @@ function AdminSubmissionContent({ creditName }: { creditName: string }) {
           ),
         }}
         emptyTitle={emptyTitle}
-        emptyDescription={filtered ? undefined : '用户提交投稿后会在这里显示。'}
         emptyAction={filtered && (
           <Button variant="outline" size="sm" onClick={clearFilters}>查看全部投稿</Button>
         )}

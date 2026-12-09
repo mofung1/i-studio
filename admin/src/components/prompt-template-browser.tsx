@@ -52,7 +52,7 @@ export function PromptTemplateBrowser({
         />
       </label>
       <p className="prompt-template-count" role="status">
-        {search.trim() ? `找到 ${matches} 个模板` : `${templates.length} 个模板 · 按用途分组`}
+        {search.trim() ? `找到 ${matches} 个模板` : `${templates.length} 个模板`}
       </p>
       <nav className="prompt-template-tree" aria-label="提示词模板">
         {groups.map((group) => {

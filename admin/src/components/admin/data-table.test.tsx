@@ -254,9 +254,11 @@ it('reveals horizontal navigation and releases pinned columns in a narrow table 
   await act(async () => window.dispatchEvent(new Event('resize')))
   expect(container.querySelector('td[data-pin]')).toBeNull()
   expect(container.querySelector('th[data-pin]')).toBeNull()
-  expect(scroll.getAttribute('aria-describedby')).toBeTruthy()
-  const left = container.querySelector<HTMLButtonElement>('[aria-label="向左滚动测试列表"]')!
-  const right = container.querySelector<HTMLButtonElement>('[aria-label="向右滚动测试列表"]')!
+  const navigation = container.querySelector('.admin-data-toolbar [aria-label="测试列表横向浏览"]')!
+  const hint = navigation.querySelector('.sr-only')!
+  expect(scroll.getAttribute('aria-describedby')).toBe(hint.id)
+  const left = navigation.querySelector<HTMLButtonElement>('[aria-label="向左滚动测试列表"]')!
+  const right = navigation.querySelector<HTMLButtonElement>('[aria-label="向右滚动测试列表"]')!
   expect(left.disabled).toBe(true)
   expect(right.disabled).toBe(false)
   await act(async () => right.click())
@@ -272,7 +274,7 @@ it('reveals horizontal navigation and releases pinned columns in a narrow table 
   expect(container.querySelector('td[data-pin="left"]')).not.toBeNull()
   Object.defineProperty(scroll, 'clientWidth', { value: 900, configurable: true })
   await act(async () => window.dispatchEvent(new Event('resize')))
-  expect(container.querySelector('.admin-data-scroll-help')).toBeNull()
+  expect(container.querySelector('[aria-label="测试列表横向浏览"]')).toBeNull()
   expect(container.querySelector('td[data-pin]')).toBeNull()
   expect(scroll.getAttribute('aria-describedby')).toBeNull()
 })

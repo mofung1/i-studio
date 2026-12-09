@@ -72,7 +72,9 @@ function button(label: string) {
 it('edits the same configuration for historical covers and user images', async () => {
   await act(async () => root.render(<Page />))
   expect(host.querySelectorAll('form')).toHaveLength(1)
-  expect(host.textContent).toContain('公共提示词库封面、用户上传、AI 生成图片')
+  expect(host.querySelector('.storage-intro-card')?.textContent).toContain(
+    '灵感封面、用户上传、生成图片和网站图片共用此配置。',
+  )
   expect(host.textContent).not.toContain('添加存储')
   const bucket = host.querySelector<HTMLInputElement>('#storage-bucket')!
   await act(async () => {
@@ -149,7 +151,9 @@ it('keeps cloud settings out of the local-storage flow and preserves edits when 
   expect(cloud.hidden).toBe(true)
   expect(cloud.disabled).toBe(true)
   expect(button('检查连接').disabled).toBe(true)
-  expect(host.textContent).toContain('无需配置云端地址或密钥')
+  expect(host.querySelector('.storage-intro-card')?.textContent).toContain(
+    '图片保存在服务器的 uploads 目录。',
+  )
   const enabled = host.querySelector<HTMLInputElement>('#storage-enabled')!
   await act(async () => enabled.click())
   expect(cloud.hidden).toBe(false)

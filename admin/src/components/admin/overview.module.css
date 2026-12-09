@@ -86,8 +86,7 @@
   margin: 10px 0 0;
 }
 .metricValue {
-  display: block;
-  margin-bottom: 8px;
+  min-width: 0;
   font-size: clamp(26px, 2.5vw, 34px);
   line-height: 1.2;
   font-weight: 650;
@@ -100,18 +99,19 @@
 }
 .metric a {
   display: flex;
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.metric a:hover {
   color: var(--foreground);
+}
+.metric a:hover .metricValue {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .metric a svg {
   flex-shrink: 0;
+  color: var(--muted-foreground);
 }
 
 .attention {
@@ -495,20 +495,11 @@
   gap: 16px;
   margin-bottom: var(--admin-section-gap);
 }
-.sectionHeading > div {
-  min-width: 0;
-}
 .sectionHeading h2 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.5;
-}
-.sectionHeading p {
-  margin: 5px 0 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.7;
 }
 .monitor .summaryHeading {
   padding-bottom: 12px;
@@ -612,8 +603,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 62px;
-  padding-block: 12px;
+  min-height: 44px;
+  padding-block: 8px;
 }
 .shortcuts > a:first-child {
   padding-top: 0;
@@ -636,13 +627,6 @@
   color: var(--foreground);
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.7;
-}
-.shortcuts small {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted-foreground);
-  font-size: 12px;
   line-height: 1.7;
 }
 .shortcuts > a:hover strong {
@@ -752,13 +736,6 @@
   display: block;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.7;
-}
-.setup > summary small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted-foreground);
-  font-size: 12px;
   line-height: 1.7;
 }
 .setup[open] > summary > svg:last-child,
@@ -958,14 +935,6 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.snapshot {
-  margin: var(--admin-section-gap) 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.8;
-}
 
 @container (max-width: 51rem) {
   .metrics {
@@ -1019,9 +988,6 @@
   }
   .metricValue {
     font-size: 27px;
-  }
-  .metric a {
-    font-size: 11px;
   }
   .panel,
   .monitor {

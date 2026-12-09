@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoaderCircle, RotateCcw, Save } from 'lucide-react'
 import { adminRequest } from '@/lib/admin'
 import type { PromptTemplate } from '@/lib/ai-settings'
-import { promptGroupLabel } from '@/lib/prompt-groups'
 import { PromptTemplateBrowser } from '@/components/prompt-template-browser'
 import { Alert, AlertDescription } from '@/components/admin/ui/alert'
 import { Button } from '@/components/admin/ui/button'
@@ -140,8 +139,6 @@ export default function AdminPromptsPage() {
       ) : templates.length ? (
         <section id="prompts-panel" className={`prompt-settings ${styles.promptLayout}`}>
           <div className={styles.promptSidebar}>
-            <h2>功能模板</h2>
-            <p>切换模板时保留草稿。</p>
             <PromptTemplateBrowser
               templates={templates}
               selectedKey={selectedKey}
@@ -168,9 +165,6 @@ export default function AdminPromptsPage() {
             )}
           </div>
           <div className={`prompt-settings-editor ${styles.promptEditor}`}>
-            {activeTemplate && (
-              <p className="prompt-editor-breadcrumb">{promptGroupLabel(activeTemplate)}</p>
-            )}
             <div className="prompt-editor-heading">
               <div className="prompt-editor-title">
                 <h2>{activeTemplate?.name}</h2>

@@ -337,7 +337,6 @@ function FeedbackList() {
           ),
         }}
         emptyTitle={emptyTitle}
-        emptyDescription={filtered ? undefined : '用户提交反馈后会在这里显示。'}
         emptyAction={filtered && (
           <Button variant="outline" size="sm" onClick={clearFilters}>查看全部反馈</Button>
         )}

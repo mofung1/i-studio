@@ -169,9 +169,6 @@ export function AdminModelEditor({
             </ul>
           </div>
         )}
-        <div className="model-editor-section-title">
-          <h3>模型信息</h3>
-        </div>
         <FieldGroup className="ops-form-grid">
           <Field>
             <FieldLabel className="settings-field">

@@ -232,9 +232,6 @@ export function AdminMonitoring({
                 </ul>
               </details>
             )}
-            <p className={styles.snapshot}>
-              监控只读取状态。存储历史失败记录不等于当前仍不可用。
-            </p>
           </>
         )}
       </div>

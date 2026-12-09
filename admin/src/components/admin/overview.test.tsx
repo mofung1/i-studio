@@ -57,7 +57,7 @@ it('shows actionable usage alerts while keeping credits distinct from the suppli
 it('keeps missing metrics unknown instead of inventing usage or available budgets', async () => {
   await withOverview({}, (container) => {
     const metrics = container.querySelector('[aria-labelledby="overview-today-title"]')!
-    expect([...metrics.querySelectorAll('dd > span')].map((item) => item.textContent)).toEqual([
+    expect([...metrics.querySelectorAll('dd a')].map((item) => item.textContent)).toEqual([
       '—',
       '—',
       '—',
@@ -104,7 +104,8 @@ it('keeps first-time setup secondary and links daily tasks to their management p
         '处理用户反馈',
       )
       const metrics = container.querySelector('[aria-labelledby="overview-today-title"]')!
-      expect(metrics.querySelectorAll('dd')).toHaveLength(4)
+      expect(metrics.querySelectorAll('dd a[href="/admin/tasks"]')).toHaveLength(4)
+      expect(metrics.querySelector('[aria-label="今日提交任务 30，查看生成记录"]')).not.toBeNull()
       expect(metrics.textContent).toContain('12.5')
     },
   )

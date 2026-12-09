@@ -52,7 +52,6 @@ import {
   SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
-  MoveHorizontal,
   LoaderCircle,
   Table2,
   CircleAlert,
@@ -343,6 +342,7 @@ export function AdminDataTable<T>({
       window.removeEventListener('resize', measureViewport)
     }
   }, [measureViewport, totalWidth, data.length])
+  const canScrollColumns = viewport.overflow && data.length > 0
   function scrollColumns(direction: -1 | 1) {
     const element = scrollRef.current
     if (!element) return
@@ -456,6 +456,33 @@ export function AdminDataTable<T>({
             </DropdownMenuContent>
           </DropdownMenu>
           {toolbar?.actions}
+          {canScrollColumns && (
+            <div className="admin-data-column-scroll" role="group" aria-label={`${title}横向浏览`}>
+              <span id={scrollHelpId} className="sr-only">可横向滚动查看全部列</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`向左滚动${title}`}
+                title="向左查看列"
+                disabled={viewport.atStart}
+                onClick={() => scrollColumns(-1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`向右滚动${title}`}
+                title="向右查看列"
+                disabled={viewport.atEnd}
+                onClick={() => scrollColumns(1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       {loadError && !isEmpty && !loading && (
@@ -464,34 +491,6 @@ export function AdminDataTable<T>({
           <span>{loadError} · 当前显示上次读取的记录</span>
         </p>
       )}
-      {viewport.overflow && data.length > 0 && (
-        <div className="admin-data-scroll-help" id={scrollHelpId}>
-          <span>
-            <MoveHorizontal size={14} aria-hidden="true" />
-            左右滑动查看全部列
-          </span>
-          <div role="group" aria-label={`${title}横向浏览`}>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`向左滚动${title}`}
-              disabled={viewport.atStart}
-              onClick={() => scrollColumns(-1)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`向右滚动${title}`}
-              disabled={viewport.atEnd}
-              onClick={() => scrollColumns(1)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      )}
       <div
         className="admin-data-scroll"
         ref={scrollRef}
@@ -499,7 +498,7 @@ export function AdminDataTable<T>({
         role="region"
         aria-label={`${title}内容`}
         aria-busy={loading}
-        aria-describedby={viewport.overflow && data.length > 0 ? scrollHelpId : undefined}
+        aria-describedby={canScrollColumns ? scrollHelpId : undefined}
         data-empty={isEmpty || undefined}
         onScroll={measureViewport}
       >

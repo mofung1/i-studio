@@ -82,31 +82,23 @@ export function AdminOverview({
     {
       title: '今日提交任务',
       value: number(latestDay?.submitted ?? overview.todayTasks),
-      description: '查看生成记录',
       icon: Images,
-      href: '/admin/tasks',
     },
     {
-      title: '进行中任务',
+      title: '排队与生成中',
       value: number(overview.activeTasks),
-      description: '等待中与生成中',
       icon: Clock3,
-      href: '/admin/tasks',
     },
     {
       title: '今日失败任务',
       value: number(latestDay?.failed ?? overview.todayFailed),
-      description: '今日提交且已失败',
       icon: CircleAlert,
-      href: '/admin/tasks',
       warning: (latestDay?.failed ?? overview.todayFailed ?? 0) > 0,
     },
     {
       title: `今日消耗${unit}`,
       value: credits(latestDay?.charged ?? overview.todayCharged),
-      description: '已结算的站内消耗',
       icon: Coins,
-      href: '/admin/tasks',
     },
   ]
   const accountMetrics = [
@@ -172,9 +164,8 @@ export function AdminOverview({
                 {stat.title}
               </dt>
               <dd>
-                <span className={styles.metricValue}>{stat.value}</span>
-                <Link href={stat.href}>
-                  <span>{stat.description}</span>
+                <Link href="/admin/tasks" aria-label={`${stat.title} ${stat.value}，查看生成记录`}>
+                  <span className={styles.metricValue}>{stat.value}</span>
                   <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
               </dd>
@@ -201,7 +192,7 @@ export function AdminOverview({
             </div>
           ))}
         </dl>
-        <p>预留积分在任务结束后结算；存储包含暂存及历史引用。以上为站内统计，不代表供应商账单。</p>
+        <p>图片存储包含暂存与历史引用。</p>
       </section>
 
       {notices.length > 0 && (
@@ -233,10 +224,7 @@ export function AdminOverview({
       <div className={styles.dailyGrid}>
         <section className={styles.panel} aria-labelledby="overview-quota-title">
           <header className={styles.sectionHeading}>
-            <div>
-              <h2 id="overview-quota-title">今日额度</h2>
-              <p>北京时间自然日统计</p>
-            </div>
+            <h2 id="overview-quota-title">今日额度</h2>
             <Link href="/admin/operations">
               调整额度
               <ArrowUpRight size={14} aria-hidden="true" />
@@ -269,28 +257,22 @@ export function AdminOverview({
               {
                 href: '/admin/submissions',
                 title: '审核用户投稿',
-                description: '检查待发布的公共灵感',
                 icon: ShieldCheck,
               },
               {
                 href: '/admin/feedback',
                 title: '处理用户反馈',
-                description: '跟进问题与处理状态',
                 icon: MessageSquare,
               },
               {
                 href: '/admin/models',
                 title: '管理模型与定价',
-                description: '调整主渠道、上架状态和单价',
                 icon: Settings2,
               },
             ].map((item) => (
               <Link key={item.href} href={item.href}>
                 <item.icon size={17} aria-hidden="true" />
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.description}</small>
-                </span>
+                <strong>{item.title}</strong>
                 <ArrowUpRight size={14} aria-hidden="true" />
               </Link>
             ))}
@@ -301,10 +283,7 @@ export function AdminOverview({
       <details className={styles.setup}>
         <summary>
           <Settings2 size={17} aria-hidden="true" />
-          <span>
-            <strong>首次配置与检查</strong>
-            <small>从连接 AI 服务到开放用户使用</small>
-          </span>
+          <strong>首次配置与检查</strong>
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <ol>

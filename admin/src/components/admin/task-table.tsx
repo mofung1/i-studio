@@ -200,7 +200,6 @@ export function AdminTaskTable({
         loading={loading}
         sorting={sorting}
         onSortingChange={onSortingChange}
-        emptyDescription="当前筛选下暂无生成记录。"
       />
       <GenerationTraceSheet
         record={selected}

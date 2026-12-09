@@ -243,17 +243,6 @@
   border-radius: var(--admin-panel-radius);
   background: var(--background);
 }
-.promptSidebar > h2 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.promptSidebar > p {
-  margin: 0 0 12px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.7;
-}
 .promptSidebar :global(.prompt-template-browser) {
   padding: 0;
   border: 0;

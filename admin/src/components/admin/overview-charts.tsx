@@ -43,10 +43,7 @@ export function TaskTrendChart({ days, unit }: { days?: AdminTrendDay[]; unit: s
   return (
     <section className={styles.panel} aria-labelledby="overview-trend-title">
       <header className={styles.chartHeading}>
-        <div>
-          <h2 id="overview-trend-title">近 7 天趋势</h2>
-          <p>北京时间 · 含今天</p>
-        </div>
+        <h2 id="overview-trend-title">近 7 天趋势</h2>
         {selected && (
           <div className={styles.chartModes} role="group" aria-label="趋势指标">
             <button type="button" aria-pressed={mode === 'tasks'} onClick={() => setMode('tasks')}>
@@ -191,7 +188,7 @@ export function QueueSnapshot({ data, error }: { data: OperationalMonitoring | n
       <header className={styles.chartHeading}>
         <div>
           <h2 id="overview-queue-title">实时队列</h2>
-          <p>{error ? (data ? '上次成功快照' : '队列状态待确认') : '每 30 秒更新'}</p>
+          {error && <p>{data ? '上次成功快照' : '队列状态待确认'}</p>}
         </div>
         <span className={styles.queueIcon}><Activity size={18} aria-hidden="true" /></span>
       </header>

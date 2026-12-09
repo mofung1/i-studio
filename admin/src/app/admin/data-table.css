@@ -48,8 +48,7 @@
 .admin-data-tools,
 .admin-data-heading,
 .admin-data-meta,
-.admin-data-scroll-help,
-.admin-data-scroll-help > :is(span, div) {
+.admin-data-column-scroll {
   display: flex;
   align-items: center;
 }
@@ -162,22 +161,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.admin-data-scroll-help {
+.admin-data-column-scroll {
   flex: 0 0 auto;
-  justify-content: space-between;
-  min-height: 24px;
-  gap: 8px;
-  padding-inline: 2px;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
-.admin-data-scroll-help > :is(span, div) {
   gap: 4px;
 }
 
-.admin-data-scroll-help [data-slot='button'] {
-  color: var(--foreground);
+.admin-data-column-scroll [data-slot='button'] {
+  width: var(--admin-control-height, 34px);
 }
 
 .admin-data-scroll {
@@ -518,11 +508,6 @@
 
   .admin-data-scroll td [data-size='icon-sm'] {
     min-width: var(--admin-control-height, 40px);
-  }
-
-  .admin-data-scroll-help [data-slot='button'] {
-    width: 2.5rem;
-    height: 2.5rem;
   }
 
   .admin-pagination-actions {

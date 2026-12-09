@@ -463,20 +463,12 @@ html[data-theme='dark'] .admin-shell {
 .admin-shell .model-channel-editor {
   min-width: 0;
 }
-.admin-shell .model-editor-section-title h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-}
-.admin-shell .model-editor-section-title p,
 .admin-shell .model-editor-hint,
 .admin-shell .model-draft-note {
   margin: 0;
   color: var(--foreground-2);
   font-size: 12px;
   line-height: 1.7;
-}
-.admin-shell .model-editor-section-title {
-  margin-bottom: 16px;
 }
 .admin-shell .model-editor-section {
   min-width: 0;
@@ -1141,7 +1133,6 @@ html[data-theme='dark'] .admin-shell {
 .admin-shell .admin-editor-dialog .model-channel-editor > form {
   gap: 16px;
 }
-.admin-shell .admin-editor-dialog .model-editor-section-title,
 .admin-shell .admin-editor-dialog .ops-form-grid,
 .admin-shell .admin-editor-dialog .settings-checks {
   margin-bottom: 0;

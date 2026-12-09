@@ -15,13 +15,7 @@ import { Input } from '@/components/admin/ui/input'
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { LibrarySelect } from '@/components/library-controls'
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from '@/components/admin/ui/card'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/admin/ui/card'
 import { adminRequest } from '@/lib/admin'
 import styles from '@/components/admin/settings-forms.module.css'
 
@@ -221,14 +215,6 @@ export default function StoragePage() {
       >
         <FieldSet disabled={busy || !ready} className="storage-config-container">
           <Card className="storage-intro-card">
-            <CardHeader>
-              <CardTitle>
-                <h2>图片保存位置</h2>
-              </CardTitle>
-              <CardDescription>
-                公共提示词库封面、用户上传、AI 生成图片和网站图片共用此配置。
-              </CardDescription>
-            </CardHeader>
             <CardContent className={styles.storageModeRow}>
               <div className={styles.storageMode}>
                 {enabled ? (
@@ -240,8 +226,8 @@ export default function StoragePage() {
                   <strong>{enabled ? '云存储与本地副本' : '本地存储'}</strong>
                   <p>
                     {enabled
-                      ? '填写下方连接信息和密钥。检查连接、同步历史图片后，再保存启用。'
-                      : '图片保存在服务器的 uploads 目录，无需配置云端地址或密钥。'}
+                      ? '灵感封面、用户上传、生成图片和网站图片共用此配置。'
+                      : '图片保存在服务器的 uploads 目录。'}
                   </p>
                 </div>
               </div>
@@ -359,9 +345,6 @@ export default function StoragePage() {
                 <CardTitle>
                   <h2>访问密钥</h2>
                 </CardTitle>
-                <CardDescription>
-                  已保存的密钥在此显示。
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <FieldGroup className="storage-config-grid storage-credentials-grid">

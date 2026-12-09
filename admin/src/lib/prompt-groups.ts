@@ -28,10 +28,6 @@ export function promptGroupKey(template: PromptTemplate): string {
   return 'other'
 }
 
-export function promptGroupLabel(template: PromptTemplate): string {
-  return groupLabels.find(([key]) => key === promptGroupKey(template))?.[1] ?? '其他模板'
-}
-
 export function promptTemplateLabel(template: PromptTemplate): string {
   const names: Record<string, string> = {
     rewrite: '通用提示词优化',
