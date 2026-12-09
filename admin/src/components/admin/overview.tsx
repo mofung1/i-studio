@@ -183,6 +183,27 @@ export function AdminOverview({
         </dl>
       </section>
 
+      <section className={styles.accountSummary} aria-labelledby="overview-account-title">
+        <h2 id="overview-account-title">平台资源</h2>
+        <dl>
+          {accountMetrics.map((metric) => (
+            <div key={metric.title} className={styles.accountMetric}>
+              <dt>
+                <span className={styles.accountIcon} aria-hidden="true">
+                  <metric.icon size={16} />
+                </span>
+                {metric.title}
+              </dt>
+              <dd>
+                <strong>{metric.value}</strong>
+                {metric.value !== '—' && <small>{metric.unit}</small>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p>预留积分在任务结束后结算；存储包含暂存及历史引用。以上为站内统计，不代表供应商账单。</p>
+      </section>
+
       {notices.length > 0 && (
         <section className={styles.attention} role="alert" aria-label="需要关注">
           <h2>
@@ -276,27 +297,6 @@ export function AdminOverview({
           </div>
         </section>
       </div>
-
-      <section className={styles.accountSummary} aria-labelledby="overview-account-title">
-        <h2 id="overview-account-title">平台资源</h2>
-        <dl>
-          {accountMetrics.map((metric) => (
-            <div key={metric.title} className={styles.accountMetric}>
-              <dt>
-                <span className={styles.accountIcon} aria-hidden="true">
-                  <metric.icon size={16} />
-                </span>
-                {metric.title}
-              </dt>
-              <dd>
-                <strong>{metric.value}</strong>
-                {metric.value !== '—' && <small>{metric.unit}</small>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p>预留积分在任务结束后结算；存储包含暂存及历史引用。以上为站内统计，不代表供应商账单。</p>
-      </section>
 
       <details className={styles.setup}>
         <summary>
