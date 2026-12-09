@@ -176,6 +176,28 @@ it('keeps the empty-state creation link and shows a header link only for an acti
   expect(header.querySelector('a')).toBeNull()
 })
 
+it('returns focus and scroll to the asset list from the header action', async () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' })),
+  )
+  await render()
+  const records = container.querySelector<HTMLDivElement>('#asset-records')!
+  const scrollTo = vi.fn()
+  records.scrollTo = scrollTo
+  expect(button('回到顶部')).toBeUndefined()
+
+  await act(async () => {
+    records.scrollTop = 600
+    records.dispatchEvent(new Event('scroll'))
+  })
+  const headerAction = button('回到顶部', container.querySelector('header')!)
+  expect(headerAction).toBeDefined()
+  await act(async () => headerAction.click())
+  expect(document.activeElement).toBe(records)
+  expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' })
+})
+
 it('omits the project creation link for an unknown deep-linked project', async () => {
   navigation.query = 'project=missing'
   await render()

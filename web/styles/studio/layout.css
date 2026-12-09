@@ -102,9 +102,6 @@
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
-.studio-shell:has(.asset-manager-results > .library-feedback[role='status']) .studio-back-to-top {
-  margin-block-end: 44px;
-}
 .studio-content > .content-page,
 .studio-content > .studio-inspiration,
 .studio-content > .commerce-page,

@@ -1,3 +1,23 @@
+.backToTop:global(.studio-secondary) {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border-color: var(--border);
+}
+
+@media (max-width: 780px) {
+  :global(.studio-topbar):has(.backToTop) > :global(.studio-breadcrumb) {
+    flex-shrink: 0;
+  }
+
+  :global(.studio-topbar-actions):has(> .backToTop) {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 .topControls {
   flex: 1 1 490px;
   justify-content: flex-end;

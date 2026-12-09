@@ -10,6 +10,7 @@ import {
 } from '@/components/assets/asset-library-navigation'
 import { AssetListCacheContext, createAssetListCache } from '@/components/assets/asset-list-cache'
 import layout from '@/components/assets/library-layout.module.css'
+import { BackToTop } from '@/components/back-to-top'
 import { PersonalPromptLibrary } from '@/components/personal-prompt-library'
 import promptStyles from '@/components/personal-prompt-library.module.css'
 import { StudioShell } from '@/components/studio-shell'
@@ -39,8 +40,18 @@ export function AssetLibraryWorkspace({
     <StudioShell
       section={view === 'tasks' ? 'history' : 'assets'}
       title="我的资产"
-      backToTop={account.authenticated ? (prompts ? 'prompt-records' : 'asset-records') : undefined}
-      actions={account.authenticated && <div ref={setHeader} className={layout.slot} />}
+      actions={
+        account.authenticated && (
+          <>
+            <div ref={setHeader} className={layout.slot} />
+            <BackToTop
+              key={owner}
+              targetId={prompts ? 'prompt-records' : 'asset-records'}
+              className={`studio-secondary ${styles.backToTop}`}
+            />
+          </>
+        )
+      }
     >
       <main className={`${layout.page} ${prompts ? promptStyles.page : styles.page}`}>
         <div className={layout.toolbar}>
