@@ -10,7 +10,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { usePathname } from 'next/navigation'
-import { BookOpen, ChevronRight, Grid2X2, Menu, UserRound, X } from 'lucide-react'
+import { BookOpen, ChevronRight, Grid2X2, Menu, Plus, Share2, UserRound, X } from 'lucide-react'
 import { Brand } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useAccount } from '@/components/account-provider'
@@ -57,15 +57,33 @@ export function MarketingNavigation() {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }
 
+  const homeNavLinks = (
+    <>
+      <Link
+        href="/#inspiration-feed"
+        className="marketing-home-nav-active"
+        onClick={(event) => selectTool(event, 'inspiration-feed')}
+      >
+        灵感广场
+      </Link>
+      <Link href="/studio?mode=general" onClick={() => setOpen(false)}>
+        AI 生图
+      </Link>
+      <Link href="/studio?mode=commerce&task=product-main" onClick={() => setOpen(false)}>
+        电商工具
+      </Link>
+      <Link href="/tools/image-to-prompt" onClick={() => setOpen(false)}>
+        图片反推
+      </Link>
+    </>
+  )
+
   const toolLinks = (
     <>
-      <Link href="/#ai-tools" onClick={(event) => selectTool(event, 'showcase-image-generator')}>
+      <Link href="/tools/ai-image-generator" onClick={() => setOpen(false)}>
         AI 工具
       </Link>
-      <Link
-        href="/#commerce-tools"
-        onClick={(event) => selectTool(event, 'showcase-product-photo')}
-      >
+      <Link href="/tools/ai-product-photo" onClick={() => setOpen(false)}>
         电商工具
       </Link>
     </>
@@ -83,16 +101,27 @@ export function MarketingNavigation() {
             data-open={open}
             aria-label="官网导航"
           >
-            {toolLinks}
-            <Link href="/inspiration">灵感广场</Link>
+            {homeNavLinks}
+            <Link
+              className="marketing-mobile-login"
+              href="/inspire/submissions?new=1"
+              onClick={() => setOpen(false)}
+            >
+              分享提示词
+            </Link>
             <Link
               className="marketing-mobile-login"
               href={account.authenticated ? workbenchUrl : loginUrl}
+              onClick={() => setOpen(false)}
             >
               {account.authenticated ? '我的工作台' : '登录 / 注册'}
             </Link>
           </nav>
           <div className="marketing-header-actions">
+            <Link className="marketing-share-link" href="/inspire/submissions?new=1">
+              <Share2 size={14} aria-hidden="true" />
+              分享提示词
+            </Link>
             <ThemeToggle />
             {!account.authenticated && (
               <Link className="marketing-login" href={loginUrl}>
@@ -100,6 +129,7 @@ export function MarketingNavigation() {
               </Link>
             )}
             <Link href={workbenchUrl} className="marketing-button marketing-button-small">
+              <Plus size={15} aria-hidden="true" />
               {account.authenticated ? '进入工作台' : '开始创作'}
             </Link>
             <button

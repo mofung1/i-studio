@@ -49,21 +49,21 @@ it('closes the dropdown when keyboard focus leaves the header', async () => {
   expect(document.activeElement).toBe(outside)
 })
 
-it('moves focus to the destination tool after a same-page menu choice', async () => {
+it('moves focus to the destination section after a same-page menu choice', async () => {
   let afterNavigation: FrameRequestCallback | undefined
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     afterNavigation = callback
     return 1
   })
-  const target = document.createElement('a')
-  target.id = 'showcase-product-photo'
-  target.href = '/studio?mode=commerce&task=product-main'
+  const target = document.createElement('section')
+  target.id = 'inspiration-feed'
+  target.tabIndex = -1
   container.append(target)
   const menu = container.querySelector<HTMLButtonElement>('.marketing-menu')!
   await act(async () => menu.click())
   // The test isolates focus from the browser's native fragment scrolling.
   document.addEventListener('click', (event) => event.preventDefault(), { once: true })
-  await act(async () => container.querySelectorAll<HTMLAnchorElement>('nav a')[1]!.click())
+  await act(async () => container.querySelectorAll<HTMLAnchorElement>('nav a')[0]!.click())
   await act(async () => afterNavigation?.(0))
   expect(menu.getAttribute('aria-expanded')).toBe('false')
   expect(document.activeElement).toBe(target)
