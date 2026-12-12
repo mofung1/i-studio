@@ -2,27 +2,38 @@ import type { CommerceTaskType } from './contracts'
 
 export interface CreationExample {
   title: string
+  tag?: string
   prompt: string
   preview?: { src: string; position?: string }
 }
-export const generalCreationExamples = [
+export const generalCreationExamples: CreationExample[] = [
   {
-    title: '自然光静物',
+    title: '阳光玻璃温室大棚',
+    tag: '空间建筑',
     prompt:
-      '一只透明玻璃花瓶与几枝白色雏菊，放在浅色木桌上。午后自然光从左侧窗户照入，柔和阴影，背景简洁，写实静物摄影，不出现文字。',
-    preview: { src: '/images/marketing/sunny/gallery/flower-still-life.webp', position: '50% 65%' },
+      '阳光透过穹顶玻璃洒进现代植物温室，室内生长着茂密的橄榄树与蕨类植物，地面有静水池倒影，建筑空间摄影，柔和自然光影，不出现文字。',
+    preview: { src: '/images/marketing/hero/future-conservatory.webp', position: '50% 45%' },
   },
   {
-    title: '手绘故事场景',
+    title: '琥珀玻璃香水静物',
+    tag: '电商静物',
     prompt:
-      '雨后的小镇书店，门口一只橘猫安静地看着水洼，窗内透出暖光。手绘插画风格，柔和色彩，细节丰富，营造安静温暖的氛围，不出现文字。',
-    preview: { src: '/images/marketing/sunny/gallery/little-art-shop.webp', position: '50% 60%' },
+      '复古琥珀色玻璃香水瓶放在阳光斑驳的天然洞石台面上，柔和自然光穿过树叶投下细腻阴影，极简商业静物摄影，高清材质质感，不出现多余文字。',
+    preview: { src: '/images/marketing/ecommerce/amber-perfume.webp', position: '50% 48%' },
   },
   {
-    title: '海报留白背景',
+    title: '微缩沿海小镇插画',
+    tag: '微缩插画',
     prompt:
-      '以蓝色海面和白色浪花为主题的简洁海报背景，俯视构图，阳光明亮。主体集中在画面下半部，上方保留干净留白，方便后续自行排版，不生成任何文字或标志。',
-    preview: { src: '/images/marketing/hero/coastal-creator-2x.webp', position: 'left center' },
+      '午后阳光下的地中海沿海小镇，错落有致的粉彩房屋与鲜花街道，一只黄色小机器人骑着薄荷绿踏板车穿过海边小路，手作微缩 3D 质感，温暖明亮，不出现文字。',
+    preview: { src: '/images/marketing/hero/coastal-creator-2x.webp', position: '50% 50%' },
+  },
+  {
+    title: '极简时尚杂志人像',
+    tag: '时尚人像',
+    prompt:
+      '身穿极简浅色廓形西装外套的女性站在柔和自然光影的清水混凝土墙前，细腻胶片肤质与高级构图，时尚杂志大片质感，背景简洁干净，不出现文字。',
+    preview: { src: '/images/marketing/hero/editorial-fashion.webp', position: '50% 25%' },
   },
 ]
 const commerceExamples: Record<CommerceTaskType, CreationExample[]> = {

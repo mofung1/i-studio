@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Sparkles } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { CommerceExampleGallery } from '@/components/commerce-example-gallery'
@@ -91,22 +91,20 @@ export function CreationStarter({
   return (
     <section className="creation-starter creation-starter-general" aria-label="创作入门">
       <div className="creation-preview-empty">
-        <Image
-          className="creation-preview-illustration"
-          src="/empty-creation.svg"
-          width={420}
-          height={280}
-          alt=""
-          draggable={false}
-        />
-        <h2>等待生成</h2>
+        <span className="creation-starter-badge">
+          <Sparkles size={13} aria-hidden="true" />
+          灵感工作台
+        </span>
+        <h2>从一句话，开启视觉创作</h2>
         <p className="creation-starter-lead">
-          {canApply ? '填写画面描述，或选用下方示例。' : '提交创作后，可在这里查看进度和成片。'}
+          {canApply
+            ? '输入画面描述，或点击下方精选灵感一键填入同款参数'
+            : '提交创作后，可在这里查看进度和成片。'}
         </p>
       </div>
       {canApply && (
-        <div className="creation-example-suggestions" role="group" aria-label="描述示例">
-          <h3>选用示例描述</h3>
+        <div className="creation-example-suggestions" role="group" aria-label="精选灵感推荐">
+          <h3>精选灵感推荐</h3>
           <div className="creation-example-list">
             {generalCreationExamples.map((example) => (
               <button
@@ -117,17 +115,23 @@ export function CreationStarter({
                 onClick={() => onApply(example)}
               >
                 <span className="creation-example-art">
-                  <Image
-                    src={example.preview.src}
-                    alt=""
-                    fill
-                    sizes="(max-width: 1080px) 134px, 196px"
-                    style={{ objectPosition: example.preview.position }}
-                  />
+                  {example.preview && (
+                    <Image
+                      src={example.preview.src}
+                      alt=""
+                      fill
+                      sizes="(max-width: 780px) 92vw, (max-width: 1280px) 34vw, 380px"
+                      style={{ objectPosition: example.preview.position }}
+                    />
+                  )}
+                  <span className="creation-example-pill" aria-hidden="true">
+                    一键同款
+                    <ArrowUpRight size={12} />
+                  </span>
                 </span>
                 <span className="creation-example-label">
                   <strong>{example.title}</strong>
-                  <ArrowUpRight size={14} aria-hidden="true" />
+                  {example.tag && <span className="creation-example-tag">{example.tag}</span>}
                 </span>
               </button>
             ))}
