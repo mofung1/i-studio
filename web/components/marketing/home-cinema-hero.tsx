@@ -2,9 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { ArrowUpRight, ImagePlus } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowUpRight, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import { marketingAssets } from '@/lib/marketing-assets'
 import { studioToolUrl } from '@/lib/studio-navigation'
@@ -15,7 +14,6 @@ interface CinemaScene {
   label: string
   src: string
   alt: string
-  prompt: string
 }
 
 const cinemaScenes: readonly CinemaScene[] = [
@@ -24,44 +22,32 @@ const cinemaScenes: readonly CinemaScene[] = [
     label: '空间美学',
     src: marketingAssets.future.src,
     alt: marketingAssets.future.alt,
-    prompt: '阳光穿过玻璃穹顶温室，橄榄树与静水池倒影，建筑空间摄影，柔和自然光',
   },
   {
     id: 'commerce',
     label: '商业静物',
     src: marketingAssets.perfume.src,
     alt: marketingAssets.perfume.alt,
-    prompt: '琥珀色玻璃香水瓶置于阳光斑驳的天然石材窗台，法式静物摄影，高清商业主图',
   },
   {
     id: 'illustration',
     label: '奇幻插画',
     src: marketingAssets.city.src,
     alt: marketingAssets.city.alt,
-    prompt: '午后阳光下的海滨小镇，黄色小机器人骑薄荷绿踏板车穿过鲜花街道，手作微缩 3D 质感',
   },
   {
     id: 'fashion',
     label: '秀场时装',
     src: marketingAssets.fashion.src,
     alt: marketingAssets.fashion.alt,
-    prompt: '身穿极简深色西装的女性在柔和自然光影中拍摄的时尚大片，细腻胶片肤质与高级感',
   },
 ]
-
-const quickPrompts = [
-  { label: '商业静物', sceneIndex: 1 },
-  { label: '海边温室', sceneIndex: 0 },
-  { label: '奇幻插画', sceneIndex: 2 },
-] as const
 
 const CYCLE_MS = 6500
 
 export function HomeCinemaHero() {
-  const router = useRouter()
   const [activeIndex, setActiveIndex] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [prompt, setPrompt] = useState('')
   const [reducedMotion, setReducedMotion] = useState(false)
 
   useEffect(() => {
@@ -80,24 +66,6 @@ export function HomeCinemaHero() {
     }, CYCLE_MS)
     return () => window.clearInterval(timer)
   }, [paused, reducedMotion])
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const trimmed = prompt.trim()
-    if (!trimmed) {
-      router.push(studioToolUrl('general'))
-      return
-    }
-    const query = new URLSearchParams({ mode: 'general', prompt: trimmed })
-    router.push(`/studio?${query.toString()}`)
-  }
-
-  function applyQuickPrompt(sceneIndex: number) {
-    const scene = cinemaScenes[sceneIndex]
-    if (!scene) return
-    setActiveIndex(sceneIndex)
-    setPrompt(scene.prompt)
-  }
 
   return (
     <section className={styles.heroSection} aria-labelledby="hero-title">
@@ -137,46 +105,21 @@ export function HomeCinemaHero() {
               想象，不止于画面。
             </h1>
             <p className={styles.subtitle}>
-              从一句灵感出发，创作商业视觉与 AI 艺术大片。写下画面描述，或直接从下方 798+
-              精选灵感中一键复刻同款。
+              专注商品主图、产品精修与商业视觉大片。一键直达电商工作台，或从下方精选灵感中直接复用同款。
             </p>
 
-            <form className={styles.promptForm} onSubmit={handleSubmit} role="search">
+            <div className={styles.ctaRow}>
               <Link
                 href={studioToolUrl('commerce', 'product-main')}
-                className={styles.uploadShortcut}
-                title="上传商品原图制作商品主图"
-                aria-label="上传商品原图制作商品主图"
+                className={styles.ctaPrimary}
               >
-                <ImagePlus size={19} aria-hidden="true" />
+                <span>进入电商工作台</span>
+                <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
-              <input
-                type="text"
-                className={styles.promptInput}
-                value={prompt}
-                onFocus={() => setPaused(true)}
-                onBlur={() => setPaused(false)}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder="描述你的画面，或上传商品原图..."
-                aria-label="输入画面描述开始创作"
-              />
-              <button type="submit" className={styles.submitButton}>
-                立即创作
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-            </form>
-
-            <div className={styles.quickChips} role="group" aria-label="快捷示例提示词">
-              {quickPrompts.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  className={styles.quickChip}
-                  onClick={() => applyQuickPrompt(chip.sceneIndex)}
-                >
-                  {chip.label}
-                </button>
-              ))}
+              <Link href={studioToolUrl('general')} className={styles.ctaSecondary}>
+                <Sparkles size={15} aria-hidden="true" />
+                <span>AI 自由生图</span>
+              </Link>
             </div>
           </div>
         </div>

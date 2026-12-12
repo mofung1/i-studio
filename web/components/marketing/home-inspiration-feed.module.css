@@ -606,7 +606,7 @@
 
 @media (max-width: 900px) {
   .stickyBar {
-    top: 70px;
+    top: 74px;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
@@ -622,6 +622,51 @@
 
   .detailGrid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .detailImage {
+    max-height: 46vh;
+  }
+}
+
+@media (max-width: 760px) {
+  .feedSection {
+    margin-top: 12px;
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+
+  .stickyBar {
+    top: calc(64px + env(safe-area-inset-top));
+    padding: 10px 0;
+    gap: 8px;
+  }
+
+  .categoryPill {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .searchInput {
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .feedMeta {
+    margin: 2px 0 10px;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .hoverOverlay {
+    opacity: 1;
+    transform: none;
+  }
+
+  .bookmarkWrap {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -636,15 +681,66 @@
     border-radius: 14px;
   }
 
-  .hoverOverlay {
-    opacity: 1;
-    transform: none;
-    padding: 24px 8px 8px;
+  .categoryBadge {
+    top: 6px;
+    left: 6px;
+    padding: 2px 7px;
+    font-size: 10px;
   }
 
   .bookmarkWrap {
+    top: 6px;
+    right: 6px;
     opacity: 1;
     transform: none;
+  }
+
+  .bookmarkButton {
+    width: 28px;
+    height: 28px;
+  }
+
+  .hoverOverlay {
+    opacity: 1;
+    transform: none;
+    gap: 6px;
+    padding: 22px 7px 7px;
+  }
+
+  .hoverTitle {
+    font-size: 12px;
+  }
+
+  .hoverActions {
+    gap: 4px;
+  }
+
+  .actionCopy,
+  .actionCreate {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .detailImage {
+    max-height: 42vh;
+  }
+
+  .detailPromptText {
+    max-height: 160px;
+  }
+
+  .detailActions {
+    justify-content: stretch;
+  }
+
+  .detailActions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .similarRow {
+    gap: 6px;
   }
 }
 

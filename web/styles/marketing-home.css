@@ -234,20 +234,22 @@
   @media (max-width: 760px) {
     --marketing-gutter: 12px;
     --home-gutter: 12px;
+    overflow-x: clip;
 
     .marketing-header {
-      padding-top: 8px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-bottom: 4px;
     }
 
     .marketing-header-inner {
-      min-height: 56px;
-      gap: 10px;
-      padding: 0 12px 0 14px;
+      min-height: 54px;
+      gap: 8px;
+      padding: 0 10px 0 14px;
       border-radius: 14px;
     }
 
     .marketing-header .brand strong {
-      font-size: 19px;
+      font-size: 18px;
     }
 
     .marketing-header-actions {
@@ -258,16 +260,27 @@
       display: none;
     }
 
+    .marketing-button-small {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
     .marketing-menu {
       display: grid;
       place-items: center;
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       padding: 0;
       border: 0;
+      border-radius: 10px;
       background: transparent;
       color: var(--foreground);
       cursor: pointer;
+    }
+
+    .marketing-menu:hover {
+      background: var(--surface-2);
     }
 
     .marketing-home-nav {
@@ -275,7 +288,7 @@
       position: absolute;
       inset: calc(100% + 6px) var(--marketing-gutter) auto;
       margin-left: 0;
-      padding: 12px 16px 16px;
+      padding: 10px 14px 12px;
       border: 1px solid var(--border);
       border-radius: 14px;
       background: var(--surface);
@@ -286,7 +299,21 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 4px;
+      gap: 2px;
+    }
+
+    .marketing-home-nav a {
+      min-height: 44px;
+      padding: 0 8px;
+      border-radius: 8px;
+    }
+
+    .marketing-home-nav a:hover {
+      background: var(--surface-2);
+    }
+
+    .marketing-home-nav a.marketing-home-nav-active {
+      background: var(--surface-2);
     }
 
     .marketing-home-nav a.marketing-home-nav-active::after {
@@ -295,10 +322,21 @@
 
     .marketing-home-nav .marketing-mobile-login {
       display: inline-flex;
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+      border-radius: 0;
+    }
+
+    .marketing-home-nav .marketing-mobile-login + .marketing-mobile-login {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
     }
 
     .marketing-footer {
       padding-top: 32px;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom));
     }
 
     .marketing-footer-top {
@@ -314,7 +352,7 @@
     }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 360px) {
     .marketing-header-actions > .marketing-button-small {
       display: none;
     }

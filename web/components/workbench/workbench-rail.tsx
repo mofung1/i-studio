@@ -42,6 +42,15 @@ export interface WorkbenchRailProps {
   onNewCreation?: (href: string) => void
 }
 
+type RailIndicatorRect = {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+let lastRailIndicatorRect: RailIndicatorRect | null = null
+
 export function WorkbenchRail({
   mode,
   section = mode ?? 'general',
@@ -58,6 +67,8 @@ export function WorkbenchRail({
   const [navigationOpen, setNavigationOpen] = useState(false)
   const navigationToggle = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const indicatorRef = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (!navigationOpen) return
     rail.current?.querySelector<HTMLElement>('.workbench-rail-nav > :is(a, button)')?.focus()
@@ -74,6 +85,74 @@ export function WorkbenchRail({
       /* Storage may be unavailable. */
     }
   }, [])
+
+  useEffect(() => {
+    const nav = navRef.current
+    const pill = indicatorRef.current
+    if (!nav || !pill) return
+
+    const applyRect = (rect: RailIndicatorRect) => {
+      pill.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`
+      pill.style.width = `${rect.width}px`
+      pill.style.height = `${rect.height}px`
+    }
+
+    const syncIndicator = (allowAnimate: boolean) => {
+      const active = nav.querySelector<HTMLElement>(':scope > .active')
+      if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
+        pill.style.opacity = '0'
+        delete nav.dataset.indicatorReady
+        return
+      }
+
+      const next: RailIndicatorRect = {
+        top: active.offsetTop,
+        left: active.offsetLeft,
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+      }
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const prev = lastRailIndicatorRect
+      const moved =
+        prev !== null &&
+        (prev.top !== next.top ||
+          prev.left !== next.left ||
+          prev.width !== next.width ||
+          prev.height !== next.height)
+
+      if (allowAnimate && !reducedMotion && moved && prev) {
+        if (!nav.dataset.indicatorReady) {
+          pill.style.transition = 'none'
+          applyRect(prev)
+          pill.style.opacity = '1'
+          nav.dataset.indicatorReady = 'true'
+          void pill.getBoundingClientRect()
+          pill.style.transition = ''
+        } else {
+          pill.style.transition = ''
+          pill.style.opacity = '1'
+        }
+        applyRect(next)
+      } else {
+        pill.style.transition = 'none'
+        applyRect(next)
+        pill.style.opacity = '1'
+        nav.dataset.indicatorReady = 'true'
+        requestAnimationFrame(() => {
+          if (indicatorRef.current) indicatorRef.current.style.transition = ''
+        })
+      }
+
+      lastRailIndicatorRect = next
+    }
+
+    syncIndicator(true)
+
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => syncIndicator(false))
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [section, collapsed, navigationOpen])
 
   function toggleRail() {
     const next = !collapsed
@@ -145,6 +224,7 @@ export function WorkbenchRail({
         <span>新建创作</span>
       </StudioNavigationLink>
       <nav
+        ref={navRef}
         id="studio-navigation"
         className="workbench-rail-nav"
         aria-label="主导航"
@@ -156,6 +236,7 @@ export function WorkbenchRail({
           }
         }}
       >
+        <span ref={indicatorRef} className="workbench-rail-indicator" aria-hidden="true" />
         {onChangeMode ? (
           <button
             type="button"

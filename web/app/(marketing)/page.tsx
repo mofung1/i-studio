@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { HomeCinemaHero } from '@/components/marketing/home-cinema-hero'
 import { HomeInspirationFeed } from '@/components/marketing/home-inspiration-feed'
+import { HomeToolStrip } from '@/components/marketing/home-tool-strip'
 import { homeDescription } from '@/lib/marketing-content'
 import { marketingMetadata, serializeJsonLd, siteStructuredData } from '@/lib/seo'
 import { getSiteBranding } from '@/lib/site-settings-server'
@@ -35,6 +36,7 @@ export default async function HomePage({
       )}
       <main id="marketing-main" className="marketing-home" tabIndex={-1}>
         <HomeCinemaHero />
+        <HomeToolStrip />
         <HomeInspirationFeed />
         <p className="marketing-visual-disclosure marketing-container">
           {name} 面向个人创作者与电商团队，支持 AI

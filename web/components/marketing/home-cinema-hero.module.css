@@ -112,91 +112,77 @@
   line-height: 1.6;
 }
 
-.promptForm {
+.ctaRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  width: min(560px, 100%);
+  gap: 12px;
   margin-top: 8px;
-  padding: 6px 6px 6px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.52);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
-  transition:
-    background 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
 }
 
-.promptForm:focus-within {
-  background: #ffffff;
-  border-color: #ffffff;
-  box-shadow:
-    0 0 0 4px rgba(255, 255, 255, 0.24),
-    0 18px 42px rgba(0, 0, 0, 0.28);
-}
-
-.uploadShortcut {
+.ctaPrimary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 50%;
-  color: #424650;
-  transition:
-    background 150ms ease,
-    color 150ms ease;
-}
-
-.uploadShortcut:hover {
-  background: rgba(17, 19, 24, 0.08);
-  color: #111318;
-}
-
-.promptInput {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 40px;
-  border: 0;
-  background: transparent;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border: 1px solid #ffffff;
+  border-radius: 999px;
+  background: #ffffff;
   color: #111318;
   font-size: 15px;
-  outline: none;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  transition:
+    background 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
 }
 
-.promptInput::placeholder {
-  color: #667085;
+.ctaPrimary:hover {
+  background: #f5f6f8;
+  transform: translateY(-1.5px);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.3);
 }
 
-.submitButton {
+.ctaPrimary:active {
+  transform: scale(0.98);
+}
+
+.ctaSecondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 44px;
-  padding: 0 20px;
-  flex: none;
-  border: 0;
+  gap: 7px;
+  height: 48px;
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
   border-radius: 999px;
-  background: #111111;
+  background: rgba(17, 19, 24, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
   white-space: nowrap;
   transition:
-    background 150ms ease,
-    transform 150ms ease;
+    background 180ms ease,
+    border-color 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.submitButton:hover {
-  background: #000000;
-  transform: translateY(-1px);
+.ctaSecondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.62);
+  transform: translateY(-1.5px);
+}
+
+.ctaSecondary:active {
+  transform: scale(0.98);
 }
 
 .quickChips {
@@ -204,34 +190,48 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
 .quickChip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  gap: 4px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 999px;
   background: rgba(17, 19, 24, 0.36);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 12px;
   font-weight: 500;
-  cursor: pointer;
+  text-decoration: none;
   transition:
     background 160ms ease,
     border-color 160ms ease,
-    color 160ms ease;
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.quickChipIcon {
+  opacity: 0.68;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
 }
 
 .quickChip:hover {
   background: rgba(255, 255, 255, 0.22);
   border-color: rgba(255, 255, 255, 0.58);
   color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.quickChip:hover .quickChipIcon {
+  opacity: 1;
+  transform: translate(1px, -1px);
 }
 
 .switcherWrap {
@@ -390,30 +390,80 @@
 
 @media (max-width: 640px) {
   .heroSection {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .stage {
-    min-height: 440px;
-    border-radius: 18px;
+    min-height: 430px;
+    border-radius: 16px;
+  }
+
+  .scrim {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(10, 12, 16, 0.56) 0%,
+        rgba(10, 12, 16, 0.66) 55%,
+        rgba(10, 12, 16, 0.82) 100%
+      );
   }
 
   .content {
-    padding: 28px 18px 116px;
+    justify-content: flex-start;
+    padding: 26px 16px 112px;
   }
 
-  .promptForm {
-    padding: 5px 5px 5px 10px;
+  .copy {
+    gap: 12px;
   }
 
-  .promptInput {
+  .headline {
+    font-size: clamp(26px, 7.2vw, 34px);
+    line-height: 1.18;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .ctaRow {
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .ctaPrimary,
+  .ctaSecondary {
+    height: 42px;
+    padding: 0 18px;
     font-size: 14px;
   }
 
-  .submitButton {
-    height: 40px;
-    padding: 0 14px;
-    font-size: 13px;
+  .quickChips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    margin-inline: -2px;
+    padding-inline: 2px;
+    scrollbar-width: none;
+  }
+
+  .quickChips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quickChip {
+    flex: none;
+    height: 32px;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+
+  .switcherWrap {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    gap: 8px;
   }
 
   .switcherPill {
