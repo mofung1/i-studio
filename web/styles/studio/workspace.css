@@ -114,14 +114,87 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
-.workbench-rail .workbench-rail-nav > :is(a, button) {
+.workbench-rail .workbench-rail-nav :is(a, button) {
   position: relative;
   z-index: 1;
-  min-height: 42px;
   border-radius: 10px;
 }
 
-.workbench-rail .workbench-rail-nav > .active,
+.workbench-rail .workbench-rail-nav > :is(a, button) {
+  min-height: 42px;
+}
+
+.workbench-rail .workbench-rail-group-trigger.is-parent-active {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.workbench-rail .workbench-rail-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+}
+
+.workbench-rail .workbench-rail-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.workbench-rail .workbench-rail-group-trigger.active .workbench-rail-chevron {
+  color: currentColor;
+}
+
+.workbench-rail .workbench-rail-subnav {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.workbench-rail .workbench-rail-subnav[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.workbench-rail .workbench-rail-subnav-inner {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-inline-start: 19px;
+  padding: 2px 0 4px 12px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.workbench-rail .workbench-rail-subitem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--foreground-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.workbench-rail .workbench-rail-subitem:hover {
+  background: var(--control-hover);
+  color: var(--foreground);
+}
+
+.workbench-rail .workbench-rail-nav .active,
 .workbench-rail .studio-rail-footer > [aria-current='page'] {
   background: var(--workspace-selected);
   color: var(--workspace-selected-ink);
@@ -129,14 +202,14 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
   box-shadow: 0 4px 12px rgba(17, 19, 24, 0.16);
 }
 
-.workbench-rail .workbench-rail-nav > .active:hover,
+.workbench-rail .workbench-rail-nav .active:hover,
 .workbench-rail .studio-rail-footer > [aria-current='page']:hover {
   background: var(--workspace-selected);
   color: var(--workspace-selected-ink);
 }
 
-.workbench-rail .workbench-rail-nav[data-indicator-ready='true'] > .active,
-.workbench-rail .workbench-rail-nav[data-indicator-ready='true'] > .active:hover {
+.workbench-rail .workbench-rail-nav[data-indicator-ready='true'] .active,
+.workbench-rail .workbench-rail-nav[data-indicator-ready='true'] .active:hover {
   background: transparent;
   box-shadow: none;
 }
@@ -223,7 +296,7 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
       opacity 180ms ease;
   }
 
-  .workbench-rail-nav > :is(a, button),
+  .workbench-rail-nav :is(a, button),
   .studio-rail-footer > :is(a, button),
   .studio-mobile-bar > :is(a, button),
   .workbench-view-switch > button,
@@ -236,15 +309,15 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
       transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .workbench-rail-nav > :is(a, button) > svg {
+  .workbench-rail-nav > :is(a, button) > svg:not(.workbench-rail-chevron) {
     transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .workbench-rail-nav > .active > svg {
+  .workbench-rail-nav > .active > svg:not(.workbench-rail-chevron) {
     transform: scale(1.06);
   }
 
-  .workbench-rail-nav > :is(a, button):active,
+  .workbench-rail-nav :is(a, button):active,
   .commerce-tool-strip > button:active {
     transform: scale(0.98);
   }
@@ -1100,6 +1173,11 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
     height: 30px;
   }
 
+  html[data-studio-rail='collapsed'] .workbench-rail .workbench-rail-subnav,
+  html[data-studio-rail='collapsed'] .workbench-rail .workbench-rail-chevron {
+    display: none;
+  }
+
   .workbench-shell.floating-workbench,
   .workbench-shell.floating-workbench.config-right {
     height: calc(100dvh - 2 * var(--layout-padding));
@@ -1116,21 +1194,6 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
       'rail top top'
       'rail result compose';
     grid-template-columns: var(--studio-rail) minmax(0, 1fr) var(--workbench-fit);
-  }
-
-  .workbench-shell.floating-workbench.mode-commerce {
-    grid-template-rows: var(--studio-header) auto minmax(0, 1fr);
-    grid-template-areas:
-      'rail top top'
-      'rail tools tools'
-      'rail compose result';
-  }
-
-  .workbench-shell.floating-workbench.mode-commerce.config-right {
-    grid-template-areas:
-      'rail top top'
-      'rail tools tools'
-      'rail result compose';
   }
 
   .workbench-shell.floating-workbench > .workbench-rail {
@@ -1153,13 +1216,6 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
     grid-template-columns: var(--studio-rail) minmax(0, 1fr);
     grid-template-areas:
       'rail top'
-      'rail result';
-  }
-
-  .workbench-shell.floating-workbench.mode-commerce.creator-config-collapsed {
-    grid-template-areas:
-      'rail top'
-      'rail tools'
       'rail result';
   }
 
@@ -1271,6 +1327,26 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
     max-height: 54dvh;
     padding-block: 10px 4px;
     overflow-y: auto;
+  }
+
+  .workbench-rail.is-navigation-open .workbench-rail-subnav-inner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-inline-start: 12px;
+    padding: 4px 0 6px 10px;
+  }
+
+  .workbench-rail.is-navigation-open .workbench-rail-subitem {
+    width: auto;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--control-bg);
+  }
+
+  .workbench-rail.is-navigation-open .workbench-rail-nav[data-indicator-ready='true'] .workbench-rail-subitem.active {
+    background: transparent;
   }
 
   .workbench-rail .studio-rail-footer {

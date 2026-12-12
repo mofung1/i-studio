@@ -15,6 +15,7 @@ export function CommerceComparison({
   frameRatio = 1.5,
   priority = false,
   className = '',
+  style,
 }: {
   src: string
   title: string
@@ -25,12 +26,15 @@ export function CommerceComparison({
   frameRatio?: number
   priority?: boolean
   className?: string
+  style?: CSSProperties
 }) {
   const [split, setSplit] = useState(50)
+  const [interacted, setInteracted] = useState(false)
   return (
     <div
       className={`${styles.comparison} ${className}`}
-      style={{ '--split': `${split}%` } as CSSProperties}
+      style={{ ...style, '--split': `${split}%` } as CSSProperties}
+      data-interacted={interacted || undefined}
       role="group"
       aria-label={`${title}前后效果示例`}
     >
@@ -61,11 +65,11 @@ export function CommerceComparison({
       </div>
       <span className={styles.divider} aria-hidden="true">
         <span>
-          <ChevronsLeftRight size={17} />
+          <ChevronsLeftRight size={18} strokeWidth={2} />
         </span>
       </span>
       <span className={styles.dragHint} aria-hidden="true">
-        拖动对比
+        左右拖动对比
       </span>
       <input
         className={styles.range}
@@ -73,9 +77,12 @@ export function CommerceComparison({
         min={0}
         max={100}
         value={split}
-        onChange={(event) => setSplit(Number(event.target.value))}
+        onChange={(event) => {
+          setSplit(Number(event.target.value))
+          if (!interacted) setInteracted(true)
+        }}
         aria-label={`拖动查看${title}前后对比`}
-        aria-valuetext={`原图 ${split}%，处理后 ${100 - split}%`}
+        aria-valuetext={`${beforeLabel} ${split}%，${afterLabel} ${100 - split}%`}
       />
     </div>
   )

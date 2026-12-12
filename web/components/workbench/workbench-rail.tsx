@@ -2,6 +2,7 @@
 
 import {
   Box,
+  ChevronDown,
   Folder,
   Image as ImageIcon,
   LayoutGrid,
@@ -36,11 +37,20 @@ export type StudioSection =
 export interface WorkbenchRailProps {
   mode?: WorkbenchMode
   section?: StudioSection
+  task?: CommerceTaskType
   projectId?: string | null
   onChangeMode?: (mode: WorkbenchMode) => void
   onChangeTask?: (task: CommerceTaskType) => void
   onNewCreation?: (href: string) => void
 }
+
+const commerceSubmenuItems: readonly { id: CommerceTaskType; label: string }[] = [
+  { id: 'product-main', label: '商品主图' },
+  { id: 'product-retouch', label: '产品精修' },
+  { id: 'viral-recreate', label: '爆款复刻' },
+  { id: 'clothing-set', label: '服装组图' },
+  { id: 'detail-page', label: '商品详情' },
+]
 
 type RailIndicatorRect = {
   top: number
@@ -54,6 +64,7 @@ let lastRailIndicatorRect: RailIndicatorRect | null = null
 export function WorkbenchRail({
   mode,
   section = mode ?? 'general',
+  task = 'product-main',
   projectId,
   onChangeMode,
   onChangeTask,
@@ -65,10 +76,19 @@ export function WorkbenchRail({
   const inCommerce = section === 'commerce'
   const [collapsed, setCollapsed] = useState(false)
   const [navigationOpen, setNavigationOpen] = useState(false)
+  const [commerceExpanded, setCommerceExpanded] = useState(inCommerce)
   const navigationToggle = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
+  const subnavRef = useRef<HTMLDivElement>(null)
   const indicatorRef = useRef<HTMLSpanElement>(null)
+
+  const showCommerceSubmenu = commerceExpanded && !collapsed
+
+  useEffect(() => {
+    if (inCommerce) setCommerceExpanded(true)
+  }, [inCommerce])
+
   useEffect(() => {
     if (!navigationOpen) return
     rail.current?.querySelector<HTMLElement>('.workbench-rail-nav > :is(a, button)')?.focus()
@@ -78,6 +98,7 @@ export function WorkbenchRail({
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [navigationOpen])
+
   useEffect(() => {
     try {
       setCollapsed(window.localStorage.getItem('istudio-rail-collapsed') === 'true')
@@ -98,27 +119,35 @@ export function WorkbenchRail({
     }
 
     const syncIndicator = (allowAnimate: boolean) => {
-      const active = nav.querySelector<HTMLElement>(':scope > .active')
+      const active = nav.querySelector<HTMLElement>('.active')
       if (!active || active.offsetWidth === 0 || active.offsetHeight === 0) {
         pill.style.opacity = '0'
         delete nav.dataset.indicatorReady
         return
       }
 
+      const navRect = nav.getBoundingClientRect()
+      const activeRect = active.getBoundingClientRect()
+      if (activeRect.width === 0 || activeRect.height === 0) {
+        pill.style.opacity = '0'
+        delete nav.dataset.indicatorReady
+        return
+      }
+
       const next: RailIndicatorRect = {
-        top: active.offsetTop,
-        left: active.offsetLeft,
-        width: active.offsetWidth,
-        height: active.offsetHeight,
+        top: activeRect.top - navRect.top + nav.scrollTop,
+        left: activeRect.left - navRect.left + nav.scrollLeft,
+        width: activeRect.width,
+        height: activeRect.height,
       }
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const prev = lastRailIndicatorRect
       const moved =
         prev !== null &&
-        (prev.top !== next.top ||
-          prev.left !== next.left ||
-          prev.width !== next.width ||
-          prev.height !== next.height)
+        (Math.abs(prev.top - next.top) > 0.5 ||
+          Math.abs(prev.left - next.left) > 0.5 ||
+          Math.abs(prev.width - next.width) > 0.5 ||
+          Math.abs(prev.height - next.height) > 0.5)
 
       if (allowAnimate && !reducedMotion && moved && prev) {
         if (!nav.dataset.indicatorReady) {
@@ -146,13 +175,24 @@ export function WorkbenchRail({
       lastRailIndicatorRect = next
     }
 
-    syncIndicator(true)
+    const frame = requestAnimationFrame(() => syncIndicator(true))
 
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => syncIndicator(false))
-    observer.observe(nav)
-    return () => observer.disconnect()
-  }, [section, collapsed, navigationOpen])
+    const subnav = subnavRef.current
+    const onSubnavEnd = () => syncIndicator(false)
+    subnav?.addEventListener('transitionend', onSubnavEnd)
+
+    let observer: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => syncIndicator(false))
+      observer.observe(nav)
+    }
+
+    return () => {
+      cancelAnimationFrame(frame)
+      subnav?.removeEventListener('transitionend', onSubnavEnd)
+      observer?.disconnect()
+    }
+  }, [section, task, collapsed, navigationOpen, commerceExpanded])
 
   function toggleRail() {
     const next = !collapsed
@@ -165,9 +205,30 @@ export function WorkbenchRail({
     }
   }
 
-  function enterCommerce() {
+  function handleCommerceParentClick() {
+    if (collapsed) {
+      if (!inCommerce) onChangeTask?.('product-main')
+      return
+    }
+    if (!inCommerce) {
+      setCommerceExpanded(true)
+      onChangeTask?.('product-main')
+    } else {
+      setCommerceExpanded((open) => !open)
+    }
+  }
+
+  function enterCommerceFromMobile() {
+    setNavigationOpen(false)
     if (!inCommerce) onChangeTask?.('product-main')
   }
+
+  const commerceParentClass =
+    inCommerce && !showCommerceSubmenu
+      ? 'workbench-rail-group-trigger active'
+      : inCommerce
+        ? 'workbench-rail-group-trigger is-parent-active'
+        : 'workbench-rail-group-trigger'
 
   return (
     <aside
@@ -230,7 +291,11 @@ export function WorkbenchRail({
         aria-label="主导航"
         onClick={(event) => {
           const action = (event.target as Element).closest('a, button')
-          if (navigationOpen && action) {
+          if (
+            navigationOpen &&
+            action &&
+            !action.classList.contains('workbench-rail-group-trigger')
+          ) {
             setNavigationOpen(false)
             navigationToggle.current?.focus()
           }
@@ -261,30 +326,81 @@ export function WorkbenchRail({
             <span>AI 生图</span>
           </StudioNavigationLink>
         )}
+
         {onChangeTask ? (
           <button
             type="button"
-            className={inCommerce ? 'active' : ''}
+            className={commerceParentClass}
             aria-label="电商工具"
             title="电商工具"
-            aria-pressed={inCommerce}
-            onClick={enterCommerce}
+            aria-expanded={showCommerceSubmenu}
+            aria-controls="studio-commerce-submenu"
+            onClick={handleCommerceParentClick}
           >
             <LayoutGrid size={18} aria-hidden="true" />
             <span>电商工具</span>
+            <ChevronDown
+              size={15}
+              className={`workbench-rail-chevron${showCommerceSubmenu ? ' is-open' : ''}`}
+              aria-hidden="true"
+            />
           </button>
         ) : (
-          <StudioNavigationLink
-            href={commerceUrl}
-            className={inCommerce ? 'active' : ''}
+          <button
+            type="button"
+            className={commerceParentClass}
             aria-label="电商工具"
             title="电商工具"
-            aria-current={inCommerce ? 'page' : undefined}
+            aria-expanded={showCommerceSubmenu}
+            aria-controls="studio-commerce-submenu"
+            onClick={() => setCommerceExpanded((open) => !open)}
           >
             <LayoutGrid size={18} aria-hidden="true" />
             <span>电商工具</span>
-          </StudioNavigationLink>
+            <ChevronDown
+              size={15}
+              className={`workbench-rail-chevron${showCommerceSubmenu ? ' is-open' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
         )}
+
+        <div
+          ref={subnavRef}
+          id="studio-commerce-submenu"
+          className="workbench-rail-subnav"
+          data-open={showCommerceSubmenu}
+          aria-hidden={!showCommerceSubmenu}
+        >
+          <div className="workbench-rail-subnav-inner">
+            {commerceSubmenuItems.map((item) => {
+              const isActive = inCommerce && task === item.id && showCommerceSubmenu
+              return onChangeTask ? (
+                <button
+                  key={item.id}
+                  type="button"
+                  tabIndex={showCommerceSubmenu ? 0 : -1}
+                  className={`workbench-rail-subitem${isActive ? ' active' : ''}`}
+                  aria-pressed={inCommerce && task === item.id}
+                  onClick={() => onChangeTask(item.id)}
+                >
+                  <span>{item.label}</span>
+                </button>
+              ) : (
+                <StudioNavigationLink
+                  key={item.id}
+                  href={studioToolUrl('commerce', item.id, project)}
+                  tabIndex={showCommerceSubmenu ? 0 : -1}
+                  className={`workbench-rail-subitem${isActive ? ' active' : ''}`}
+                  aria-current={inCommerce && task === item.id ? 'page' : undefined}
+                >
+                  <span>{item.label}</span>
+                </StudioNavigationLink>
+              )
+            })}
+          </div>
+        </div>
+
         <StudioNavigationLink
           href="/canvas"
           className={section === 'canvas' ? 'active' : ''}
@@ -368,10 +484,7 @@ export function WorkbenchRail({
           <button
             type="button"
             aria-pressed={inCommerce}
-            onClick={() => {
-              setNavigationOpen(false)
-              enterCommerce()
-            }}
+            onClick={enterCommerceFromMobile}
           >
             <LayoutGrid size={19} aria-hidden="true" />
             <span>电商工具</span>

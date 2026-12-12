@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronRight, Columns2 } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import Image from 'next/image'
 import { useState, type CSSProperties } from 'react'
 import { CommerceComparison } from '@/components/commerce-comparison'
@@ -74,47 +74,38 @@ function RecipeExample({ recipeId }: { recipeId: CommerceRecipe['id'] }) {
 
 function ComparisonExample({ task }: { task: keyof typeof commerceComparisonExamples }) {
   const { src, ratio, before, after } = commerceComparisonExamples[task]
-  const [compare, setCompare] = useState(false)
-  const isRetouch = task === 'product-retouch'
-  return (
-    <>
-      <div
-        className={styles.pair}
-        role="group"
-        aria-label={isRetouch ? '精修前后效果' : '参考版式与套用商品对照'}
-      >
-        {[before, after].map(({ alt, label }, index) => (
-          <figure key={label}>
-            <div
-              className={styles.pairFrame}
-              style={{ '--case-image-ratio': ratio } as CSSProperties}
-            >
-              <ExampleFrame src={src} index={index} frames={2} ratio={ratio} alt={alt} contain />
-            </div>
-            <figcaption>{label}</figcaption>
-          </figure>
-        ))}
+  if (task === 'product-retouch') {
+    return (
+      <div className={styles.comparisonStage}>
+        <CommerceComparison
+          src={src}
+          title="产品精修"
+          beforeAlt={before.alt}
+          afterAlt={after.alt}
+          beforeLabel={before.label}
+          afterLabel={after.label}
+          frameRatio={ratio}
+          priority
+          className={styles.comparisonCard}
+          style={{ '--case-image-ratio': ratio } as CSSProperties}
+        />
       </div>
-      {isRetouch && (
-        <div className={styles.compareActions}>
-          <button type="button" className="studio-secondary" onClick={() => setCompare(true)}>
-            <Columns2 size={15} aria-hidden="true" /> 滑动对比
-          </button>
-        </div>
-      )}
-      {compare && (
-        <InfoDialog title="产品精修对比" hideActions onClose={() => setCompare(false)}>
-          <CommerceComparison
-            src={src}
-            title="产品精修"
-            beforeAlt={before.alt}
-            afterAlt={after.alt}
-            beforeLabel={before.label}
-            afterLabel={after.label}
-            frameRatio={ratio}
-          />
-        </InfoDialog>
-      )}
-    </>
+    )
+  }
+
+  return (
+    <div className={styles.pair} role="group" aria-label="参考版式与套用商品对照">
+      {[before, after].map(({ alt, label }, index) => (
+        <figure key={label}>
+          <div
+            className={styles.pairFrame}
+            style={{ '--case-image-ratio': ratio } as CSSProperties}
+          >
+            <ExampleFrame src={src} index={index} frames={2} ratio={ratio} alt={alt} contain />
+          </div>
+          <figcaption>{label}</figcaption>
+        </figure>
+      ))}
+    </div>
   )
 }

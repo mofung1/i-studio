@@ -121,7 +121,30 @@ html[data-theme='dark'] {
   color: var(--favorite-stroke);
 }
 
-/* Theme changes keep controls interactive beneath a brief fade. */
+/* Smooth radial View Transition when switching light/dark theme. */
+::view-transition,
+::view-transition-group(root),
+::view-transition-image-pair(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Fallback fade when View Transitions API is unavailable. */
 .theme-transition-fallback {
   position: fixed;
   z-index: 2147483647;

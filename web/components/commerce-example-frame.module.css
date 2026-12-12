@@ -38,16 +38,19 @@
   top: var(--commerce-example-label-top, 8px);
   left: var(--commerce-example-label-left, 8px);
   padding: var(--commerce-example-label-padding, 3px 6px);
-  border-radius: 5px;
-  background: rgb(20 20 20 / 0.54);
+  border-radius: 999px;
+  background: rgb(17 19 24 / 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: #fff;
   font-size: var(--commerce-example-label-size, 10px);
+  font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .imageLabel[data-side='end'] {
-  right: 8px;
+  right: var(--commerce-example-label-left, 8px);
   left: auto;
 }

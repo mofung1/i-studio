@@ -16,7 +16,6 @@ import {
 import { studioCommerceTask, studioToolUrl } from '@/lib/studio-navigation'
 import { AccountMenu } from './account-menu'
 import { ThemeToggle } from './theme-toggle'
-import { CommerceToolStrip } from './workbench/commerce-tool-strip'
 import { WorkbenchHeader, type WorkbenchHeaderProps } from './workbench/workbench-header'
 import {
   WorkbenchRail,
@@ -151,6 +150,7 @@ export function StudioFrame({ chrome, children }: { chrome: StudioChrome; childr
         </a>
         <WorkbenchRail
           section={section}
+          task={workbench?.task}
           projectId={chrome.projectId}
           onChangeMode={workbench?.onChangeMode}
           onChangeTask={workbench?.onChangeTask}
@@ -163,9 +163,6 @@ export function StudioFrame({ chrome, children }: { chrome: StudioChrome; childr
             <PageHeader {...chrome} />
           )}
         </header>
-        {workbench?.mode === 'commerce' && (
-          <CommerceToolStrip task={workbench.task} onChangeTask={workbench.onChangeTask} />
-        )}
         {children}
       </div>
     </div>

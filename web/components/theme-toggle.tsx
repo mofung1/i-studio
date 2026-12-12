@@ -1,10 +1,19 @@
 'use client'
 
 import { Moon, Sun } from 'lucide-react'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 
 const storageKey = 'istudio-theme'
 const changeEvent = 'istudio-theme-change'
+
+type ViewTransitionLike = {
+  ready: Promise<void>
+  finished: Promise<void>
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike
+}
 
 function getTheme() {
   return document.documentElement.dataset.theme === 'dark'
@@ -65,7 +74,12 @@ export function ThemeToggle() {
   const transitioningRef = useRef(false)
   const label = dark ? '切换至日间模式' : '切换至夜间模式'
 
-  function handleToggle() {
+  function finishTransition() {
+    transitioningRef.current = false
+    setTransitioning(false)
+  }
+
+  function handleToggle(event: MouseEvent<HTMLButtonElement>) {
     if (transitioningRef.current) return
     const next = !getTheme()
     try {
@@ -76,17 +90,49 @@ export function ThemeToggle() {
 
     transitioningRef.current = true
     setTransitioning(true)
-    const reduceMotion = prefersReducedMotion()
 
-    if (reduceMotion) {
+    if (prefersReducedMotion()) {
       applyTheme(next)
-      transitioningRef.current = false
-      setTransitioning(false)
+      finishTransition()
       return
     }
 
-    // Root view-transition snapshots can swallow clicks even with pointer-events disabled.
-    // Keep the page live beneath a short, non-interactive fade instead.
+    const doc = document as ViewTransitionDocument
+    if (typeof doc.startViewTransition === 'function') {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const hasPointer = event.clientX !== 0 || event.clientY !== 0
+      const x = hasPointer ? event.clientX : rect.left + rect.width / 2
+      const y = hasPointer ? event.clientY : rect.top + rect.height / 2
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      )
+
+      const transition = doc.startViewTransition(() => {
+        applyTheme(next)
+      })
+
+      transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`],
+            },
+            {
+              duration: 460,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              pseudoElement: '::view-transition-new(root)',
+            },
+          )
+        })
+        .catch(() => {
+          /* Ignore aborted transitions; theme state is already applied. */
+        })
+
+      transition.finished.finally(finishTransition)
+      return
+    }
+
     const fade = addFallbackFade(next)
     applyTheme(next)
     requestAnimationFrame(() => {
@@ -94,8 +140,7 @@ export function ThemeToggle() {
     })
     window.setTimeout(() => {
       fade.remove()
-      transitioningRef.current = false
-      setTransitioning(false)
+      finishTransition()
     }, 240)
   }
 
