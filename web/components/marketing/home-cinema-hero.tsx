@@ -2,171 +2,139 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUpRight } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 
-import { marketingAssets } from '@/lib/marketing-assets'
+import { useAccount } from '@/components/account-provider'
+import { defaultReturnPath as workbenchUrl } from '@/lib/navigation'
 import { studioToolUrl } from '@/lib/studio-navigation'
 import styles from './home-cinema-hero.module.css'
 
-interface CinemaScene {
-  id: string
-  label: string
-  src: string
-  alt: string
-}
+const loginUrl = `/login?next=${encodeURIComponent(workbenchUrl)}`
 
-const cinemaScenes: readonly CinemaScene[] = [
-  {
-    id: 'space',
-    label: '空间美学',
-    src: marketingAssets.future.src,
-    alt: marketingAssets.future.alt,
-  },
-  {
-    id: 'commerce',
-    label: '商业静物',
-    src: marketingAssets.perfume.src,
-    alt: marketingAssets.perfume.alt,
-  },
-  {
-    id: 'illustration',
-    label: '奇幻插画',
-    src: marketingAssets.city.src,
-    alt: marketingAssets.city.alt,
-  },
-  {
-    id: 'fashion',
-    label: '秀场时装',
-    src: marketingAssets.fashion.src,
-    alt: marketingAssets.fashion.alt,
-  },
-]
+const heroRailLinks = [
+  { label: 'AI 生图', href: '/studio?mode=general' },
+  { label: '商品主图', href: studioToolUrl('commerce', 'product-main') },
+  { label: '产品精修', href: studioToolUrl('commerce', 'product-retouch') },
+  { label: '服装组图', href: studioToolUrl('commerce', 'clothing-set') },
+  { label: '作品画廊', href: '/inspiration' },
+  { label: '图片反推', href: '/tools/image-to-prompt' },
+] as const
 
-const CYCLE_MS = 6500
-
-export function HomeCinemaHero() {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
-  const [reducedMotion, setReducedMotion] = useState(false)
+export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const { account } = useAccount()
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => setReducedMotion(media.matches)
-    sync()
-    media.addEventListener('change', sync)
-    return () => media.removeEventListener('change', sync)
+    const stage = stageRef.current
+    if (!stage) return
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const coarsePointer = window.matchMedia('(pointer: coarse)')
+    if (reducedMotion.matches || coarsePointer.matches) return
+
+    let targetX = 0
+    let targetY = 0
+    let currentX = 0
+    let currentY = 0
+    let rafId = 0
+
+    const tick = () => {
+      currentX += (targetX - currentX) * 0.06
+      currentY += (targetY - currentY) * 0.06
+      stage.style.setProperty('--mx', currentX.toFixed(4))
+      stage.style.setProperty('--my', currentY.toFixed(4))
+
+      if (Math.abs(targetX - currentX) > 0.001 || Math.abs(targetY - currentY) > 0.001) {
+        rafId = window.requestAnimationFrame(tick)
+      } else {
+        rafId = 0
+      }
+    }
+
+    const startTick = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(tick)
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      const rect = stage.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      targetX = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      targetY = ((event.clientY - rect.top) / rect.height) * 2 - 1
+      startTick()
+    }
+
+    const onPointerLeave = () => {
+      targetX = 0
+      targetY = 0
+      startTick()
+    }
+
+    stage.addEventListener('pointermove', onPointerMove, { passive: true })
+    stage.addEventListener('pointerleave', onPointerLeave, { passive: true })
+
+    return () => {
+      stage.removeEventListener('pointermove', onPointerMove)
+      stage.removeEventListener('pointerleave', onPointerLeave)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
   }, [])
 
-  useEffect(() => {
-    if (paused || reducedMotion) return
-    const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % cinemaScenes.length)
-    }, CYCLE_MS)
-    return () => window.clearInterval(timer)
-  }, [paused, reducedMotion])
-
   return (
-    <section className={styles.heroSection} aria-labelledby="hero-title">
-      <div
-        className={`${styles.stage}${paused ? ` ${styles.slidePaused}` : ''}`}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-      >
+    <section className={styles.heroSection} aria-label={`${brandName} 主视觉`}>
+      <div ref={stageRef} className={styles.stage}>
+        {/* Full-bleed architectural daylight conservatory photography */}
         <div className={styles.backdrop} aria-hidden="true">
-          {cinemaScenes.map((scene, index) => {
-            const active = index === activeIndex
-            return (
-              <div
-                key={scene.id}
-                className={`${styles.slide}${active ? ` ${styles.slideActive}` : ''}`}
-              >
-                <div className={styles.slideMedia}>
-                  <Image
-                    src={scene.src}
-                    alt={scene.alt}
-                    fill
-                    priority={index === 0}
-                    sizes="(max-width: 1480px) 100vw, 1440px"
-                    quality={85}
-                    className={styles.slideImage}
-                  />
-                </div>
-              </div>
-            )
-          })}
+          <div className={styles.backdropMotion}>
+            <Image
+              src="/images/marketing/hero/future-conservatory.webp"
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              quality={85}
+              className={styles.backdropImage}
+            />
+          </div>
+          <div className={styles.backdropScrim} />
         </div>
-        <div className={styles.scrim} aria-hidden="true" />
 
-        <div className={styles.content}>
-          <div className={styles.copy}>
-            <h1 id="hero-title" className={styles.headline}>
-              想象，不止于画面。
-            </h1>
-            <p className={styles.subtitle}>
-              专注商品主图、产品精修与商业视觉大片。一键直达电商工作台，或从下方精选灵感中直接复用同款。
-            </p>
+        {/* Centered editorial statement */}
+        <div className={styles.center}>
+          <h1 className={styles.brandTitle}>{brandName}</h1>
+          <p className={styles.tagline}>让灵感即刻涌现</p>
 
-            <div className={styles.ctaRow}>
-              <Link
-                href={studioToolUrl('commerce', 'product-main')}
-                className={styles.ctaPrimary}
-              >
-                <span>进入电商工作台</span>
-                <ArrowUpRight size={17} aria-hidden="true" />
+          <div className={styles.ctaRow}>
+            <Link href="/studio?mode=general" className={styles.ctaPrimary}>
+              免费生成第一张图
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+            {account.authenticated ? (
+              <Link href="/inspiration" className={styles.ctaSecondary}>
+                进入作品画廊
               </Link>
-              <Link href={studioToolUrl('general')} className={styles.ctaSecondary}>
-                <Sparkles size={15} aria-hidden="true" />
-                <span>AI 自由生图</span>
+            ) : (
+              <Link href={loginUrl} className={styles.ctaSecondary}>
+                登录
               </Link>
-            </div>
+            )}
           </div>
         </div>
 
-        <div className={styles.switcherWrap}>
-          <div className={styles.switcherList} role="tablist" aria-label="精选视觉场景切换">
-            {cinemaScenes.map((scene, index) => {
-              const active = index === activeIndex
-              return (
-                <button
-                  key={scene.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`${styles.switcherPill}${active ? ` ${styles.switcherPillActive}` : ''}`}
-                  onClick={() => setActiveIndex(index)}
-                >
-                  <span className={styles.switcherThumb}>
-                    <Image
-                      src={scene.src}
-                      alt={`${scene.label}预览缩略图`}
-                      fill
-                      sizes="32px"
-                      className={styles.switcherThumbImage}
-                    />
-                  </span>
-                  <span>{scene.label}</span>
-                </button>
-              )
-            })}
-          </div>
-          <div className={styles.progressTrack} aria-hidden="true">
-            {cinemaScenes.map((scene, index) => (
-              <span key={scene.id} className={styles.progressSegment}>
-                <span
-                  key={`${scene.id}-${activeIndex}`}
-                  className={`${styles.progressFill}${
-                    index < activeIndex
-                      ? ` ${styles.progressFillDone}`
-                      : index === activeIndex
-                        ? ` ${styles.progressFillActive}${paused ? ` ${styles.progressFillPaused}` : ''}`
-                        : ''
-                  }`}
-                />
-              </span>
+        {/* Whisper-quiet bottom editorial rail */}
+        <div className={styles.bottomBar}>
+          <a href="#home-capabilities" className={styles.scrollCue}>
+            向下探索
+            <ArrowDown size={13} aria-hidden="true" />
+          </a>
+
+          <nav className={styles.railNav} aria-label="核心能力快捷导航">
+            {heroRailLinks.map((item) => (
+              <Link key={item.label} href={item.href} className={styles.railLink}>
+                {item.label}
+              </Link>
             ))}
-          </div>
+          </nav>
         </div>
       </div>
     </section>

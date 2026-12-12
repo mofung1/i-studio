@@ -35,27 +35,48 @@
     outline-offset: 3px;
   }
 
-  /* Floating white rounded topbar matching the workbench shell */
+  /* Fixed topbar: transparent over the full-bleed Hero, frosted floating bar on scroll */
   .marketing-header {
-    position: sticky;
-    top: 0;
+    position: fixed;
+    inset: 0 0 auto;
     z-index: 40;
     padding-top: 12px;
     border-bottom: 0;
-    background: color-mix(in srgb, var(--surface-subtle) 86%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: transparent;
+    transition:
+      background 260ms ease,
+      padding 260ms ease;
   }
 
   .marketing-header-inner {
     justify-content: flex-start;
-    min-height: 62px;
+    min-height: 60px;
     gap: 24px;
     padding: 0 18px 0 20px;
     border: 1px solid var(--border);
     border-radius: 16px;
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     box-shadow: var(--shadow-sm);
+    transition:
+      background 260ms ease,
+      border-color 260ms ease,
+      box-shadow 260ms ease,
+      color 220ms ease;
+  }
+
+  .marketing-header[data-over-hero='true'] {
+    padding-top: 10px;
+    background: transparent;
+  }
+
+  .marketing-header[data-over-hero='true'] .marketing-header-inner {
+    border-color: transparent;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
   }
 
   .marketing-header .brand {
@@ -118,24 +139,7 @@
   }
 
   .marketing-share-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 10px;
-    border-radius: 8px;
-    color: var(--foreground-2);
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
-    transition:
-      background 150ms ease,
-      color 150ms ease;
-  }
-
-  .marketing-share-link:hover {
-    background: var(--surface-2);
-    color: var(--foreground);
+    display: none;
   }
 
   .marketing-login {
@@ -153,7 +157,7 @@
     min-height: 40px;
     gap: 6px;
     padding: 8px 16px;
-    border-radius: 10px;
+    border-radius: 999px;
     font-size: 13px;
     font-weight: 600;
     line-height: 1.4;

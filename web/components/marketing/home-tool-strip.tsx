@@ -62,7 +62,7 @@ const toolShortcuts: readonly ToolShortcut[] = [
 
 export function HomeToolStrip() {
   return (
-    <section className={styles.stripSection} aria-label="电商视觉工具快捷入口">
+    <section id="home-tools" className={styles.stripSection} aria-label="电商视觉工具快捷入口">
       <div className={styles.grid}>
         {toolShortcuts.map((item) => (
           <Link

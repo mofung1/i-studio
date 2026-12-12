@@ -20,6 +20,7 @@ const loginUrl = `/login?next=${encodeURIComponent(workbenchUrl)}`
 
 export function MarketingNavigation() {
   const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const navigation = useRef<HTMLElement>(null)
   const menu = useRef<HTMLButtonElement>(null)
   const pathname = usePathname()
@@ -30,6 +31,16 @@ export function MarketingNavigation() {
   useEffect(() => {
     if (open) navigation.current?.querySelector<HTMLAnchorElement>('a')?.focus()
   }, [open])
+  useEffect(() => {
+    if (!onHomePage) {
+      setScrolled(false)
+      return
+    }
+    const sync = () => setScrolled(window.scrollY > 36)
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    return () => window.removeEventListener('scroll', sync)
+  }, [onHomePage])
 
   function selectTool(event: MouseEvent<HTMLAnchorElement>, target: string) {
     setOpen(false)
@@ -91,7 +102,12 @@ export function MarketingNavigation() {
 
   if (onHomePage) {
     return (
-      <header className="marketing-header" onKeyDown={closeOnEscape} onBlur={closeOnBlur}>
+      <header
+        className="marketing-header"
+        data-over-hero={!scrolled && !open ? 'true' : undefined}
+        onKeyDown={closeOnEscape}
+        onBlur={closeOnBlur}
+      >
         <div className="marketing-container marketing-header-inner">
           <Brand />
           <nav

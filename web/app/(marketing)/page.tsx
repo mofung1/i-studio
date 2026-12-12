@@ -1,7 +1,11 @@
 import { redirect } from 'next/navigation'
 import { HomeCinemaHero } from '@/components/marketing/home-cinema-hero'
-import { HomeInspirationFeed } from '@/components/marketing/home-inspiration-feed'
-import { HomeToolStrip } from '@/components/marketing/home-tool-strip'
+import {
+  HomeCapabilitiesSection,
+  HomeCuratedGallery,
+  HomeFaqAndClosingSection,
+  HomePromptGuideSection,
+} from '@/components/marketing/home-editorial-sections'
 import { homeDescription } from '@/lib/marketing-content'
 import { marketingMetadata, serializeJsonLd, siteStructuredData } from '@/lib/seo'
 import { getSiteBranding } from '@/lib/site-settings-server'
@@ -35,13 +39,15 @@ export default async function HomePage({
         />
       )}
       <main id="marketing-main" className="marketing-home" tabIndex={-1}>
-        <HomeCinemaHero />
-        <HomeToolStrip />
-        <HomeInspirationFeed />
+        <HomeCinemaHero brandName={name} />
+        <HomeCapabilitiesSection brandName={name} />
+        <HomeCuratedGallery />
+        <HomePromptGuideSection />
+        <HomeFaqAndClosingSection brandName={name} />
         <p className="marketing-visual-disclosure marketing-container">
           {name} 面向个人创作者与电商团队，支持 AI
-          文生图、参考图控图、商品主图与模特上身、图片反推及 798+
-          公开提示词灵感库。首页主视觉为 AI 概念示例，灵感库作品保留各自来源署名。
+          文生图、参考图控图、商品主图与模特上身、图片反推及公开提示词灵感库。首页概念展示图为 AI
+          视觉示例，灵感画廊作品保留各自来源署名。
         </p>
       </main>
     </>
