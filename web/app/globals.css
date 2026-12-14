@@ -87,7 +87,7 @@
   margin-inline-start: 12px;
   text-decoration: underline;
 }
-@media (max-width: 767px) {
+@media (max-width: 780px) {
   .dialog-actions[data-dialog-actions] > :is(button, a) {
     min-height: 44px;
   }

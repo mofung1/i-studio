@@ -90,6 +90,21 @@
   --shadow-sm: 0 1px 2px rgba(23, 23, 23, 0.04);
   --shadow-md: 0 10px 24px rgba(23, 23, 23, 0.08);
   --shadow-lg: 0 18px 48px rgba(23, 23, 23, 0.12);
+
+  /* 统一层级令牌（从低到高，避免散落魔法数字） */
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-floating: 40;
+  --z-rail: 50;
+  --z-drawer: 70;
+  --z-popover: 85;
+  --z-modal: 90;
+  --z-lightbox: 100;
+  --z-spotlight: 120;
+  --z-dropdown-portal: 160;
+  --z-skip-link: 200;
+
+  /* 响应式断点约定：小屏 600px / 应用与弹窗移动端 780px（营销页 760px） / 平板 1024px / 宽屏 1280px */
 }
 
 html {
@@ -370,7 +385,7 @@ img {
 
 .top-navigation {
   position: sticky;
-  z-index: 20;
+  z-index: var(--z-sticky);
   top: 0;
   height: 64px;
   display: grid;
@@ -447,7 +462,7 @@ img {
 
 .account-dropdown {
   position: absolute;
-  z-index: 40;
+  z-index: var(--z-floating);
   top: calc(100% + 8px);
   right: 0;
   min-width: 160px;
@@ -1632,7 +1647,7 @@ img {
   position: fixed;
   top: 12px;
   left: 12px;
-  z-index: 200;
+  z-index: var(--z-skip-link);
   transform: translateY(-160%);
   padding: 10px 16px;
   border-radius: 8px;

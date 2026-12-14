@@ -166,7 +166,8 @@
   height: min(60vh, 460px);
   border-radius: 50%;
   pointer-events: none;
-  opacity: 0;
+  opacity: 1;
+  transform: translate(-50%, -50%);
   background: radial-gradient(
     ellipse at center,
     color-mix(in srgb, var(--paper, #ffffff) 84%, transparent) 22%,
@@ -180,7 +181,7 @@
   will-change: transform, opacity;
 }
 
-/* Dead-center monumental brand stack emerging from the exploded core */
+/* Dead-center monumental brand stack — visible on first paint for immediate LCP */
 .center {
   position: relative;
   z-index: 55;
@@ -190,7 +191,7 @@
   text-align: center;
   padding: 0 24px 18px;
   pointer-events: none;
-  opacity: 0;
+  opacity: 1;
   will-change: transform, opacity;
 }
 
@@ -384,7 +385,7 @@
 .zoomBackdrop {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: var(--z-spotlight, 120);
   display: grid;
   place-items: center;
   padding: 24px;

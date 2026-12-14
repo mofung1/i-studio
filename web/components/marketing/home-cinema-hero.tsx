@@ -143,7 +143,8 @@ const fallbackArtworks: readonly PlanetArtwork[] = [
 ] as const
 
 const CARD_COUNT = 26
-const API_PAGE_SIZE = 48 // Grab a generous batch during the calligraphic signature window
+const INITIAL_EAGER_CARDS = 8 // Only front-hemisphere cards load eagerly; remaining cards lazy-load
+const API_PAGE_SIZE = 48 // Single initial page already supplies nearly 2x CARD_COUNT
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const ASPECT_CYCLE = ['3 / 4', '4 / 5', '1 / 1', '5 / 4'] as const
 const SIZE_CYCLE = [1.14, 0.86, 1.0, 0.92, 1.18, 0.82, 1.06] as const
@@ -183,16 +184,16 @@ const ISTUDIO_CALLIGRAPHY_PATH = [
   'C 502 102 522 80 546 80 C 568 80 576 96 566 114 C 556 130 532 134 516 124 C 502 114 508 94 526 84 C 546 74 574 82 598 76',
 ].join(' ')
 
-// Full 3-Beat Signature Choreography Timings (ms):
-// 0 ~ 1800ms   : Luminous pen-tip traces the calligraphic "iStudio" light path (first visit of the day)
-// 1800 ~ 2650ms: Handwritten signature dissolves gracefully
-// 2550 ~ 4000ms: Direct Big Bang explosion of 26 real inspiration cards + slow brand deepening (repeat visits start here)
+// Non-blocking Signature Choreography Timings (ms):
+// Brand wordmark & primary CTA are immediately visible on first paint (zero LCP blocking).
+// 0 ~ 950ms    : Luminous pen-tip traces the calligraphic "iStudio" accent (first visit of the day)
+// 450 ~ 1600ms : Inspiration cards erupt smoothly from behind the brand into orbit
+// 950 ~ 1350ms : Handwritten accent dissolves gracefully
 const INTRO_SEEN_STORAGE_KEY = 'istudio:home-intro-date'
-const TRACE_END_MS = 1800
-const TRACE_FADE_END_MS = 2650 // slow 850ms graceful dissolve of the handwritten signature
-const BANG_START_MS = 2550 // Big Bang & slow brand reveal begin right as the signature finishes fading
-const BRAND_REVEAL_DURATION_MS = 1150 // calm, gradual deepening of the real iStudio wordmark
-const BANG_DURATION_MS = 1450
+const TRACE_END_MS = 950
+const TRACE_FADE_END_MS = 1350
+const BANG_START_MS = 450
+const BANG_DURATION_MS = 1150
 const IMPLODE_DURATION_MS = 480
 const STEADY_YAW_SPEED = 0.11 // calm planetary rotation (~57s per revolution)
 
@@ -352,8 +353,8 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
         if (!hasLiveDataRef.current) {
           hasLiveDataRef.current = true
           poolRef.current = incoming
-          // Pre-decode the first 26 images during the iStudio light trace so the explosion is instant & crisp
-          preloadImages(incoming.slice(0, CARD_COUNT))
+          // Pre-decode only the initial front-hemisphere cards to avoid saturating bandwidth on first load
+          preloadImages(incoming.slice(0, INITIAL_EAGER_CARDS))
           const initialBatch = Array.from(
             { length: CARD_COUNT },
             (_, i) => incoming[i % incoming.length]!,
@@ -377,15 +378,10 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
     [],
   )
 
-  // Launch page 1 (+ page 2 preload) the exact instant the iStudio light trace begins
+  // Fetch page 1 on mount; subsequent pages load lazily during back-swaps or shuffle
   useEffect(() => {
     const controller = new AbortController()
-    void (async () => {
-      const hasMore = await fetchInspirationPage(1, controller.signal)
-      if (hasMore && !controller.signal.aborted) {
-        await fetchInspirationPage(2, controller.signal)
-      }
-    })()
+    void fetchInspirationPage(1, controller.signal)
     return () => controller.abort()
   }, [fetchInspirationPage])
 
@@ -419,6 +415,14 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
     let pausedUntil = 0
     let lastTime = performance.now()
     let rafId = 0
+    let isInView = true
+    let stageWidth = stage.clientWidth || window.innerWidth
+    let stageHeight = stage.clientHeight || window.innerHeight
+
+    const syncStageSize = () => {
+      stageWidth = stage.clientWidth || window.innerWidth
+      stageHeight = stage.clientHeight || window.innerHeight
+    }
 
     // Measure SVG calligraphic path once for crisp 60fps stroke-dashoffset & tip tracking
     const totalPathLen = traceCorePathRef.current?.getTotalLength() ?? 1600
@@ -507,9 +511,8 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
 
     const renderFrame = (dtMs: number, isStatic: boolean) => {
       const dtSec = dtMs / 1000
-      const rect = stage.getBoundingClientRect()
-      const w = rect.width || window.innerWidth
-      const h = rect.height || window.innerHeight
+      const w = stageWidth
+      const h = stageHeight
       const isNarrow = w <= 720
 
       pointerX += (targetPointerX - pointerX) * 0.055
@@ -553,11 +556,10 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
           expansion = 0
         }
       } else if (!isStatic) {
-        // Real wordmark slowly deepens into full presence right as the signature fades out (2550..3700ms)
-        const brandRaw = Math.max(0, Math.min(1, (elapsedMs - BANG_START_MS) / BRAND_REVEAL_DURATION_MS))
-        brandReveal = brandRaw * brandRaw * (3 - 2 * brandRaw)
+        // Keep wordmark & CTAs immediately readable on first paint (zero LCP delay)
+        brandReveal = 1
 
-        // At 2550ms, the 26 live cards explode straight out from behind iStudio into the giant orbiting planet
+        // Cards erupt smoothly from behind iStudio into the orbiting planet
         const bangRaw = Math.max(0, Math.min(1, (elapsedMs - BANG_START_MS) / BANG_DURATION_MS))
         expansion =
           bangRaw <= 0
@@ -569,12 +571,12 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
 
       // Sync centered brand wordmark & frosted blur halo
       if (centerRef.current) {
-        const brandScale = 0.92 + 0.08 * brandReveal
+        const brandScale = 0.96 + 0.04 * brandReveal
         centerRef.current.style.opacity = brandReveal.toFixed(3)
         centerRef.current.style.transform = `scale(${brandScale.toFixed(4)})`
       }
       if (blurHaloRef.current) {
-        const haloScale = 0.5 + 0.5 * brandReveal
+        const haloScale = 0.8 + 0.2 * brandReveal
         blurHaloRef.current.style.opacity = brandReveal.toFixed(3)
         blurHaloRef.current.style.transform = `translate(-50%, -50%) scale(${haloScale.toFixed(4)})`
       }
@@ -729,17 +731,35 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
     }
 
     if (reducedMotion) {
+      syncStageSize()
       renderFrame(0, true)
-      const onResize = () => renderFrame(0, true)
+      const onResize = () => {
+        syncStageSize()
+        renderFrame(0, true)
+      }
       window.addEventListener('resize', onResize, { passive: true })
       return () => window.removeEventListener('resize', onResize)
     }
 
+    const startLoop = () => {
+      if (rafId || document.hidden || !isInView) return
+      lastTime = performance.now()
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    const stopLoop = () => {
+      if (!rafId) return
+      window.cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+
     const tick = (now: number) => {
+      rafId = 0
+      if (document.hidden || !isInView) return
       const dtMs = Math.min(now - lastTime, 48)
       lastTime = now
 
-      if (!document.hidden && now >= pausedUntil) {
+      if (now >= pausedUntil) {
         elapsedMs += dtMs
         renderFrame(dtMs, false)
       }
@@ -747,11 +767,45 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
       rafId = window.requestAnimationFrame(tick)
     }
 
+    syncStageSize()
     renderFrame(0, false)
-    rafId = window.requestAnimationFrame(tick)
+    startLoop()
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            syncStageSize()
+          })
+        : null
+    resizeObserver?.observe(stage)
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visible = entries.some((entry) => entry.isIntersecting)
+              isInView = visible
+              if (visible) {
+                startLoop()
+              } else {
+                stopLoop()
+              }
+            },
+            { threshold: 0.01 },
+          )
+        : null
+    intersectionObserver?.observe(stage)
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop()
+      } else {
+        startLoop()
+      }
+    }
 
     const onPointerMove = (event: PointerEvent) => {
-      if (coarsePointer.matches) return
+      if (coarsePointer.matches || !stageWidth || !stageHeight) return
       const rect = stage.getBoundingClientRect()
       if (!rect.width || !rect.height) return
       targetPointerX = ((event.clientX - rect.left) / rect.width) * 2 - 1
@@ -769,13 +823,19 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
 
     stage.addEventListener('pointermove', onPointerMove, { passive: true })
     stage.addEventListener('pointerleave', onPointerLeave, { passive: true })
+    window.addEventListener('resize', syncStageSize, { passive: true })
+    document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('istudio-theme-change', onThemeChange)
 
     return () => {
+      resizeObserver?.disconnect()
+      intersectionObserver?.disconnect()
       stage.removeEventListener('pointermove', onPointerMove)
       stage.removeEventListener('pointerleave', onPointerLeave)
+      window.removeEventListener('resize', syncStageSize)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('istudio-theme-change', onThemeChange)
-      if (rafId) window.cancelAnimationFrame(rafId)
+      stopLoop()
     }
   }, [fetchInspirationPage])
 
@@ -936,7 +996,8 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
                   <img
                     src={artwork.imageUrl}
                     alt={artwork.title}
-                    loading="eager"
+                    loading={index < INITIAL_EAGER_CARDS ? 'eager' : 'lazy'}
+                    fetchPriority={index < INITIAL_EAGER_CARDS ? 'high' : 'low'}
                     decoding="async"
                     className={styles.planetImg}
                     onError={(event) => {

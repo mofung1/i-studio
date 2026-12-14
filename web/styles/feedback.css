@@ -123,7 +123,7 @@
   max-height: 60vh;
   object-fit: contain;
 }
-@media (max-width: 767px) {
+@media (max-width: 780px) {
   .feedback-images,
   .feedback-attachments {
     gap: 8px;

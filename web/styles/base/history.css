@@ -76,7 +76,7 @@
 
 .history-backdrop {
   position: fixed;
-  z-index: 70;
+  z-index: var(--z-drawer);
   inset: 0;
   background: rgba(17, 17, 17, 0.26);
   opacity: 0;
@@ -92,7 +92,7 @@
 
 .history-drawer {
   position: fixed;
-  z-index: 71;
+  z-index: calc(var(--z-drawer) + 1);
   top: 0;
   right: 0;
   bottom: 0;

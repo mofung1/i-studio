@@ -957,7 +957,7 @@
 .reverse-number-control input:focus-visible {
   outline: 0;
 }
-@media (max-width: 767px) {
+@media (max-width: 780px) {
   .reverse-config-footer {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

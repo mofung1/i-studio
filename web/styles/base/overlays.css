@@ -217,7 +217,7 @@
 /* 重新生成前的二次确认弹窗 */
 .dialog-backdrop {
   position: fixed;
-  z-index: 90;
+  z-index: var(--z-modal);
   inset: 0;
   display: grid;
   place-items: center;

@@ -418,7 +418,7 @@
 
 .select-content {
   --select-scroll-space: 0px;
-  z-index: 10010;
+  z-index: var(--z-dropdown-portal);
   min-width: var(--radix-select-trigger-width);
   max-width: calc(100vw - 24px);
   max-height: var(--radix-select-content-available-height);
@@ -992,7 +992,7 @@
 
 .image-lightbox {
   position: fixed;
-  z-index: 100;
+  z-index: var(--z-lightbox);
   inset: 0;
   display: grid;
   place-items: center;

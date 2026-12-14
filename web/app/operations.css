@@ -142,7 +142,7 @@
   min-width: 0;
 }
 .credit-estimate-popover {
-  z-index: 85;
+  z-index: var(--z-popover);
   width: max-content;
   max-width: min(320px, var(--radix-popover-content-available-width, calc(100vw - 24px)));
   max-height: var(--radix-popover-content-available-height, calc(100dvh - 24px));

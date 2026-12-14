@@ -97,7 +97,7 @@
 .marketing-header {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: var(--z-header);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }

@@ -39,7 +39,7 @@
   .marketing-header {
     position: fixed;
     inset: 0 0 auto;
-    z-index: 40;
+    z-index: var(--z-floating);
     padding-top: 12px;
     border-bottom: 0;
     background: transparent;
