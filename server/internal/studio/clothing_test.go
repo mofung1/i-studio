@@ -362,16 +362,16 @@ func TestClothingAssetOwnershipRolesAndZip(t *testing.T) {
 		}
 	}
 	input := clothingFixture("model", map[string]int{"clothing-model": 2})
-	if err := s.validateInputOwnership("owner", input); err != nil {
+	if err := validateOwnedInput("owner", input, s.userOwnsProject, s.userOwnsAsset); err != nil {
 		t.Fatal(err)
 	}
 	input["sceneAssetId"] = "foreign"
-	if s.validateInputOwnership("owner", input) == nil {
+	if validateOwnedInput("owner", input, s.userOwnsProject, s.userOwnsAsset) == nil {
 		t.Fatal("accepted another user's scene")
 	}
 	input["sceneAssetId"] = "scene"
 	input["modelAssetId"] = "foreign"
-	if s.validateInputOwnership("owner", input) == nil {
+	if validateOwnedInput("owner", input, s.userOwnsProject, s.userOwnsAsset) == nil {
 		t.Fatal("accepted another user's model")
 	}
 	input["modelAssetId"] = "model"

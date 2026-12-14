@@ -33,11 +33,9 @@ func TestReverseCapabilitiesKeepFrontendAndAdminConfigurationSeparate(t *testing
 	if len(data) != 3 || data["available"] != true || data["imageDetail"] != "high" || data["reason"] != "" {
 		t.Fatal("unexpected public capabilities", data)
 	}
-	for _, path := range []string{"/v1/prompt-reverse-settings", "/v1/admin/prompt-reverse-settings"} {
-		for _, method := range []string{http.MethodGet, http.MethodPut} {
-			if w := operationRequest(s, method, path, `{}`, member, router.ServeHTTP); w.Code != http.StatusForbidden {
-				t.Fatalf("frontend session accessed operator settings: %s %s: %d", method, path, w.Code)
-			}
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		if w := operationRequest(s, method, "/v1/admin/prompt-reverse-settings", `{}`, member, router.ServeHTTP); w.Code != http.StatusForbidden {
+			t.Fatalf("frontend session accessed operator settings: %s %s: %d", method, "/v1/admin/prompt-reverse-settings", w.Code)
 		}
 	}
 	if w := operationRequest(s, http.MethodGet, "/v1/admin/prompt-reverse-settings", "", admin, router.ServeHTTP); w.Code != http.StatusOK {

@@ -51,7 +51,6 @@ func NewRouter(s Handlers) *gin.Engine {
 func (s Handlers) registerGenerationRoutes(api *gin.RouterGroup) {
 	generation := api.Group("/generation")
 	generation.GET("/capabilities", gin.WrapF(s.Capabilities))
-	generation.POST("/validate", gin.WrapF(s.Validate))
 	generation.GET("/quote", gin.WrapF(s.GenerationQuote))
 	registerMethods(generation, "/tasks", s.TasksHandler, "GET", "POST")
 	generation.POST("/tasks/batch", gin.WrapF(s.TasksBatch))
@@ -124,25 +123,9 @@ func (s Handlers) registerPromptRoutes(api *gin.RouterGroup) {
 	personal.POST("/prompts/:id/restore", gin.WrapF(s.PersonalPromptByID))
 }
 
-// Legacy settings URLs remain permission checked by their handlers. The admin
-// URLs below point to those same handlers, rather than duplicating persistence.
 func (s Handlers) registerSettingsRoutes(api *gin.RouterGroup) {
-	endpoints := api.Group("/ai-endpoints", s.auditConfiguration("ai-endpoints"))
-	registerMethods(endpoints, "", s.AIEndpoints, "GET", "POST")
-	registerMethods(endpoints, "/:id", s.AIEndpointByID, "PUT", "DELETE")
-	endpoints.POST("/:id/default", gin.WrapF(s.AIEndpointByID))
-	endpoints.POST("/:id/test", gin.WrapF(s.AIEndpointByID))
-	for _, editor := range []struct {
-		path    string
-		handler http.HandlerFunc
-	}{
-		{"prompt-templates", s.PromptTemplates},
-		{"prompt-reverse-settings", s.PromptReverseSettingsHandler},
-		{"site-settings", s.SiteSettingsHandler},
-	} {
-		group := api.Group("/"+editor.path, s.auditConfiguration(editor.path))
-		registerMethods(group, "", editor.handler, "GET", "PUT")
-	}
+	site := api.Group("/site-settings", s.auditConfiguration("site-settings"))
+	registerMethods(site, "", s.SiteSettingsHandler, "GET", "PUT")
 	registerMethods(api, "/site-settings/logo/:filename", s.SiteLogo, "GET", "HEAD")
 	registerMethods(api, "/site-settings/contact/:filename", s.SiteLogo, "GET", "HEAD")
 }

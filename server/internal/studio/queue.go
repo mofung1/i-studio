@@ -409,10 +409,6 @@ func (q *taskQueue) imageClient(input map[string]any) imageProvider {
 	return q.server.provider
 }
 
-func (q *taskQueue) waitForImages(id, remoteID string, client imageProvider) ([]string, error) {
-	return q.waitForImagesContext(context.Background(), id, remoteID, client)
-}
-
 func (q *taskQueue) waitForImagesContext(parent context.Context, id, remoteID string, client imageProvider) ([]string, error) {
 	timeout := generationPollTimeout(runtimeconfig.Env("GENERATION_POLL_TIMEOUT_SECONDS", ""))
 	ctx, cancel := context.WithTimeout(parent, timeout)

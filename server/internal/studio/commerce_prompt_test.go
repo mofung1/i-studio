@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func commerceModuleHint(taskType, key string) string {
+	if taskType == "" {
+		taskType = "product-main"
+	}
+	return generationDefaults["module."+taskType+"."+key]
+}
+
 func TestCommerceCustomPromptKeepsTaskAndReferenceRules(t *testing.T) {
 	input := map[string]any{
 		"mode": "commerce", "taskType": "viral-recreate", "prompt": "用户提供的广告构图", "recreateStrength": "style",

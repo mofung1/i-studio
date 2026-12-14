@@ -167,10 +167,6 @@ func fitThumbnailSize(width, height, edge int) (int, int) {
 	return max(1, width*edge/height), edge
 }
 
-func renderAssetThumbnail(raw []byte) ([]byte, error) {
-	return renderAssetPreview(raw, 480)
-}
-
 func renderAssetPreview(raw []byte, edge int) ([]byte, error) {
 	source, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

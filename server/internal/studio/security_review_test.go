@@ -101,10 +101,10 @@ func TestHealthDoesNotExposeDatabaseErrorsAndFailsReadiness(t *testing.T) {
 }
 
 func TestGenerationRejectsNullAndOversizedJSON(t *testing.T) {
-	s := &Service{}
+	s := &Service{secret: []byte("security-fixture"), provider: &deliveryTestProvider{}}
+	token := s.testToken(domain.User{ID: "member"})
 	for _, body := range []string{"null", `{}`, `{"mode":"general","prompt":"cat"}` + strings.Repeat(" ", 1<<20), `{"mode":"general","prompt":"cat"} {}`} {
-		w := httptest.NewRecorder()
-		s.router().ServeHTTP(w, httptest.NewRequest("POST", "/v1/generation/validate", strings.NewReader(body)))
+		w := operationRequest(s, "POST", "/v1/generation/tasks", body, token, s.router().ServeHTTP)
 		if w.Code != 400 {
 			t.Fatalf("invalid body returned %d", w.Code)
 		}
@@ -151,7 +151,7 @@ func TestAdministratorAndCustomerCredentialsAndSessionsAreIsolated(t *testing.T)
 			t.Fatalf("admin accessed customer resource %s: %d", path, w.Code)
 		}
 	}
-	for _, path := range []string{"/v1/admin/users", "/v1/ai-endpoints", "/v1/prompt-templates"} {
+	for _, path := range []string{"/v1/admin/users", "/v1/admin/ai-endpoints", "/v1/admin/prompt-templates"} {
 		w := operationRequest(s, "GET", path, "", front, s.router().ServeHTTP)
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("customer accessed admin resource %s: %d", path, w.Code)

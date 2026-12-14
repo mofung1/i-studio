@@ -3,14 +3,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { WorkbenchRail } from './workbench/workbench-rail'
-import { CommerceToolStrip } from './workbench/commerce-tool-strip'
 import { AccountMenu } from './account-menu'
 import { WorkbenchHeader } from './workbench/workbench-header'
 import { CreatorPanel } from './workbench/creator-panel'
 import { CreationDraftStatus } from './workbench/creation-draft-status'
 import { CreationStarter } from './workbench/creation-starter'
 import CommercePage from '@/app/commerce/page'
-import LegacyHomePage from '@/app/home/page'
 import PromptsPage from '@/app/prompts/page'
 import { getCommerceRecipeForTask } from '@/lib/commerce-recipe'
 
@@ -132,7 +130,7 @@ it('retains the project in the commerce entry and workbench header', async () =>
   expect(projectLink.textContent).toBe('当前项目')
 })
 
-it('enters commerce from the rail and switches individual tools in the top strip', async () => {
+it('enters commerce from the rail', async () => {
   const changeTask = vi.fn()
   const commerceEntry = () =>
     host.querySelector<HTMLButtonElement>('#studio-navigation button[aria-label="电商工具"]')!
@@ -140,27 +138,12 @@ it('enters commerce from the rail and switches individual tools in the top strip
   await act(async () => commerceEntry().click())
   expect(changeTask).toHaveBeenCalledExactlyOnceWith('product-main')
 
-  await act(async () =>
-    root.render(
-      <>
-        <WorkbenchRail section="commerce" onChangeTask={changeTask} />
-        <CommerceToolStrip task="detail-page" onChangeTask={changeTask} />
-      </>,
-    ),
-  )
+  await act(async () => root.render(<WorkbenchRail section="commerce" onChangeTask={changeTask} />))
   expect(commerceEntry().getAttribute('aria-pressed')).toBe('true')
   expect(commerceEntry().hasAttribute('aria-expanded')).toBe(false)
   expect(host.querySelector('#studio-navigation [aria-label="电商任务"]')).toBeNull()
   await act(async () => commerceEntry().click())
   expect(changeTask).toHaveBeenCalledTimes(1)
-
-  const strip = host.querySelector('[aria-label="选择电商工具"]')!
-  const tools = [...strip.querySelectorAll('button')]
-  expect(tools).toHaveLength(5)
-  expect(strip.querySelector('[aria-pressed="true"] strong')?.textContent).toBe('商品详情')
-  const retouch = tools.find((tool) => tool.querySelector('strong')?.textContent === '产品精修')!
-  await act(async () => retouch.click())
-  expect(changeTask).toHaveBeenLastCalledWith('product-retouch')
 })
 
 it('redirects the retired commerce page to product main with its existing project context', async () => {
@@ -172,10 +155,8 @@ it('redirects the retired commerce page to product main with its existing projec
   ).rejects.toThrow(destination)
   expect(redirect).toHaveBeenLastCalledWith(`${destination}&projectId=Demo+%26+01`)
 })
-it('redirects the retired homepage to the AI image workbench and exposes it first in the rail', async () => {
+it('exposes the AI image workbench first in the rail', async () => {
   const destination = '/studio?mode=general'
-  expect(LegacyHomePage).toThrow(destination)
-  expect(redirect).toHaveBeenLastCalledWith(destination)
 
   await act(async () => root.render(<WorkbenchRail section="general" />))
   const navigation = host.querySelector<HTMLElement>('#studio-navigation')!

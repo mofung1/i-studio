@@ -24,10 +24,6 @@ func (s *Service) userOwnsAsset(userID, assetID string) bool {
 	return s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM assets WHERE id=$1 AND user_id=$2)", assetID, userID).Scan(&exists) == nil && exists
 }
 
-func (s *Service) validateInputOwnership(userID string, input map[string]any) error {
-	return validateOwnedInput(userID, input, s.userOwnsProject, s.userOwnsAsset)
-}
-
 // Reservation already holds account rows. Use its connection for all reads so
 // a bounded SQL pool cannot deadlock while other submissions wait for a slot.
 func validateInputOwnershipTx(tx *sql.Tx, userID string, input map[string]any) error {

@@ -39,19 +39,6 @@ func (s *Service) capabilities(w http.ResponseWriter, r *http.Request) {
 	s.json(w, 200, payload)
 }
 
-func (s *Service) validate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		s.error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "不支持的请求方法")
-		return
-	}
-	var input map[string]any
-	if !decode(r, &input) || hasImageRedoMetadata(input) || validateGenerationInput(input) != nil {
-		s.error(w, 400, "GENERATION_INPUT_INVALID", "生成参数不完整或格式不正确")
-		return
-	}
-	s.json(w, 200, map[string]any{"valid": true, "data": input})
-}
-
 func (s *Service) tasksHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := s.authenticatedUserID(r)
 	if !ok {

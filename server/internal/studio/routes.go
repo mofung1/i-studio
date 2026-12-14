@@ -84,7 +84,6 @@ func (s *Service) router() *gin.Engine {
 		TasksBatch:                   s.tasksBatch,
 		TasksHandler:                 s.tasksHandler,
 		TextComplete:                 s.textComplete,
-		Validate:                     s.validate,
 	})
 }
 

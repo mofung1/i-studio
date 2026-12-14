@@ -411,7 +411,7 @@ func TestAIConnectionTestCallsActualProtocolAndRedactsErrors(t *testing.T) {
 
 func TestAISettingsCORSAllowsWrites(t *testing.T) {
 	t.Setenv("WEB_ORIGINS", "http://127.0.0.1:3100")
-	req := httptest.NewRequest(http.MethodOptions, "/v1/prompt-templates", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/v1/admin/prompt-templates", nil)
 	req.Header.Set("Origin", "http://127.0.0.1:3100")
 	req.Header.Set("Access-Control-Request-Method", "PUT")
 	response := httptest.NewRecorder()

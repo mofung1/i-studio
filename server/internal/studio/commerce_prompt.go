@@ -5,13 +5,6 @@ import (
 	"strings"
 )
 
-func commerceModuleHint(taskType, key string) string {
-	if taskType == "" {
-		taskType = "product-main"
-	}
-	return generationDefaults["module."+taskType+"."+key]
-}
-
 // commercePrimaryRequest 返回用户主描述；没有主描述时可按需退回商品名与需求。
 // 商品主图需要商品名兜底，产品精修则只用用户明确写下的修改目标。
 func commercePrimaryRequest(input map[string]any, withProductFallback bool) string {

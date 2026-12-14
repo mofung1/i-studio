@@ -6,11 +6,6 @@ import (
 	"github.com/istudio/server/internal/idgen"
 )
 
-func (s *Service) claimGeneration(id string) bool {
-	_, _, claimed := s.claimGenerationRun(id)
-	return claimed
-}
-
 func (s *Service) claimGenerationRun(id string) (string, bool, bool) {
 	if s.db == nil {
 		s.mu.Lock()

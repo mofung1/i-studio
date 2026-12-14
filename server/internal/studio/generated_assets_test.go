@@ -16,10 +16,18 @@ func TestGeneratedImageStorageKeyUsesDateFolder(t *testing.T) {
 
 func TestPersistedGeneratedAssetsUseDatedImageDirectory(t *testing.T) {
 	s, job, source := deliveryFixture(t, 1)
+	run := claimDeliveryRun(t, s, job.ID)
+	if _, _, err := run.begin(t.Context(), 0, "asset-date-key", ""); err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := run.keepSource(t.Context(), 0, "provider-1", source)
+	if err != nil {
+		t.Fatal(err)
+	}
 	before := time.Now().In(generationStorageLocation).Format("20060102")
-	paths, err := s.persistGeneratedImages(job.ID, []string{source})
-	if err != nil || len(paths) != 1 {
-		t.Fatal(paths, err)
+	assetPath, err := run.save(t.Context(), 0, encrypted)
+	if err != nil || assetPath == "" {
+		t.Fatal(assetPath, err)
 	}
 	after := time.Now().In(generationStorageLocation).Format("20060102")
 	var key string
@@ -29,7 +37,7 @@ func TestPersistedGeneratedAssetsUseDatedImageDirectory(t *testing.T) {
 	if path.Dir(key) != path.Join("image", before) && path.Dir(key) != path.Join("image", after) {
 		t.Fatal("unexpected generated storage location", key)
 	}
-	response := libraryHTTP(t, s, "GET", paths[0], "member", "")
+	response := libraryHTTP(t, s, "GET", assetPath, "member", "")
 	want, _, err := readGeneratedImage(generatedImageClient, source)
 	if err != nil || response.Code != 200 || !bytes.Equal(response.Body.Bytes(), want) {
 		t.Fatal("generated asset unavailable", response.Code, err)

@@ -3,9 +3,7 @@ package studio
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
 	"image"
 	"io"
@@ -14,7 +12,6 @@ import (
 	"time"
 
 	"github.com/istudio/server/internal/domain"
-	"github.com/istudio/server/internal/idgen"
 )
 
 var generatedImageClient = newPublicImageClient()
@@ -46,47 +43,6 @@ func generationReferencePreview(ctx context.Context, raw []byte, role string) (m
 		return nil, err
 	}
 	return map[string]string{"role": role, "mime": "image/jpeg", "data": base64.StdEncoding.EncodeToString(preview)}, nil
-}
-
-func (s *Service) persistGeneratedImages(taskID string, urls []string) ([]string, error) {
-	if s.db == nil {
-		return urls, nil
-	}
-	paths := make([]string, 0, len(urls))
-	var userID string
-	var projectID *string
-	if err := s.db.QueryRow("SELECT user_id, project_id FROM generation_tasks WHERE id=$1", taskID).Scan(&userID, &projectID); err != nil {
-		return paths, err
-	}
-	client := generatedImageClient
-	generationDate := time.Now().In(generationStorageLocation)
-	for index, url := range urls {
-		data, mime, err := readGeneratedImage(client, url)
-		if err != nil {
-			return paths, fmt.Errorf("download generated image %d failed: %w", index+1, err)
-		}
-		ext := extensionForMime(mime)
-		if ext == "" {
-			return paths, fmt.Errorf("unsupported generated image type %q", mime)
-		}
-		assetID := idgen.New()
-		key := s.newStorageKey(generatedImageStorageKey(generationDate, idgen.New(), ext))
-		if err := s.storage.Save(key, bytes.NewReader(data)); err != nil {
-			return paths, err
-		}
-		width, height := 0, 0
-		if config, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
-			width, height = config.Width, config.Height
-		}
-		hash := sha256.Sum256(data)
-		filename := fmt.Sprintf("generated-%s-%02d%s", taskID[:8], index+1, ext)
-		if _, err := s.db.Exec("INSERT INTO assets (id,user_id,project_id,task_id,filename,storage_key,mime,size_bytes,width,height,hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", assetID, userID, projectID, taskID, filename, key, mime, len(data), width, height, hex.EncodeToString(hash[:])); err != nil {
-			_ = s.storage.Delete(key)
-			return paths, err
-		}
-		paths = append(paths, "/v1/assets/"+assetID+"/content")
-	}
-	return paths, nil
 }
 
 func readGeneratedImage(client *http.Client, source string) ([]byte, string, error) {

@@ -123,23 +123,21 @@ func TestAdminInspirationSupportsOneHundredAndClampsDeletedPages(t *testing.T) {
 	}
 }
 
-func TestAdministratorChangesAuditLegacyAndAdminRoutesWithoutSecrets(t *testing.T) {
+func TestAdministratorChangesAuditAdminRoutesWithoutSecrets(t *testing.T) {
 	s, _, _ := operationTestServer(t)
 	if err := s.ai.migrateLegacy(); err != nil {
 		t.Fatal(err)
 	}
 	token := s.testAdminToken(domain.User{ID: "operator"})
 	router := s.router()
-	for _, prefix := range []string{"/v1/", "/v1/admin/"} {
-		for _, action := range []struct{ method, path, body string }{
-			{"POST", "inspiration/categories", fmt.Sprintf(`{"name":%q}`, prefix)},
-			{"PUT", "prompt-reverse-settings", `{"timeoutSeconds":180,"imageDetail":"auto","retentionHours":24}`},
-			{"PUT", "prompt-templates", `{"key":"rewrite","content":"private-system-template","enabled":true}`},
-		} {
-			w := operationRequest(s, action.method, prefix+action.path, action.body, token, router.ServeHTTP)
-			if w.Code < 200 || w.Code >= 300 {
-				t.Fatalf("%s %s: %d %s", action.method, action.path, w.Code, w.Body.String())
-			}
+	for _, action := range []struct{ method, path, body string }{
+		{"POST", "/v1/admin/inspiration/categories", `{"name":"admin"}`},
+		{"PUT", "/v1/admin/prompt-reverse-settings", `{"timeoutSeconds":180,"imageDetail":"auto","retentionHours":24}`},
+		{"PUT", "/v1/admin/prompt-templates", `{"key":"rewrite","content":"private-system-template","enabled":true}`},
+	} {
+		w := operationRequest(s, action.method, action.path, action.body, token, router.ServeHTTP)
+		if w.Code < 200 || w.Code >= 300 {
+			t.Fatalf("%s %s: %d %s", action.method, action.path, w.Code, w.Body.String())
 		}
 	}
 	// API keys are accepted by the editor, but never copied into audit details.
@@ -149,11 +147,11 @@ func TestAdministratorChangesAuditLegacyAndAdminRoutesWithoutSecrets(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := operationRequest(s, "POST", "/v1/ai-endpoints", string(encoded), token, router.ServeHTTP)
+	w := operationRequest(s, "POST", "/v1/admin/ai-endpoints", string(encoded), token, router.ServeHTTP)
 	if w.Code != 201 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	w = operationRequest(s, "PUT", "/v1/prompt-templates", `{"key":"rewrite","content":"","enabled":true}`, token, router.ServeHTTP)
+	w = operationRequest(s, "PUT", "/v1/admin/prompt-templates", `{"key":"rewrite","content":"","enabled":true}`, token, router.ServeHTTP)
 	if w.Code != 400 {
 		t.Fatal("invalid update accepted", w.Code)
 	}
@@ -162,7 +160,7 @@ func TestAdministratorChangesAuditLegacyAndAdminRoutesWithoutSecrets(t *testing.
 	if err = json.Unmarshal(w.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
-	if page.Total != 7 {
+	if page.Total != 4 {
 		t.Fatalf("missing or duplicate successful edits: %d %s", page.Total, w.Body.String())
 	}
 	if strings.Contains(w.Body.String(), "private-system-template") || strings.Contains(w.Body.String(), "private-provider-key") {

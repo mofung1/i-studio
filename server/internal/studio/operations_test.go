@@ -255,7 +255,7 @@ func TestFailureRefundAndPriceSnapshot(t *testing.T) {
 	if a != 10000 || h != 0 {
 		t.Fatal("failed task not refunded", a, h)
 	}
-	if s.claimGeneration(job.ID) {
+	if _, _, claimed := s.claimGenerationRun(job.ID); claimed {
 		t.Fatal("completed task reclaimed")
 	}
 }
