@@ -39,24 +39,16 @@
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-.info-dialog-backdrop .confirm-dialog.info-dialog-with-footer,
-.admin-shell .admin-editor-dialog.admin-editor-with-footer {
+.info-dialog-backdrop .confirm-dialog.info-dialog-with-footer {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .info-dialog-with-footer > .confirm-dialog-head,
-.admin-editor-with-footer > [data-slot='dialog-header'],
 .info-dialog-with-footer > [data-dialog-actions] {
   flex: 0 0 auto;
 }
-.admin-editor-with-footer > [data-slot='dialog-footer'] {
-  flex: 0 0 auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.info-dialog-with-footer > .dialog-scroll-body,
-.admin-editor-with-footer > .dialog-scroll-body {
+.info-dialog-with-footer > .dialog-scroll-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -125,14 +117,10 @@
   font-size: 14px;
   font-weight: 500;
 }
-.submission-library,
-.submission-admin {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
 .submission-library {
+  display: grid;
   gap: var(--layout-gap);
+  min-width: 0;
 }
 .submission-toolbar,
 .submission-actions,
@@ -307,14 +295,6 @@
 .submission-history details[open] > :not(summary) {
   margin-top: 12px;
 }
-.submission-admin .ops-table-wrap {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.submission-admin .ops-table {
-  min-width: 720px;
-  width: 100%;
-}
 .submission-review-fields {
   border: 0;
   padding: 0;
@@ -391,67 +371,3 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Admin palettes are scoped: the creation workspace keeps its existing tokens. */
-.admin-shell,
-.admin-auth {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: var(--background);
-  --card-foreground: var(--foreground);
-  --popover: var(--background);
-  --popover-foreground: var(--foreground);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: var(--primary);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.96 0 0);
-  --accent-foreground: var(--primary);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: var(--border);
-  --ring: oklch(0.708 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.94 0 0);
-  --sidebar-accent-foreground: var(--primary);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-  --surface: var(--background);
-  --surface-subtle: var(--secondary);
-  --foreground-2: oklch(0.35 0 0);
-  --foreground-3: var(--muted-foreground);
-  color: var(--foreground);
-  background: var(--background);
-}
-html[data-theme='dark'] :is(.admin-shell, .admin-auth) {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: var(--foreground);
-  --muted: oklch(0.22 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: var(--foreground);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --sidebar: oklch(0.18 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --foreground-2: oklch(0.84 0 0);
-}
-
-@layer base {
-  :is(.admin-shell, .admin-auth) *,
-  :is(.admin-shell, .admin-auth) ::before,
-  :is(.admin-shell, .admin-auth) ::after {
-    border-color: var(--border);
-    outline-color: var(--ring);
-  }
-}

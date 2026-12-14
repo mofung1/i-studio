@@ -119,7 +119,7 @@
   border-color: var(--primary);
 }
 .studio-primary:hover {
-  background: #333;
+  background: var(--primary-hover);
 }
 .studio-secondary,
 .studio-new {
@@ -182,9 +182,18 @@
   font-weight: 600;
 }
 .studio-rail-footer {
+  display: grid;
+  gap: 4px;
   margin-top: auto;
   padding: 18px 0 0;
   border-top: 0;
+}
+.studio-rail-footer > button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
 .studio-rail-footer > :is(a, button) {
   display: flex;
@@ -328,7 +337,7 @@
   min-height: 116px;
   padding: 18px 10px;
   background: var(--surface-2);
-  border: 1px dashed #cfd3da;
+  border: 1px dashed var(--line-strong);
   border-radius: 5px;
   box-shadow: none;
 }
@@ -579,8 +588,8 @@
   display: grid;
   place-items: center;
   margin-top: 30px;
-  color: #c3c7cf;
-  border: 1px dashed #d8dce3;
+  color: var(--foreground-3);
+  border: 1px dashed var(--border);
   border-radius: 6px;
 }
 .result-hero {
@@ -1550,12 +1559,12 @@
   width: min(100%, 1180px);
   margin: 0 auto;
   padding: 18px 20px 14px;
-  border: 1px solid #e7e9ed;
+  border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
 }
 .mode-general .composer-surface:focus-within {
-  border-color: #a4a9b3;
+  border-color: var(--line-strong);
 }
 .mode-general .reference-disclosure {
   font-size: var(--text-small);
@@ -1894,7 +1903,7 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 10px;
   padding: 10px;
-  border: 1px solid #e2e5eb;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
 }
@@ -1907,15 +1916,15 @@
 }
 .reference-uploader .uploaded-thumb {
   box-shadow: none;
-  border: 1px solid #e2e5eb;
+  border: 1px solid var(--border);
 }
 .reference-uploader .uploaded-thumb:hover {
-  border-color: #9da5b1;
+  border-color: var(--line-strong);
 }
 .reference-uploader .add-thumb {
   align-items: center;
   justify-content: center;
-  border: 1px dashed #b9c0ca;
+  border: 1px dashed var(--line-strong);
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
@@ -1923,7 +1932,7 @@
 .reference-uploader .add-thumb:hover {
   border-color: var(--foreground);
   color: var(--foreground);
-  background: #f5f6f8;
+  background: var(--surface-subtle);
 }
 .reference-uploader .add-thumb-icon {
   width: 28px;

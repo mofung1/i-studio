@@ -609,9 +609,17 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
   margin: 0;
 }
 
+.workbench-shell .result-body:has(.creation-starter-general) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 .workbench-shell .result-empty:has(.creation-starter-general) {
+  flex: 1 0 auto;
+  height: auto;
   min-height: 100%;
-  padding: clamp(20px, 3vw, 32px) clamp(16px, 3vw, 28px);
+  padding: clamp(16px, 2.2dvh, 28px) clamp(16px, 2.8vw, 28px);
   border-radius: 14px;
   background-color: var(--surface-subtle);
   background-image: radial-gradient(
@@ -624,8 +632,8 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
 }
 
 .workbench-shell .creation-starter-general {
-  width: min(760px, 100%);
-  gap: 22px;
+  width: min(720px, 100%);
+  gap: clamp(14px, 2dvh, 20px);
 }
 
 .workbench-shell .creation-preview-empty {
@@ -661,7 +669,7 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
 }
 
 .workbench-shell .creation-example-suggestions h3 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 13px;
   font-weight: 650;
   color: var(--foreground-2);
@@ -670,7 +678,7 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
 .workbench-shell .creation-example-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
   margin-top: 0;
 }
 
@@ -708,7 +716,7 @@ html[data-theme='dark'] .workbench-rail .workbench-rail-indicator {
 .workbench-shell .creation-example-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--surface-2);
 }

@@ -378,7 +378,7 @@ img {
   align-items: center;
   gap: 38px;
   padding: 0 28px;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
 }
 
 .brand {
@@ -574,7 +574,7 @@ img {
 }
 .settings-tabs button:hover:not([aria-selected='true']) {
   color: var(--foreground);
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--control-hover);
 }
 .settings-tabs button[aria-selected='true'] {
   color: var(--foreground);
@@ -1014,8 +1014,8 @@ img {
   justify-content: center;
   gap: 8px;
   padding: 12px 0 10px;
-  color: #666666;
-  background: #ffffff;
+  color: var(--foreground-3);
+  background: var(--surface);
   border: 1px solid transparent;
   border-radius: 12px;
   font-size: 13px;
@@ -1026,12 +1026,12 @@ img {
 }
 
 .ratio-item:hover {
-  background: #f7f7f7;
+  background: var(--surface-subtle);
 }
 
 .ratio-item.is-active {
-  color: #000000;
-  background: #f0f0f0;
+  color: var(--foreground);
+  background: var(--primary-soft);
   font-weight: 600;
 }
 
@@ -1046,7 +1046,7 @@ img {
   display: flex;
   gap: 6px;
   padding: 4px;
-  background: #f2f2f2;
+  background: var(--surface-2);
   border-radius: 12px;
 }
 
@@ -1055,7 +1055,7 @@ img {
   height: 36px;
   display: grid;
   place-items: center;
-  color: #666666;
+  color: var(--foreground-3);
   background: transparent;
   border: 0;
   border-radius: 9px;
@@ -1067,14 +1067,14 @@ img {
 }
 
 .seg-item:hover {
-  color: #1a1a1a;
+  color: var(--foreground);
 }
 
 .seg-item.is-active {
-  color: #000000;
-  background: #ffffff;
+  color: var(--foreground);
+  background: var(--surface);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 /* 参数面板 */

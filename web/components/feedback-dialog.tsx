@@ -1,5 +1,6 @@
 'use client'
 
+import '@/styles/feedback.css'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, X } from 'lucide-react'
 import { useAccount } from './account-provider'

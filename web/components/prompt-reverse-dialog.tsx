@@ -1,5 +1,6 @@
 'use client'
 
+import '@/app/prompt-reverse.css'
 import { DialogActions } from '@/components/dialog-actions'
 import { SavePersonalPrompt } from './save-personal-prompt'
 

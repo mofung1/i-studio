@@ -86,54 +86,6 @@
   padding: 32px 0;
   text-align: center;
 }
-.studio-rail-footer {
-  display: grid;
-  gap: 4px;
-}
-.studio-rail-footer > button {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.marketing-feedback {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.marketing-feedback:hover {
-  text-decoration: underline;
-}
-.admin-shell .feedback-toolbar {
-  margin: 0 0 var(--admin-section-gap);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 156px auto auto;
-  align-items: center;
-  gap: 8px;
-}
-.admin-shell .feedback-toolbar > * {
-  min-width: 0;
-}
-.admin-shell .feedback-toolbar > button {
-  white-space: nowrap;
-}
-.admin-shell .admin-feedback-excerpt {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  margin: 0;
-}
 .feedback-meta {
   display: grid;
   gap: 12px;
@@ -172,18 +124,6 @@
   object-fit: contain;
 }
 @media (max-width: 767px) {
-  .admin-shell .feedback-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  .admin-shell .feedback-toolbar > input {
-    grid-column: 1 / -1;
-  }
-  .admin-shell .feedback-toolbar > :is(input, button) {
-    min-height: 44px;
-  }
-  .admin-shell .feedback-toolbar > .select-trigger {
-    width: 100%;
-  }
   .feedback-images,
   .feedback-attachments {
     gap: 8px;

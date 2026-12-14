@@ -637,6 +637,23 @@
   text-underline-offset: 4px;
 }
 
+.marketing-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.marketing-feedback:hover {
+  text-decoration: underline;
+}
+
 .marketing-footer-bottom {
   display: flex;
   justify-content: space-between;

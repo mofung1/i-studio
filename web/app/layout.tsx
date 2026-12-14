@@ -13,11 +13,7 @@ import { StudioRouteFrame } from '@/components/studio-frame'
 import './operations.css'
 import './globals.css'
 import './studio.css'
-import './prompt-reverse.css'
 import './library.css'
-import './canvas.css'
-import '../styles/marketing.css'
-import '../styles/feedback.css'
 
 const themeScript = `(function(){var theme;try{theme=localStorage.getItem('istudio-theme')}catch(e){}document.documentElement.setAttribute('data-theme',theme==='dark'||(theme!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')})();`
 
