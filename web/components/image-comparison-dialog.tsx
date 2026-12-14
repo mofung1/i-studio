@@ -39,6 +39,7 @@ import {
   type ComparisonImage,
   type ComparisonPan,
 } from '@/lib/image-comparison'
+import '@/styles/library/comparison.css'
 
 export function ImageComparisonDialog({
   candidates,
@@ -250,6 +251,7 @@ export function ImageComparisonDialog({
   return createPortal(
     <div
       className="dialog-backdrop comparison-backdrop"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -325,6 +327,7 @@ export function ImageComparisonDialog({
                 />
               </label>
               <button
+                type="button"
                 className="library-command"
                 aria-label="交换两张图片"
                 title="交换 A / B"
@@ -336,7 +339,7 @@ export function ImageComparisonDialog({
                   reset()
                 }}
               >
-                <ArrowLeftRight size={17} />
+                <ArrowLeftRight size={17} aria-hidden="true" />
               </button>
               <label>
                 <span>图片 B</span>
@@ -350,38 +353,40 @@ export function ImageComparisonDialog({
             <div className="comparison-toolbar" role="toolbar" aria-label="同步查看控制">
               <span className="comparison-sync">同步缩放与平移</span>
               <button
+                type="button"
                 className="library-command"
                 aria-label="缩小对比图片"
                 disabled={zoom <= 1}
                 onClick={() => changeZoom(-1)}
               >
-                <ZoomOut size={16} />
+                <ZoomOut size={16} aria-hidden="true" />
               </button>
               <output aria-label="对比缩放倍率">× {zoom.toFixed(2)}</output>
               <button
+                type="button"
                 className="library-command"
                 aria-label="放大对比图片"
                 disabled={zoom >= 8}
                 onClick={() => changeZoom(1)}
               >
-                <ZoomIn size={16} />
+                <ZoomIn size={16} aria-hidden="true" />
               </button>
-              <button className="library-command" aria-label="适应对比视图" onClick={reset}>
-                <Maximize size={16} />
+              <button type="button" className="library-command" aria-label="适应对比视图" onClick={reset}>
+                <Maximize size={16} aria-hidden="true" />
                 适应
               </button>
               <div className="comparison-pan-buttons" role="group" aria-label="平移对比图片">
-                <button aria-label="向左平移" disabled={zoom <= 1} onClick={() => nudge(-0.1, 0)}>
-                  <ArrowLeft size={14} />
+                <button type="button" aria-label="向左平移" disabled={zoom <= 1} onClick={() => nudge(-0.1, 0)}>
+                  <ArrowLeft size={14} aria-hidden="true" />
                 </button>
-                <button aria-label="向上平移" disabled={zoom <= 1} onClick={() => nudge(0, -0.1)}>
-                  <ArrowUp size={14} />
+                <button type="button" aria-label="向上平移" disabled={zoom <= 1} onClick={() => nudge(0, -0.1)}>
+                  <ArrowUp size={14} aria-hidden="true" />
                 </button>
-                <button aria-label="向下平移" disabled={zoom <= 1} onClick={() => nudge(0, 0.1)}>
-                  <ArrowDown size={14} />
+                <button type="button" aria-label="向下平移" disabled={zoom <= 1} onClick={() => nudge(0, 0.1)}>
+                  <ArrowDown size={14} aria-hidden="true" />
                 </button>
-                <button aria-label="向右平移" disabled={zoom <= 1} onClick={() => nudge(0.1, 0)}>
-                  <ArrowRight size={14} />
+                <button type="button" aria-label="向右平移" disabled={zoom <= 1} onClick={() => nudge(0.1, 0)}>
+                  <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -534,14 +539,14 @@ function ComparisonImages({
         <>
           <span>部分图片无法读取，请重新加载或选择其他图片。</span>
           {failedA && (
-            <button className="library-command" onClick={() => retryImage('a')}>
-              <RefreshCw size={15} />
+            <button type="button" className="library-command" onClick={() => retryImage('a')}>
+              <RefreshCw size={15} aria-hidden="true" />
               重试图片 A
             </button>
           )}
           {failedB && (
-            <button className="library-command" onClick={() => retryImage('b')}>
-              <RefreshCw size={15} />
+            <button type="button" className="library-command" onClick={() => retryImage('b')}>
+              <RefreshCw size={15} aria-hidden="true" />
               重试图片 B
             </button>
           )}

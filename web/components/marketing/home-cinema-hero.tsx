@@ -1,264 +1,41 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, Check, Copy, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAccount } from '@/components/account-provider'
-import { SavePersonalPrompt } from '@/components/save-personal-prompt'
-import type { InspirationPrompt } from '@/components/workbench/use-inspiration-prompts'
 import { apiBaseUrl } from '@/lib/api'
-import { copyText } from '@/lib/clipboard'
-import { inspirationWorkbenchUrl } from '@/lib/inspiration-handoff'
-import { defaultReturnPath as workbenchUrl } from '@/lib/navigation'
-import { studioToolUrl } from '@/lib/studio-navigation'
+import {
+  API_PAGE_SIZE,
+  CARD_COUNT,
+  fallbackArtworks,
+  heroDockLinks,
+  INITIAL_EAGER_CARDS,
+  ISTUDIO_CALLIGRAPHY_PATH,
+  lerp,
+  loginUrl,
+  preloadImages,
+  shouldSkipIntroToday,
+  sphereNodes,
+  toPlanetArtwork,
+  type InspirationListResponse,
+  type PlanetArtwork,
+} from './home-cinema-hero-data'
+import { HomeCinemaZoomModal } from './home-cinema-zoom-modal'
 import styles from './home-cinema-hero.module.css'
-
-const loginUrl = `/login?next=${encodeURIComponent(workbenchUrl)}`
-
-const heroDockLinks = [
-  { label: 'AI 生图', href: '/studio?mode=general' },
-  { label: '商品主图', href: studioToolUrl('commerce', 'product-main') },
-  { label: '产品精修', href: studioToolUrl('commerce', 'product-retouch') },
-  { label: '服装组图', href: studioToolUrl('commerce', 'clothing-set') },
-  { label: '作品画廊', href: '/inspiration' },
-  { label: '图片反推', href: '/tools/image-to-prompt' },
-] as const
-
-interface PlanetArtwork {
-  id: string
-  title: string
-  category: string
-  source: string
-  imageUrl: string
-  prompt: string
-  href: string
-  instructions?: string
-  requiresReference?: boolean
-}
-
-interface InspirationListResponse {
-  prompts?: InspirationPrompt[]
-  page?: number
-  pageSize?: number
-  total?: number
-}
-
-interface SphereNode {
-  id: string
-  ux: number
-  uy: number
-  uz: number
-  sizeScale: number
-  aspect: string
-  phase: number
-  hideOnMobile: boolean
-}
-
-/**
- * Fallback curated artworks used only if /v1/inspiration/prompts fails or returns empty.
- */
-const fallbackArtworks: readonly PlanetArtwork[] = [
-  {
-    id: 'fallback-amber-perfume',
-    title: '琥珀折射香水',
-    category: '商品主图',
-    source: '首页精选',
-    imageUrl: '/images/marketing/ecommerce/amber-perfume.webp',
-    prompt: '棱面玻璃琥珀香水瓶置于粗粝洞石台面，午后侧逆阳光穿过瓶身在石墙上投下璀璨金色焦散光斑，建筑感静物大片。',
-    href: studioToolUrl('commerce', 'product-main'),
-  },
-  {
-    id: 'fallback-skincare-olive',
-    title: '橄榄绿磨砂面霜',
-    category: '产品精修',
-    source: '首页精选',
-    imageUrl: '/images/marketing/commerce-2026-10-22/skincare-scene.webp',
-    prompt: '深橄榄绿哑光瓶盖与磨砂玻璃面霜罐陈列在暖色洞石台面，背景有柔和橄榄枝叶与斜射窗光阴影，高级护肤商业摄影。',
-    href: studioToolUrl('commerce', 'product-retouch'),
-  },
-  {
-    id: 'fallback-conservatory',
-    title: '未来玻璃温室',
-    category: '建筑空间',
-    source: '首页精选',
-    imageUrl: '/images/marketing/hero/future-conservatory.webp',
-    prompt: '圆形穹顶玻璃温室中庭，百年橄榄树被柔和天光勾勒出金色叶缘，平静浅水池倒映建筑拱门与云影，极简超写实空间美学。',
-    href: '/studio?mode=general',
-  },
-  {
-    id: 'fallback-editorial-fashion',
-    title: '质感西装肖像',
-    category: '人像时尚',
-    source: '首页精选',
-    imageUrl: '/images/marketing/hero/editorial-fashion.webp',
-    prompt: '深海蓝精纺西装与米白衬衫穿搭，自然柔和的建筑侧窗光勾勒发丝与面部立体质感，高级杂志封面级时尚人像。',
-    href: studioToolUrl('commerce', 'clothing-set'),
-  },
-  {
-    id: 'fallback-leather-bag',
-    title: '雾蓝真皮手袋',
-    category: '商品主图',
-    source: '首页精选',
-    imageUrl: '/images/marketing/ecommerce/leather-accessory.webp',
-    prompt: '雾霾蓝粒面牛皮方扣手袋置于洞石基座，自然光影与树叶斑驳投影落在灰蓝石墙上，凸显细腻皮质走线与金属扣光泽。',
-    href: studioToolUrl('commerce', 'product-main'),
-  },
-  {
-    id: 'fallback-sculptural-light',
-    title: '雕塑感金属台灯',
-    category: '室内静物',
-    source: '首页精选',
-    imageUrl: '/images/marketing/ecommerce/sculptural-light.webp',
-    prompt: '奶白弧面灯罩与拉丝不锈钢底座台灯置于洞石圆桌，旁侧亚麻窗帘透出柔和日光，温暖宁静的现代主义家居静物摄影。',
-    href: '/studio?mode=general',
-  },
-  {
-    id: 'fallback-coffee-ritual',
-    title: '晨光手冲咖啡',
-    category: '生活静物',
-    source: '首页精选',
-    imageUrl: '/images/marketing/ecommerce/coffee-ritual.webp',
-    prompt: '哑光黑咖啡豆自立袋与粗陶咖啡杯陈列于深色胡桃木桌，暖阳斜照在肌理灰泥墙面，散发静谧克制的精品咖啡品牌质感。',
-    href: studioToolUrl('commerce', 'product-main'),
-  },
-  {
-    id: 'fallback-chromatic-fashion',
-    title: '红墙建筑穿搭',
-    category: '服装组图',
-    source: '首页精选',
-    imageUrl: '/images/marketing/tool-showcase/chromatic-fashion.webp',
-    prompt: '克莱因蓝廓形西装行走在赤陶红极简几何建筑庭院，晴朗蓝天与锐利日光建筑投影形成强烈视觉张力，高端时装大片。',
-    href: studioToolUrl('commerce', 'clothing-set'),
-  },
-  {
-    id: 'fallback-chromatic-product',
-    title: '钴蓝镜面香水',
-    category: '产品精修',
-    source: '首页精选',
-    imageUrl: '/images/marketing/tool-showcase/chromatic-product.webp',
-    prompt: '深钴蓝厚底方瓶香水置于暖橙几何台座，镜面球形金属盖映出蓝天建筑倒影，玻璃折射清澈通透的高饱和视觉大片。',
-    href: studioToolUrl('commerce', 'product-retouch'),
-  },
-] as const
-
-const CARD_COUNT = 26
-const INITIAL_EAGER_CARDS = 8 // Only front-hemisphere cards load eagerly; remaining cards lazy-load
-const API_PAGE_SIZE = 48 // Single initial page already supplies nearly 2x CARD_COUNT
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
-const ASPECT_CYCLE = ['3 / 4', '4 / 5', '1 / 1', '5 / 4'] as const
-const SIZE_CYCLE = [1.14, 0.86, 1.0, 0.92, 1.18, 0.82, 1.06] as const
-
-// Fibonacci sphere nodes: evenly distributed around a 3D globe from pole to pole
-const sphereNodes: readonly SphereNode[] = Array.from({ length: CARD_COUNT }, (_, i) => {
-  const uy = 1 - ((i + 0.5) / CARD_COUNT) * 2
-  const radiusAtY = Math.sqrt(Math.max(0, 1 - uy * uy))
-  const phi = i * GOLDEN_ANGLE
-  return {
-    id: `planet-node-${i}`,
-    ux: Math.cos(phi) * radiusAtY,
-    uy,
-    uz: Math.sin(phi) * radiusAtY,
-    sizeScale: SIZE_CYCLE[i % SIZE_CYCLE.length]!,
-    aspect: ASPECT_CYCLE[i % ASPECT_CYCLE.length]!,
-    phase: i * 0.72,
-    hideOnMobile: i % 3 === 2,
-  }
-})
-
-// Single continuous italic calligraphic path spelling "iStudio" on viewBox 0 0 640 180
-const ISTUDIO_CALLIGRAPHY_PATH = [
-  // i
-  'M 38 106 C 48 96 58 84 64 78 C 58 96 50 118 52 124 C 54 130 68 126 84 114',
-  // S (capital italic S)
-  'C 114 90 156 62 164 46 C 170 34 140 30 120 40 C 102 50 100 66 116 76 C 134 86 158 94 154 112 C 150 130 120 136 98 126 C 88 121 92 110 106 112 C 128 115 162 118 184 106',
-  // t
-  'C 198 96 212 62 222 40 C 214 68 202 106 202 122 C 202 132 220 128 240 112',
-  // u
-  'C 250 104 258 90 264 80 C 258 98 252 118 256 125 C 260 132 280 124 298 102 C 304 94 308 86 312 80 C 306 98 300 118 304 125 C 308 132 324 126 340 112',
-  // d
-  'C 350 102 366 82 384 82 C 394 82 396 90 392 98 C 384 114 366 130 354 126 C 344 122 346 102 362 90 C 378 78 398 86 404 94 C 412 76 422 50 428 36 C 420 64 406 108 406 123 C 406 132 422 128 438 112',
-  // i
-  'C 448 102 456 90 462 80 C 456 98 448 118 450 124 C 452 130 468 128 486 114',
-  // o + graceful finishing sweep
-  'C 502 102 522 80 546 80 C 568 80 576 96 566 114 C 556 130 532 134 516 124 C 502 114 508 94 526 84 C 546 74 574 82 598 76',
-].join(' ')
 
 // Non-blocking Signature Choreography Timings (ms):
 // Brand wordmark & primary CTA are immediately visible on first paint (zero LCP blocking).
 // 0 ~ 950ms    : Luminous pen-tip traces the calligraphic "iStudio" accent (first visit of the day)
 // 450 ~ 1600ms : Inspiration cards erupt smoothly from behind the brand into orbit
 // 950 ~ 1350ms : Handwritten accent dissolves gracefully
-const INTRO_SEEN_STORAGE_KEY = 'istudio:home-intro-date'
 const TRACE_END_MS = 950
 const TRACE_FADE_END_MS = 1350
 const BANG_START_MS = 450
 const BANG_DURATION_MS = 1150
 const IMPLODE_DURATION_MS = 480
 const STEADY_YAW_SPEED = 0.11 // calm planetary rotation (~57s per revolution)
-
-function getLocalDateKey(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function shouldSkipIntroToday(): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('intro') === '1') return false
-    const today = getLocalDateKey()
-    const seen = window.localStorage.getItem(INTRO_SEEN_STORAGE_KEY)
-    if (seen === today) return true
-    window.localStorage.setItem(INTRO_SEEN_STORAGE_KEY, today)
-    return false
-  } catch {
-    return false
-  }
-}
-
-function resolveImageUrl(imageUrl: string): string {
-  return imageUrl.startsWith('/') ? `${apiBaseUrl}${imageUrl}` : imageUrl
-}
-
-function toPlanetArtwork(item: InspirationPrompt): PlanetArtwork {
-  return {
-    id: item.id,
-    title: item.title || '灵感作品',
-    category: item.category || '灵感广场',
-    source: item.source || '发现灵感',
-    imageUrl: resolveImageUrl(item.imageUrl),
-    prompt: item.prompt,
-    href: inspirationWorkbenchUrl(item.id),
-    instructions: item.instructions,
-    requiresReference: item.requiresReference,
-  }
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t
-}
-
-function promptSeed(item: PlanetArtwork) {
-  return {
-    title: item.title,
-    prompt: item.prompt,
-    source: item.source || '发现灵感',
-    favorite: true,
-  }
-}
-
-function preloadImages(items: readonly PlanetArtwork[]) {
-  if (typeof window === 'undefined') return
-  for (const item of items) {
-    const img = new window.Image()
-    img.decoding = 'async'
-    img.src = item.imageUrl
-  }
-}
 
 export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }) {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -297,25 +74,9 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
     Array.from({ length: CARD_COUNT }, (_, i) => fallbackArtworks[i % fallbackArtworks.length]!),
   )
   const [zoomedCard, setZoomedCard] = useState<PlanetArtwork | null>(null)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-  const copiedTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     zoomedOpenRef.current = zoomedCard !== null
-  }, [zoomedCard])
-
-  useEffect(() => {
-    return () => window.clearTimeout(copiedTimer.current)
-  }, [])
-
-  // Close zoomed spotlight card on Escape
-  useEffect(() => {
-    if (!zoomedCard) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setZoomedCard(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
   }, [zoomedCard])
 
   // Fetch generous batches from /v1/inspiration/prompts (pageSize=48)
@@ -845,17 +606,6 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
     shuffleTimerRef.current = 0
   }
 
-  async function handleCopy(card: PlanetArtwork) {
-    try {
-      await copyText(card.prompt)
-      setCopiedId(card.id)
-      window.clearTimeout(copiedTimer.current)
-      copiedTimer.current = window.setTimeout(() => setCopiedId(null), 2000)
-    } catch {
-      // Ignore clipboard failure silently
-    }
-  }
-
   return (
     <section
       id="inspiration-feed"
@@ -1064,76 +814,7 @@ export function HomeCinemaHero({ brandName = 'iStudio' }: { brandName?: string }
       </div>
 
       {/* Immersive Click-to-Zoom Card Spotlight Overlay */}
-      {zoomedCard && (
-        <div
-          className={styles.zoomBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`放大预览：${zoomedCard.title}`}
-          onClick={() => setZoomedCard(null)}
-        >
-          <div className={styles.zoomStage} onClick={(event) => event.stopPropagation()}>
-            <button
-              type="button"
-              className={styles.zoomClose}
-              aria-label="关闭放大预览"
-              onClick={() => setZoomedCard(null)}
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-
-            <div className={styles.zoomArtworkFrame}>
-              <img
-                src={zoomedCard.imageUrl}
-                alt={zoomedCard.title}
-                className={styles.zoomImage}
-              />
-            </div>
-
-            <div className={styles.zoomDetails}>
-              <div className={styles.zoomMeta}>
-                <span className={styles.zoomBadge}>{zoomedCard.category}</span>
-                {zoomedCard.source && <span className={styles.zoomSource}>{zoomedCard.source}</span>}
-              </div>
-              <h2 className={styles.zoomTitle}>{zoomedCard.title}</h2>
-
-              {zoomedCard.requiresReference && (
-                <p className={styles.zoomHint}>
-                  此模板需要参考图，带入工作台后请上传你自己的商品或人物素材。
-                </p>
-              )}
-              {zoomedCard.instructions && (
-                <p className={styles.zoomHint}>使用说明：{zoomedCard.instructions}</p>
-              )}
-
-              <div className={styles.zoomPromptBox}>
-                <span className={styles.zoomPromptLabel}>提示词 Prompt</span>
-                <p className={styles.zoomPromptText}>{zoomedCard.prompt}</p>
-              </div>
-
-              <div className={styles.zoomActions}>
-                <button
-                  type="button"
-                  className="studio-secondary"
-                  onClick={() => void handleCopy(zoomedCard)}
-                >
-                  {copiedId === zoomedCard.id ? (
-                    <Check size={15} aria-hidden="true" />
-                  ) : (
-                    <Copy size={15} aria-hidden="true" />
-                  )}
-                  {copiedId === zoomedCard.id ? '已复制提示词' : '复制提示词'}
-                </button>
-                <SavePersonalPrompt seed={promptSeed(zoomedCard)} />
-                <Link href={zoomedCard.href} className="studio-primary">
-                  带入工作台去生图
-                  <ArrowUpRight size={15} aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {zoomedCard && <HomeCinemaZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
     </section>
   )
 }

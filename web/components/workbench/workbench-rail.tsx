@@ -281,7 +281,7 @@ export function WorkbenchRail({
           onNewCreation(generalUrl)
         }}
       >
-        <Plus size={18} />
+        <Plus size={18} aria-hidden="true" />
         <span>新建创作</span>
       </StudioNavigationLink>
       <nav
@@ -311,7 +311,7 @@ export function WorkbenchRail({
             aria-pressed={section === 'general'}
             onClick={() => onChangeMode('general')}
           >
-            <ImageIcon size={18} />
+            <ImageIcon size={18} aria-hidden="true" />
             <span>AI 生图</span>
           </button>
         ) : (
@@ -322,7 +322,7 @@ export function WorkbenchRail({
             title="AI 生图"
             aria-current={section === 'general' ? 'page' : undefined}
           >
-            <ImageIcon size={18} />
+            <ImageIcon size={18} aria-hidden="true" />
             <span>AI 生图</span>
           </StudioNavigationLink>
         )}
@@ -408,7 +408,7 @@ export function WorkbenchRail({
           title="智能画布"
           aria-current={section === 'canvas' ? 'page' : undefined}
         >
-          <Frame size={18} />
+          <Frame size={18} aria-hidden="true" />
           <span>智能画布</span>
         </StudioNavigationLink>
         <StudioNavigationLink
@@ -418,7 +418,7 @@ export function WorkbenchRail({
           title="灵感库"
           aria-current={section === 'inspire' ? 'page' : undefined}
         >
-          <Sparkles size={18} />
+          <Sparkles size={18} aria-hidden="true" />
           <span>灵感库</span>
         </StudioNavigationLink>
         <StudioNavigationLink
@@ -428,7 +428,7 @@ export function WorkbenchRail({
           title="我的资产"
           aria-current={section === 'assets' || section === 'history' ? 'page' : undefined}
         >
-          <Folder size={18} />
+          <Folder size={18} aria-hidden="true" />
           <span>我的资产</span>
         </StudioNavigationLink>
         <StudioNavigationLink
@@ -438,7 +438,7 @@ export function WorkbenchRail({
           title="商品档案"
           aria-current={section === 'products' ? 'page' : undefined}
         >
-          <Box size={18} />
+          <Box size={18} aria-hidden="true" />
           <span>商品档案</span>
         </StudioNavigationLink>
       </nav>
@@ -454,7 +454,7 @@ export function WorkbenchRail({
           title="个人中心"
           aria-current={section === 'settings' ? 'page' : undefined}
         >
-          <Settings size={18} />
+          <Settings size={18} aria-hidden="true" />
           <span>个人中心</span>
         </StudioNavigationLink>
       </div>
