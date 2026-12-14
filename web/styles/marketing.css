@@ -17,18 +17,30 @@
   line-height: 1.55;
 }
 
-:root:not([data-theme='dark']) .marketing-site:not(:has(> .marketing-home)) {
-  --surface-2: #eef0f5;
-  --surface-subtle: #f5f7fb;
-  --foreground: #0f172a;
-  --foreground-2: #525e74;
-  --foreground-3: #525e74;
-  --primary: #0f172a;
-  --primary-hover: #283348;
-  --border: #e0e5ed;
-  --border-soft: #e0e5ed;
-  --line-strong: #aeb9ca;
-  --focus: #3157ae;
+/* paper skin：营销站与登录页共用暖纸底、墨色文字与单一橄榄绿强调 */
+:root:not([data-theme='dark']) .marketing-site {
+  --marketing-canvas: #fafaf9;
+  --marketing-dots: #e7e5e4;
+  --surface-2: #f2f1ee;
+  --surface-subtle: #f5f5f4;
+  --control-bg: #f5f5f4;
+  --control-hover: #efeeec;
+  --foreground: #141416;
+  --foreground-2: #57534e;
+  --foreground-3: #78716c;
+  --muted: #78716c;
+  --placeholder: #78716c;
+  --primary: #141416;
+  --primary-hover: #27272a;
+  --border: #e7e5e4;
+  --border-soft: #efeeec;
+  --line-strong: #c9c6c1;
+  --line-hover: #c9c6c1;
+  --focus: rgba(77, 124, 15, 0.55);
+  --accent: #4d7c0f;
+  --accent-hover: #3f6212;
+  --accent-soft: rgba(77, 124, 15, 0.1);
+  --accent-line: #d9e5c6;
 }
 
 :root[data-theme='dark'] .marketing-site {

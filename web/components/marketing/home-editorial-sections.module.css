@@ -50,9 +50,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--foreground-2);
+  color: var(--accent, var(--foreground-2));
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -61,7 +61,7 @@
 }
 
 .textLink:hover {
-  color: var(--foreground);
+  color: var(--accent-hover, var(--foreground));
   gap: 9px;
 }
 
@@ -429,13 +429,14 @@
 }
 
 .compareLabelStrong {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--accent-soft, var(--primary));
+  color: var(--accent, var(--primary-foreground));
+  border: 1px solid var(--accent-line, transparent);
 }
 
 .compareQuoteMuted {
   margin: 0;
-  color: var(--foreground-2);
+  color: var(--paper-text-2, var(--foreground-2));
   font-size: 16px;
   line-height: 1.65;
 }
@@ -450,7 +451,7 @@
 
 .compareNote {
   margin: 0;
-  color: var(--foreground-3);
+  color: var(--paper-text-3, var(--foreground-3));
   font-size: 13px;
 }
 
@@ -462,12 +463,12 @@
 
 .tagChip {
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent-line, var(--border));
   border-radius: 999px;
-  background: var(--surface-subtle);
-  color: var(--foreground-2);
+  background: var(--accent-soft, var(--surface-subtle));
+  color: var(--accent, var(--foreground-2));
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .compareThumb {

@@ -52,7 +52,21 @@ html[data-theme='dark'] {
   --line-strong: #b7bdc7;
   --primary: #111111;
   --primary-hover: #000000;
-  --focus: rgba(23, 23, 23, 0.5);
+  --accent: #4d7c0f;
+  --accent-hover: #3f6212;
+  --accent-soft: rgba(77, 124, 15, 0.12);
+  --accent-line: #d9e5c6;
+  --focus: rgba(77, 124, 15, 0.55);
+  --focus-soft: rgba(77, 124, 15, 0.12);
+}
+
+html[data-theme='dark'] :is(.studio-shell, .workbench-page) {
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --accent-soft: rgba(163, 230, 53, 0.14);
+  --accent-line: rgba(163, 230, 53, 0.35);
+  --focus: rgba(163, 230, 53, 0.5);
+  --focus-soft: rgba(163, 230, 53, 0.14);
 }
 
 .studio-shell {

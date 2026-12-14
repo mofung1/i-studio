@@ -64,107 +64,116 @@ export function LoginForm() {
   }
 
   return (
-    <form
-      className="marketing-card marketing-auth-panel"
-      method="post"
-      onSubmit={submit}
-      aria-busy={isSubmitting}
-    >
-      <h1>{register ? '创建账号' : '登录'}</h1>
-      <p className="marketing-auth-intro">
-        {register ? '使用账号密码开始创作。' : '登录后继续你的创作。'}
-      </p>
+    <form className="auth-form" method="post" onSubmit={submit} aria-busy={isSubmitting}>
+      <div className="auth-form-header">
+        <h1>{register ? '创建账号' : '欢迎回来'}</h1>
+        {register && <p className="auth-form-intro">填写账号信息，即刻开启创作。</p>}
+      </div>
+
       {register && signupGift > 0 && (
         <p className="auth-gift">
           新账号注册赠送 {formatCredits(signupGift)} {creditName}，成功注册后自动到账。
         </p>
       )}
-      <div className="marketing-auth-field">
-        <label htmlFor="username">用户名</label>
-        <div className="marketing-auth-input">
-          <input
-            id="username"
-            name="username"
-            autoComplete="username"
-            spellCheck={false}
-            required
-            minLength={3}
-            maxLength={32}
-            pattern="[A-Za-z0-9_]{3,32}"
-            disabled={isSubmitting}
-            placeholder="3–32 位字母、数字或下划线"
-          />
-        </div>
-      </div>
-      <div className="marketing-auth-field">
-        <label htmlFor="password">密码</label>
-        <div className="marketing-auth-input">
-          <input
-            id="password"
-            name="password"
-            type={passwordVisible ? 'text' : 'password'}
-            autoComplete={register ? 'new-password' : 'current-password'}
-            required
-            minLength={8}
-            maxLength={128}
-            disabled={isSubmitting}
-            placeholder="8–128 位"
-          />
-          <button
-            className="auth-password-toggle"
-            type="button"
-            aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
-            aria-pressed={passwordVisible}
-            disabled={isSubmitting}
-            onClick={() => setPasswordVisible((visible) => !visible)}
-          >
-            {passwordVisible ? (
-              <EyeOff size={17} aria-hidden="true" />
-            ) : (
-              <Eye size={17} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
-      {register && inviteRequired && (
-        <div className="marketing-auth-field">
-          <label htmlFor="invite-code">邀请码</label>
-          <div className="marketing-auth-input">
+
+      <div className="auth-form-fields">
+        <div className="auth-field">
+          <label htmlFor="username">账号</label>
+          <div className="auth-input-wrap">
             <input
-              id="invite-code"
-              name="inviteCode"
+              id="username"
+              name="username"
+              autoComplete="username"
+              spellCheck={false}
               required
-              autoComplete="off"
-              maxLength={64}
+              minLength={3}
+              maxLength={32}
+              pattern="[A-Za-z0-9_]{3,32}"
               disabled={isSubmitting}
-              value={inviteCode}
-              onChange={(event) => setInviteCode(event.target.value)}
-              placeholder="请输入管理员提供的邀请码"
+              placeholder="3–32 位字母、数字或下划线"
             />
           </div>
         </div>
-      )}
+
+        <div className="auth-field">
+          <label htmlFor="password">密码</label>
+          <div className="auth-input-wrap">
+            <input
+              id="password"
+              name="password"
+              type={passwordVisible ? 'text' : 'password'}
+              autoComplete={register ? 'new-password' : 'current-password'}
+              required
+              minLength={8}
+              maxLength={128}
+              disabled={isSubmitting}
+              placeholder="8–128 位"
+            />
+            <button
+              className="auth-password-toggle"
+              type="button"
+              aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
+              aria-pressed={passwordVisible}
+              disabled={isSubmitting}
+              onClick={() => setPasswordVisible((visible) => !visible)}
+            >
+              {passwordVisible ? (
+                <EyeOff size={17} aria-hidden="true" />
+              ) : (
+                <Eye size={17} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {register && inviteRequired && (
+          <div className="auth-field">
+            <label htmlFor="invite-code">邀请码</label>
+            <div className="auth-input-wrap">
+              <input
+                id="invite-code"
+                name="inviteCode"
+                required
+                autoComplete="off"
+                maxLength={64}
+                disabled={isSubmitting}
+                value={inviteCode}
+                onChange={(event) => setInviteCode(event.target.value)}
+                placeholder="请输入管理员提供的邀请码"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {notice && (
         <p className="auth-notice" role="alert">
           {notice}
         </p>
       )}
-      <button className="marketing-button" type="submit" disabled={!ready || isSubmitting}>
+
+      <button className="auth-submit-btn" type="submit" disabled={!ready || isSubmitting}>
         {isSubmitting ? '提交中…' : register ? '创建并登录' : '登录'}
       </button>
+
       {registrationEnabled ? (
-        <button
-          className="auth-switch"
-          type="button"
-          disabled={isSubmitting}
-          onClick={() => {
-            setRegister(!register)
-            setPasswordVisible(false)
-            setNotice('')
-          }}
-        >
-          {register ? '已有账号？登录' : '没有账号？创建账号'}
-        </button>
+        <>
+          <div className="auth-divider" aria-hidden="true">
+            <span>{register ? '已有账号' : '还没有账号'}</span>
+          </div>
+          <button
+            className="auth-switch"
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => {
+              setRegister(!register)
+              setPasswordVisible(false)
+              setNotice('')
+            }}
+          >
+            {register ? '返回登录' : '创建新账号'}
+          </button>
+        </>
       ) : (
         <p className="auth-registration-closed">暂未开放注册</p>
       )}

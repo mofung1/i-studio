@@ -3,7 +3,7 @@
   --marketing-gutter: 20px;
   --home-gutter: 20px;
   min-height: 100vh;
-  background: var(--surface-subtle);
+  background: var(--paper);
   font-size: 15px;
   line-height: 1.6;
 
@@ -31,7 +31,7 @@
   }
 
   :is(a, button, summary):focus-visible {
-    outline-color: var(--foreground);
+    outline-color: var(--accent);
     outline-offset: 3px;
   }
 
@@ -53,12 +53,12 @@
     min-height: 60px;
     gap: 24px;
     padding: 0 18px 0 20px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--paper-border, var(--border));
+    border-radius: 999px;
+    background: var(--glass, color-mix(in srgb, var(--surface) 82%, transparent));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 8px 28px rgba(20, 20, 22, 0.06);
     transition:
       background 260ms ease,
       border-color 260ms ease,
@@ -67,16 +67,46 @@
   }
 
   .marketing-header[data-over-hero='true'] {
-    padding-top: 10px;
+    padding-top: 16px;
     background: transparent;
   }
 
   .marketing-header[data-over-hero='true'] .marketing-header-inner {
+    justify-content: space-between;
+    padding: 0;
     border-color: transparent;
     background: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: none;
+  }
+
+  .marketing-header[data-over-hero='true'] .brand {
+    padding: 8px 18px 8px 14px;
+    border: 1px solid var(--paper-border, var(--border));
+    border-radius: 999px;
+    background: var(--glass, rgba(255, 255, 255, 0.78));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 6px 22px rgba(20, 20, 22, 0.06);
+  }
+
+  .marketing-header[data-over-hero='true'] .marketing-header-actions {
+    padding: 5px 6px 5px 12px;
+    border: 1px solid var(--paper-border, var(--border));
+    border-radius: 999px;
+    background: var(--glass, rgba(255, 255, 255, 0.78));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 6px 22px rgba(20, 20, 22, 0.06);
+  }
+
+  @media (min-width: 761px) {
+    .marketing-header[data-over-hero='true'] .marketing-home-nav {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
   }
 
   .marketing-header .brand {
@@ -128,7 +158,7 @@
     bottom: 6px;
     height: 2px;
     border-radius: 999px;
-    background: var(--foreground);
+    background: var(--accent);
   }
 
   .marketing-header-actions {
@@ -192,8 +222,7 @@
   }
 
   .marketing-footer {
-    padding-block: 40px 28px;
-    border-top: 1px solid var(--border);
+    display: none;
   }
 
   .marketing-footer-top {
