@@ -114,7 +114,7 @@ export const publicModelPresets: PublicModelPreset[] = [
     upstreamModelId: 'gemini-nano-banana-3',
     usageHint: '旗舰全能模型，支持高分辨率出图、精准局部遮罩编辑、透明底与原生高清放大。',
     capabilities: {
-      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
       resolutions: ['1K', '2K', '4K'],
       referenceImages: true,
       maskEditing: false,
@@ -130,7 +130,7 @@ export const publicModelPresets: PublicModelPreset[] = [
     upstreamModelId: 'gemini-nano-banana-2.1',
     usageHint: '高性价比快速出图模型，支持多参考图与多轮编辑，适合批量试稿与日常创作。',
     capabilities: {
-      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
       resolutions: ['1K', '2K'],
       referenceImages: true,
       maskEditing: false,
@@ -146,7 +146,7 @@ export const publicModelPresets: PublicModelPreset[] = [
     upstreamModelId: 'gpt-image-2.5-sunburst',
     usageHint: 'OpenAI 高画质旗舰模型，文字排版、商业光影与复杂指令遵循表现出色，支持透明底。',
     capabilities: {
-      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
       resolutions: ['1K', '2K', '4K'],
       referenceImages: true,
       maskEditing: false,
@@ -163,7 +163,7 @@ export const publicModelPresets: PublicModelPreset[] = [
     upstreamModelId: 'gpt-image-2.5-flare',
     usageHint: 'OpenAI 均衡高速模型，响应更快、成本更低，适合电商日常出图与透明底素材。',
     capabilities: {
-      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
       resolutions: ['1K', '2K'],
       referenceImages: true,
       maskEditing: false,

@@ -5,7 +5,7 @@ import { createTestRoot as createRoot } from '@/test/router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AdminModelEditor } from './model-editor'
 import { adminRequest, defaultModelCapabilities, type AdminModel } from '@/lib/admin'
-import type { AIEndpoint } from '@/lib/ai-settings'
+import { publicModelPresets, type AIEndpoint } from '@/lib/ai-settings'
 
 vi.mock('@/lib/admin', async (original) => ({
   ...(await original<object>()),
@@ -237,4 +237,17 @@ it('keeps an upstream failure on its own binding and locks saving during a test'
     'Mock API Key 无效',
   )
   expect(buttons('保存模型')[0]!.disabled).toBe(false)
+})
+
+it('uses only supported aspect ratios and resolutions in public model presets', () => {
+  for (const preset of publicModelPresets) {
+    expect(preset.capabilities.aspectRatios.length).toBeGreaterThan(0)
+    expect(preset.capabilities.resolutions.length).toBeGreaterThan(0)
+    for (const ratio of preset.capabilities.aspectRatios) {
+      expect(defaultModelCapabilities.aspectRatios).toContain(ratio)
+    }
+    for (const resolution of preset.capabilities.resolutions) {
+      expect(defaultModelCapabilities.resolutions).toContain(resolution)
+    }
+  }
 })
