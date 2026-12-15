@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 type modelCapabilities struct {
@@ -117,6 +118,12 @@ func resolveChannel(tx *sql.Tx, modelID string) (endpointConfig, error) {
 func validateModelParameters(c modelCapabilities, input map[string]any) error {
 	if stringValue(input["maskAssetId"], "") != "" && !c.MaskEditing {
 		return fmt.Errorf("当前模型未启用局部修改，请选择已验证支持遮罩编辑的模型")
+	}
+	if strings.EqualFold(stringValue(input["background"], ""), "transparent") && !c.TransparentBackground {
+		return fmt.Errorf("当前模型未启用透明背景，请选择支持透明底的模型")
+	}
+	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") && !c.Upscale {
+		return fmt.Errorf("当前模型未启用原生高清放大，请选择支持高清放大的模型")
 	}
 	contains := func(values []string, value string) bool {
 		for _, v := range values {

@@ -227,3 +227,42 @@ func TestProductMaskFieldsRequirePairedSingleImageEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestExtendedCapabilitiesValidateModelAndProtocol(t *testing.T) {
+	base := defaultModelCapabilities()
+	transparentInput := map[string]any{"background": "transparent", "aspectRatio": "1:1", "resolution": "2K"}
+	upscaleInput := map[string]any{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K"}
+
+	if err := validateModelParameters(base, transparentInput); err == nil {
+		t.Fatal("model without transparentBackground accepted transparent request")
+	}
+	if err := validateModelParameters(base, upscaleInput); err == nil {
+		t.Fatal("model without upscale accepted upscale request")
+	}
+
+	base.TransparentBackground = true
+	base.Upscale = true
+	if err := validateModelParameters(base, transparentInput); err != nil {
+		t.Fatalf("model with transparentBackground rejected transparent request: %v", err)
+	}
+	if err := validateModelParameters(base, upscaleInput); err != nil {
+		t.Fatalf("model with upscale rejected upscale request: %v", err)
+	}
+
+	if err := validateImageProtocolParameters("openai_chat", transparentInput); err == nil {
+		t.Fatal("openai_chat accepted transparent background")
+	}
+	for _, protocol := range []string{"openai_images", "gemini_native"} {
+		if err := validateImageProtocolParameters(protocol, transparentInput); err != nil {
+			t.Fatalf("%s rejected transparent background: %v", protocol, err)
+		}
+	}
+	for _, protocol := range []string{"openai_chat", "openai_images"} {
+		if err := validateImageProtocolParameters(protocol, upscaleInput); err == nil {
+			t.Fatalf("%s accepted upscale", protocol)
+		}
+	}
+	if err := validateImageProtocolParameters("gemini_native", upscaleInput); err != nil {
+		t.Fatalf("gemini_native rejected upscale: %v", err)
+	}
+}

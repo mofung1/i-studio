@@ -89,6 +89,10 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 	}
 	m.Name = strings.TrimSpace(m.Name)
 	m.UsageHint = strings.TrimSpace(m.UsageHint)
+	m.Capabilities.Quality = strings.TrimSpace(m.Capabilities.Quality)
+	if m.Capabilities.Quality == "auto" {
+		m.Capabilities.Quality = ""
+	}
 	if utf8.RuneCountInString(m.Name) < 1 || utf8.RuneCountInString(m.Name) > 80 || m.PriceMinor < 0 || m.PriceMinor > 100000000 || (m.IsDefault && !m.Enabled) {
 		s.error(w, 400, "MODEL_INVALID", "请检查名称、单价和上架状态")
 		return
@@ -147,6 +151,10 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 		}
 		if c.IsActive && m.Capabilities.Upscale && protocol != "gemini_native" {
 			s.error(w, 400, "MODEL_UPSCALE_UNSUPPORTED", "原生高清放大需要 Gemini 原生渠道")
+			return
+		}
+		if c.IsActive && m.Capabilities.Quality != "" && m.Capabilities.Quality != "auto" && protocol != "openai_images" {
+			s.error(w, 400, "MODEL_QUALITY_UNSUPPORTED", "默认画质档位仅支持 OpenAI Images 渠道")
 			return
 		}
 	}

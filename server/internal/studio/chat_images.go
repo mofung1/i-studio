@@ -96,6 +96,12 @@ func validateImageProtocolParameters(protocol string, input map[string]any) erro
 	if (input["sourceMask"] != nil || stringValue(input["maskAssetId"], "") != "") && protocol != "openai_images" && protocol != "gemini_native" {
 		return fmt.Errorf("当前渠道协议不支持遮罩编辑")
 	}
+	if strings.EqualFold(stringValue(input["background"], ""), "transparent") && protocol != "openai_images" && protocol != "gemini_native" {
+		return fmt.Errorf("当前渠道协议不支持透明背景")
+	}
+	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") && protocol != "gemini_native" {
+		return fmt.Errorf("当前渠道协议不支持原生高清放大")
+	}
 	switch protocol {
 	case "openai_images", "openai_chat", "gemini_native":
 	default:
