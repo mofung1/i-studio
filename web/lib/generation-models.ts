@@ -10,6 +10,9 @@ export interface PublicImageModel {
   capabilities?: {
     referenceImages: boolean
     maskEditing?: boolean
+    transparentBackground?: boolean
+    upscale?: boolean
+    quality?: 'auto' | 'low' | 'medium' | 'high'
     aspectRatios: string[]
     resolutions: string[]
   }
