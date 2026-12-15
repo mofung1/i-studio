@@ -189,15 +189,15 @@ func TestProductMaskRequiresVerifiedModelAndSupportedProtocol(t *testing.T) {
 	if err := validateModelParameters(capabilities, input); err != nil {
 		t.Fatal("verified model rejected", err)
 	}
-	for _, protocol := range []string{"openai_chat", "gemini_native"} {
-		for _, in := range []map[string]any{input, {"sourceMask": map[string]string{"mime": "image/png", "data": "ignored"}}} {
-			if err := validateImageProtocolParameters(protocol, in); err == nil {
-				t.Errorf("%s accepted mask", protocol)
-			}
+	for _, in := range []map[string]any{input, {"sourceMask": map[string]string{"mime": "image/png", "data": "ignored"}}} {
+		if err := validateImageProtocolParameters("openai_chat", in); err == nil {
+			t.Errorf("openai_chat accepted mask")
 		}
 	}
-	if err := validateImageProtocolParameters("openai_images", input); err != nil {
-		t.Fatal(err)
+	for _, protocol := range []string{"openai_images", "gemini_native"} {
+		if err := validateImageProtocolParameters(protocol, input); err != nil {
+			t.Fatalf("%s rejected mask: %v", protocol, err)
+		}
 	}
 }
 

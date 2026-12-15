@@ -137,8 +137,16 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 			s.error(w, 400, "MODEL_ENDPOINT_INVALID", "主渠道必须使用已启用的生图服务")
 			return
 		}
-		if c.IsActive && m.Capabilities.MaskEditing && protocol != "openai_images" {
-			s.error(w, 400, "MODEL_MASK_UNSUPPORTED", "局部修改需要支持遮罩编辑的 Images 渠道")
+		if c.IsActive && m.Capabilities.MaskEditing && protocol != "openai_images" && protocol != "gemini_native" {
+			s.error(w, 400, "MODEL_MASK_UNSUPPORTED", "局部修改需要 OpenAI Images 或 Gemini 原生渠道")
+			return
+		}
+		if c.IsActive && m.Capabilities.TransparentBackground && protocol != "openai_images" && protocol != "gemini_native" {
+			s.error(w, 400, "MODEL_TRANSPARENT_UNSUPPORTED", "透明背景需要 OpenAI Images 或 Gemini 原生渠道")
+			return
+		}
+		if c.IsActive && m.Capabilities.Upscale && protocol != "gemini_native" {
+			s.error(w, 400, "MODEL_UPSCALE_UNSUPPORTED", "原生高清放大需要 Gemini 原生渠道")
 			return
 		}
 	}
@@ -196,6 +204,14 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 func validateModelConfiguration(m publicModel) error {
 	if m.Capabilities.MaskEditing && !m.Capabilities.ReferenceImages {
 		return fmt.Errorf("局部修改需要启用参考图能力")
+	}
+	if m.Capabilities.Upscale && !m.Capabilities.ReferenceImages {
+		return fmt.Errorf("原生高清放大需要启用参考图能力")
+	}
+	switch strings.TrimSpace(m.Capabilities.Quality) {
+	case "", "auto", "low", "medium", "high":
+	default:
+		return fmt.Errorf("不支持的画质档位 %s", m.Capabilities.Quality)
 	}
 	if utf8.RuneCountInString(m.UsageHint) > 200 {
 		return fmt.Errorf("使用建议最多 200 个字符")

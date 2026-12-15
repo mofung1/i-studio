@@ -72,15 +72,40 @@ func (p *imageProtocolTransport) Submit(ctx context.Context, input map[string]an
 
 func (p *imageProtocolTransport) submitGemini(ctx context.Context, model, prompt string, input map[string]any) (providerTask, error) {
 	parts := []map[string]any{{"text": prompt}}
-	for _, image := range sourceImages(input) {
-		parts = append(parts, map[string]any{"inlineData": map[string]string{"mimeType": image["mime"], "data": image["data"]}})
+	images := sourceImages(input)
+	mask, hasMask := input["sourceMask"].(map[string]string)
+	if !hasMask && stringValue(input["maskAssetId"], "") != "" {
+		return providerTask{}, fmt.Errorf("局部修改选区未加载")
+	}
+	for index, img := range images {
+		part := map[string]any{"inlineData": map[string]string{"mimeType": img["mime"], "data": img["data"]}}
+		if hasMask && index == 0 {
+			part["imageMetadata"] = map[string]string{"referenceType": "BASE_IMAGE"}
+		}
+		parts = append(parts, part)
+	}
+	if hasMask {
+		if mask["mime"] != "image/png" || strings.TrimSpace(mask["data"]) == "" {
+			return providerTask{}, fmt.Errorf("局部修改选区格式不正确")
+		}
+		parts = append(parts, map[string]any{
+			"inlineData":    map[string]string{"mimeType": "image/png", "data": mask["data"]},
+			"imageMetadata": map[string]string{"referenceType": "MASK"},
+		})
 	}
 	// Gemini 图像生成文档不保证单次请求的精确图片数量。为保证用户
 	// 选择的张数，多图统一由队列拆成多次单图调用，不依赖 candidateCount。
-	generationConfig := map[string]any{"responseModalities": []string{"TEXT", "IMAGE"}, "imageConfig": map[string]any{"aspectRatio": stringValue(input["aspectRatio"], "1:1")}}
+	imageConfig := map[string]any{"aspectRatio": stringValue(input["aspectRatio"], "1:1")}
 	if size := stringValue(input["resolution"], ""); size != "" && size != "auto" {
-		generationConfig["imageConfig"].(map[string]any)["imageSize"] = size
+		imageConfig["imageSize"] = size
 	}
+	if bg := stringValue(input["background"], ""); bg == "transparent" || bg == "opaque" {
+		imageConfig["background"] = bg
+	}
+	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") {
+		imageConfig["task"] = "UPSCALE"
+	}
+	generationConfig := map[string]any{"responseModalities": []string{"TEXT", "IMAGE"}, "imageConfig": imageConfig}
 	body := map[string]any{"contents": []any{map[string]any{"role": "user", "parts": parts}}, "generationConfig": generationConfig}
 	return p.submitJSON(ctx, fmt.Sprintf("/v1beta/models/%s:generateContent", url.PathEscape(model)), input, body, true)
 }
@@ -91,6 +116,13 @@ func (p *imageProtocolTransport) submitOpenAIGeneration(ctx context.Context, mod
 		"prompt": prompt,
 		"n":      1,
 		"size":   openAISize(stringValue(input["aspectRatio"], "1:1"), stringValue(input["resolution"], "1K")),
+	}
+	if q := stringValue(input["quality"], ""); q == "low" || q == "medium" || q == "high" {
+		body["quality"] = q
+	}
+	if stringValue(input["background"], "") == "transparent" {
+		body["background"] = "transparent"
+		body["output_format"] = "png"
 	}
 	path := "/v1/images/generations"
 	return p.submitJSON(ctx, path, input, body, false)
@@ -143,6 +175,13 @@ func (p *imageProtocolTransport) submitOpenAIEdit(ctx context.Context, model, pr
 		"prompt": prompt,
 		"n":      "1",
 		"size":   openAISize(stringValue(input["aspectRatio"], "1:1"), stringValue(input["resolution"], "1K")),
+	}
+	if q := stringValue(input["quality"], ""); q == "low" || q == "medium" || q == "high" {
+		fields["quality"] = q
+	}
+	if stringValue(input["background"], "") == "transparent" {
+		fields["background"] = "transparent"
+		fields["output_format"] = "png"
 	}
 	if input["sourceMask"] != nil {
 		data, err := base64.StdEncoding.DecodeString(images[0]["data"])

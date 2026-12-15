@@ -7,10 +7,13 @@ import (
 )
 
 type modelCapabilities struct {
-	ReferenceImages bool     `json:"referenceImages"`
-	MaskEditing     bool     `json:"maskEditing"`
-	AspectRatios    []string `json:"aspectRatios"`
-	Resolutions     []string `json:"resolutions"`
+	ReferenceImages       bool     `json:"referenceImages"`
+	MaskEditing           bool     `json:"maskEditing"`
+	TransparentBackground bool     `json:"transparentBackground,omitempty"`
+	Upscale               bool     `json:"upscale,omitempty"`
+	Quality               string   `json:"quality,omitempty"`
+	AspectRatios          []string `json:"aspectRatios"`
+	Resolutions           []string `json:"resolutions"`
 }
 
 func defaultModelCapabilities() modelCapabilities {

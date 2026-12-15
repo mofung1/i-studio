@@ -236,7 +236,15 @@ func (s *Service) reserveGeneration(ctx context.Context, uid, key string, expect
 	if err = validateImageProtocolParameters(endpoint.Protocol, input); err != nil {
 		return domain.GenerationTask{}, false, &operationError{400, "MODEL_PARAMETERS_INVALID", err.Error()}
 	}
-	providerRaw, _ := json.Marshal(frozenProvider{Version: 1, PublicModelID: m.ID, EndpointID: endpoint.ID, Protocol: endpoint.Protocol, BaseURL: endpoint.BaseURL, UpstreamModelID: endpoint.Model, TimeoutSeconds: endpoint.TimeoutSeconds, ModelParameters: map[string]any{"aspectRatio": stringValue(input["aspectRatio"], "1:1"), "resolution": stringValue(input["resolution"], "2K"), "count": quantity}, CreditPrice: m.PriceMinor})
+	modelParameters := map[string]any{
+		"aspectRatio": stringValue(input["aspectRatio"], "1:1"),
+		"resolution":  stringValue(input["resolution"], "2K"),
+		"count":       quantity,
+	}
+	if q := strings.TrimSpace(m.Capabilities.Quality); q == "low" || q == "medium" || q == "high" {
+		modelParameters["quality"] = q
+	}
+	providerRaw, _ := json.Marshal(frozenProvider{Version: 1, PublicModelID: m.ID, EndpointID: endpoint.ID, Protocol: endpoint.Protocol, BaseURL: endpoint.BaseURL, UpstreamModelID: endpoint.Model, TimeoutSeconds: endpoint.TimeoutSeconds, ModelParameters: modelParameters, CreditPrice: m.PriceMinor})
 	promptsRaw, _ := json.Marshal(prompts)
 	businessInput := imageTraceInput(input)
 	// Persist public model identifiers; real connection details live only in the private charge snapshot.
