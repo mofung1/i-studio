@@ -8,15 +8,23 @@ export interface ModelChannel {
   enabled: boolean
   isActive: boolean
 }
+export type ImageQuality = 'auto' | 'low' | 'medium' | 'high'
+
 export interface ModelCapabilities {
   referenceImages: boolean
   maskEditing?: boolean
+  transparentBackground?: boolean
+  upscale?: boolean
+  quality?: ImageQuality
   aspectRatios: string[]
   resolutions: string[]
 }
 export const defaultModelCapabilities: ModelCapabilities = {
   referenceImages: true,
   maskEditing: false,
+  transparentBackground: false,
+  upscale: false,
+  quality: 'auto',
   aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
   resolutions: ['1K', '2K', '4K'],
 }

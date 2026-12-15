@@ -1,3 +1,5 @@
+import type { ModelCapabilities } from './admin'
+
 export type EndpointPurpose = 'prompt' | 'image'
 export type AIProtocol = 'openai_chat' | 'openai_images' | 'gemini_native'
 export interface AIEndpoint {
@@ -80,4 +82,94 @@ export const imageEndpointPresets: Array<{
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
   },
   { id: 'custom', label: '兼容中转站', name: '', protocol: 'openai_images', baseUrl: '' },
+]
+
+export const upstreamModelSuggestions: Record<AIProtocol, string[]> = {
+  openai_images: ['gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2', 'gpt-image-1.5'],
+  gemini_native: [
+    'gemini-nano-banana-3',
+    'gemini-nano-banana-2.1',
+    'gemini-3-pro-image-preview',
+    'gemini-2.5-flash-image',
+  ],
+  openai_chat: ['gpt-image-2.5-sunburst', 'gemini-nano-banana-3', 'gemini-nano-banana-2.1'],
+}
+
+export interface PublicModelPreset {
+  id: string
+  label: string
+  name: string
+  protocol: AIProtocol
+  upstreamModelId: string
+  usageHint: string
+  capabilities: ModelCapabilities
+}
+
+export const publicModelPresets: PublicModelPreset[] = [
+  {
+    id: 'nano-banana-3',
+    label: 'Nano Banana 3（旗舰）',
+    name: 'Nano Banana 3',
+    protocol: 'gemini_native',
+    upstreamModelId: 'gemini-nano-banana-3',
+    usageHint: '旗舰全能模型，支持高分辨率出图、精准局部遮罩编辑、透明底与原生高清放大。',
+    capabilities: {
+      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      resolutions: ['1K', '2K', '4K'],
+      referenceImages: true,
+      maskEditing: false,
+      transparentBackground: true,
+      upscale: true,
+    },
+  },
+  {
+    id: 'nano-banana-2-1',
+    label: 'Nano Banana 2.1（极速）',
+    name: 'Nano Banana 2.1',
+    protocol: 'gemini_native',
+    upstreamModelId: 'gemini-nano-banana-2.1',
+    usageHint: '高性价比快速出图模型，支持多参考图与多轮编辑，适合批量试稿与日常创作。',
+    capabilities: {
+      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      resolutions: ['1K', '2K'],
+      referenceImages: true,
+      maskEditing: false,
+      transparentBackground: false,
+      upscale: false,
+    },
+  },
+  {
+    id: 'gpt-image-2-5-sunburst',
+    label: 'GPT-Image 2.5 Sunburst（高质）',
+    name: 'GPT-Image 2.5 Sunburst',
+    protocol: 'openai_images',
+    upstreamModelId: 'gpt-image-2.5-sunburst',
+    usageHint: 'OpenAI 高画质旗舰模型，文字排版、商业光影与复杂指令遵循表现出色，支持透明底。',
+    capabilities: {
+      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      resolutions: ['1K', '2K', '4K'],
+      referenceImages: true,
+      maskEditing: false,
+      transparentBackground: true,
+      upscale: false,
+      quality: 'high',
+    },
+  },
+  {
+    id: 'gpt-image-2-5-flare',
+    label: 'GPT-Image 2.5 Flare（均衡）',
+    name: 'GPT-Image 2.5 Flare',
+    protocol: 'openai_images',
+    upstreamModelId: 'gpt-image-2.5-flare',
+    usageHint: 'OpenAI 均衡高速模型，响应更快、成本更低，适合电商日常出图与透明底素材。',
+    capabilities: {
+      aspectRatios: ['1:1', '3:4', '4:3', '2:3', '9:16', '16:9'],
+      resolutions: ['1K', '2K'],
+      referenceImages: true,
+      maskEditing: false,
+      transparentBackground: true,
+      upscale: false,
+      quality: 'medium',
+    },
+  },
 ]

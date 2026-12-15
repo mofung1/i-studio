@@ -14,13 +14,20 @@ import {
   adminRequest,
   defaultModelCapabilities,
   type AdminModel as Model,
+  type ImageQuality,
   type ModelChannel,
 } from '@/lib/admin'
 import { ChannelMeasurements } from './channel-measurements'
 import { useActionConfirmation } from '@/components/use-action-confirmation'
 import { getAdminAccessToken } from '@/lib/api'
 import type { ImageMeasurement } from '@/lib/admin'
-import { imageProtocolLabels, type AIEndpoint } from '@/lib/ai-settings'
+import {
+  imageProtocolLabels,
+  publicModelPresets,
+  upstreamModelSuggestions,
+  type AIEndpoint,
+  type PublicModelPreset,
+} from '@/lib/ai-settings'
 import {
   Select,
   SelectContent,
@@ -30,6 +37,13 @@ import {
   SelectValue,
 } from '@/components/select'
 import styles from './model-editor.module.css'
+
+const qualityOptions: Array<{ value: ImageQuality; label: string }> = [
+  { value: 'auto', label: '自动' },
+  { value: 'low', label: '低（省成本）' },
+  { value: 'medium', label: '中（均衡）' },
+  { value: 'high', label: '高（旗舰画质）' },
+]
 
 type ChannelTest = {
   model: string
@@ -75,6 +89,12 @@ export function AdminModelEditor({
   const primary = channels.find((channel) => channel.isActive)
   const primaryEndpoint = endpoints.find((endpoint) => endpoint.id === primary?.endpointId)
   const primaryChanged = primary?.endpointId !== originalPrimary.current
+  const supportsMaskProtocol =
+    primaryEndpoint?.protocol === 'openai_images' || primaryEndpoint?.protocol === 'gemini_native'
+  const supportsTransparentProtocol =
+    primaryEndpoint?.protocol === 'openai_images' || primaryEndpoint?.protocol === 'gemini_native'
+  const supportsUpscaleProtocol = primaryEndpoint?.protocol === 'gemini_native'
+  const supportsQualityProtocol = primaryEndpoint?.protocol === 'openai_images'
   const availableEndpoints = endpoints.filter(
     (endpoint) => !channels.some((channel) => channel.endpointId === endpoint.id),
   )
@@ -87,6 +107,45 @@ export function AdminModelEditor({
     errors.push('上架前请选择已启用的主渠道；也可以先取消上架，保存为草稿。')
   if (!capabilities.aspectRatios.length || !capabilities.resolutions.length)
     errors.push('至少保留一个画面比例和一个分辨率。')
+
+  function applyPreset(preset: PublicModelPreset) {
+    const matchedEndpoint = endpoints.find(
+      (endpoint) => endpoint.protocol === preset.protocol && endpoint.enabled,
+    )
+    let nextChannels = channels
+    if (matchedEndpoint) {
+      const existingIndex = channels.findIndex((item) => item.endpointId === matchedEndpoint.id)
+      if (existingIndex >= 0) {
+        nextChannels = channels.map((item, i) => ({
+          ...item,
+          upstreamModelId: i === existingIndex ? preset.upstreamModelId : item.upstreamModelId,
+          enabled: i === existingIndex ? true : item.enabled,
+          isActive: i === existingIndex,
+        }))
+      } else {
+        nextChannels = [
+          ...channels.map((item) => ({ ...item, isActive: false })),
+          {
+            endpointId: matchedEndpoint.id,
+            upstreamModelId: preset.upstreamModelId,
+            enabled: true,
+            isActive: true,
+          },
+        ]
+      }
+    }
+    onChange({
+      ...editing,
+      name: preset.name,
+      usageHint: preset.usageHint,
+      capabilities: {
+        ...preset.capabilities,
+        aspectRatios: [...preset.capabilities.aspectRatios],
+        resolutions: [...preset.capabilities.resolutions],
+      },
+      channels: nextChannels,
+    })
+  }
 
   function changeChannel(index: number, patch: Partial<ModelChannel>) {
     onChange({
@@ -169,6 +228,28 @@ export function AdminModelEditor({
             </ul>
           </div>
         )}
+        {!editing.id && (
+          <div className={styles.presets}>
+            <span className={styles.presetsLabel}>快速填充主流模型预设</span>
+            <div className={styles.presetsList}>
+              {publicModelPresets.map((preset) => (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={locked}
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+            <small className="model-editor-hint">
+              自动填充名称、推荐能力与使用建议；若已启用对应协议的生图渠道，将自动绑定主渠道和上游模型 ID。
+            </small>
+          </div>
+        )}
         <FieldGroup className="ops-form-grid">
           <Field>
             <FieldLabel className="settings-field">
@@ -179,7 +260,7 @@ export function AdminModelEditor({
                 value={editing.name}
                 disabled={locked}
                 onChange={(event) => onChange({ ...editing, name: event.target.value })}
-                placeholder="例如：GPT Image / Nano Banana"
+                placeholder="例如：GPT-Image 2.5 / Nano Banana 3"
               />
             </FieldLabel>
           </Field>
@@ -309,9 +390,21 @@ export function AdminModelEditor({
               value={primary?.endpointId ?? ''}
               onValueChange={(endpointId) => {
                 if (!endpointId) return
+                const nextEndpoint = endpoints.find((item) => item.id === endpointId)
+                const nextProtocol = nextEndpoint?.protocol
                 onChange({
                   ...editing,
-                  capabilities: { ...capabilities, maskEditing: false },
+                  capabilities: {
+                    ...capabilities,
+                    maskEditing: false,
+                    transparentBackground:
+                      nextProtocol === 'openai_images' || nextProtocol === 'gemini_native'
+                        ? (capabilities.transparentBackground ?? false)
+                        : false,
+                    upscale:
+                      nextProtocol === 'gemini_native' ? (capabilities.upscale ?? false) : false,
+                    quality: nextProtocol === 'openai_images' ? capabilities.quality : undefined,
+                  },
                   channels: channels.map((item) => ({
                     ...item,
                     isActive: item.endpointId === endpointId,
@@ -321,6 +414,8 @@ export function AdminModelEditor({
             >
               {channels.map((channel, index) => {
                 const endpoint = endpoints.find((item) => item.id === channel.endpointId)
+                const suggestions = endpoint ? upstreamModelSuggestions[endpoint.protocol] : []
+                const suggestionListId = `${formId}-upstream-suggestions-${index}`
                 const result = testResults[channel.endpointId]
                 const showResult = result?.model === channel.upstreamModelId.trim()
                 const stateLabel = channel.isActive
@@ -354,15 +449,23 @@ export function AdminModelEditor({
                         <span>上游模型 ID</span>
                         <Input
                           id={`${formId}-upstream-${index}`}
+                          list={suggestions.length ? suggestionListId : undefined}
                           required
                           maxLength={200}
                           value={channel.upstreamModelId}
-                          placeholder="填写此渠道实际支持的模型 ID"
+                          placeholder="填写或选择此渠道实际支持的模型 ID"
                           aria-invalid={submitted && !channel.upstreamModelId.trim()}
                           onChange={(event) =>
                             changeChannel(index, { upstreamModelId: event.target.value })
                           }
                         />
+                        {suggestions.length > 0 && (
+                          <datalist id={suggestionListId}>
+                            {suggestions.map((suggestion) => (
+                              <option key={suggestion} value={suggestion} />
+                            ))}
+                          </datalist>
+                        )}
                       </FieldLabel>
                     </Field>
                     <div className="model-channel-card-controls">
@@ -525,6 +628,7 @@ export function AdminModelEditor({
                       ...capabilities,
                       referenceImages: checked === true,
                       maskEditing: checked === true ? capabilities.maskEditing : false,
+                      upscale: checked === true ? capabilities.upscale : false,
                     },
                   })
                 }
@@ -534,9 +638,7 @@ export function AdminModelEditor({
             <label className="model-reference-toggle">
               <Checkbox
                 checked={capabilities.maskEditing ?? false}
-                disabled={
-                  !capabilities.referenceImages || primaryEndpoint?.protocol !== 'openai_images'
-                }
+                disabled={!capabilities.referenceImages || !supportsMaskProtocol}
                 onCheckedChange={(checked) =>
                   onChange({
                     ...editing,
@@ -546,10 +648,74 @@ export function AdminModelEditor({
               />
               支持局部修改（已验证遮罩编辑）
             </label>
+            <label className="model-reference-toggle">
+              <Checkbox
+                checked={capabilities.transparentBackground ?? false}
+                disabled={!supportsTransparentProtocol}
+                onCheckedChange={(checked) =>
+                  onChange({
+                    ...editing,
+                    capabilities: { ...capabilities, transparentBackground: checked === true },
+                  })
+                }
+              />
+              支持透明背景（RGBA 透明底）
+            </label>
+            {supportsUpscaleProtocol && (
+              <label className="model-reference-toggle">
+                <Checkbox
+                  checked={capabilities.upscale ?? false}
+                  disabled={!capabilities.referenceImages}
+                  onCheckedChange={(checked) =>
+                    onChange({
+                      ...editing,
+                      capabilities: { ...capabilities, upscale: checked === true },
+                    })
+                  }
+                />
+                支持原生高清放大（Upscale）
+              </label>
+            )}
           </div>
           <p className="model-editor-hint">
-            验证当前主渠道的图片编辑与遮罩参数后再开启。更换渠道或上游模型时请重新验证。
+            局部修改支持 OpenAI Images 与 Gemini 原生渠道（如 Nano Banana 3），请验证主渠道后再开启；原生高清放大仅 Gemini 原生支持（如 Nano Banana 3）。
           </p>
+          {supportsQualityProtocol && (
+            <div className="model-capability-row">
+              <span>默认画质档位</span>
+              <div
+                className={styles.qualityOptions}
+                role="radiogroup"
+                aria-label="默认画质档位"
+              >
+                {qualityOptions.map((option) => {
+                  const active = (capabilities.quality ?? 'auto') === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={styles.qualityPill}
+                      data-checked={active}
+                      disabled={locked}
+                      onClick={() =>
+                        onChange({
+                          ...editing,
+                          capabilities: {
+                            ...capabilities,
+                            quality: option.value === 'auto' ? undefined : option.value,
+                          },
+                        })
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           {(['aspectRatios', 'resolutions'] as const).map((field) => (
             <div key={field} className="model-capability-row">
               <span>{field === 'aspectRatios' ? '画面比例' : '分辨率'}</span>
