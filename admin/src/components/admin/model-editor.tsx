@@ -15,8 +15,10 @@ import {
   defaultModelCapabilities,
   type AdminModel as Model,
   type ImageQuality,
+  type ModelCapabilities,
   type ModelChannel,
 } from '@/lib/admin'
+import { parseCredits } from '@/lib/credits'
 import { ChannelMeasurements } from './channel-measurements'
 import { useActionConfirmation } from '@/components/use-action-confirmation'
 import { getAdminAccessToken } from '@/lib/api'
@@ -26,6 +28,7 @@ import {
   publicModelPresets,
   upstreamModelSuggestions,
   type AIEndpoint,
+  type AIProtocol,
   type PublicModelPreset,
 } from '@/lib/ai-settings'
 import {
@@ -44,6 +47,24 @@ const qualityOptions: Array<{ value: ImageQuality; label: string }> = [
   { value: 'medium', label: '中（均衡）' },
   { value: 'high', label: '高（旗舰画质）' },
 ]
+
+const maxPriceMinor = 100000000
+
+function sanitizeCapabilitiesForProtocol(
+  capabilities: ModelCapabilities,
+  protocol?: AIProtocol,
+): ModelCapabilities {
+  return {
+    ...capabilities,
+    maskEditing: false,
+    transparentBackground:
+      protocol === 'openai_images' || protocol === 'gemini_native'
+        ? (capabilities.transparentBackground ?? false)
+        : false,
+    upscale: protocol === 'gemini_native' ? (capabilities.upscale ?? false) : false,
+    quality: protocol === 'openai_images' ? capabilities.quality : undefined,
+  }
+}
 
 type ChannelTest = {
   model: string
@@ -99,8 +120,12 @@ export function AdminModelEditor({
     (endpoint) => !channels.some((channel) => channel.endpointId === endpoint.id),
   )
   const locked = busy || !!testing
+  const parsedPrice = parseCredits(price)
+  const priceInvalid = parsedPrice === null || parsedPrice < 0 || parsedPrice > maxPriceMinor
   const errors: string[] = []
   if (!editing.name.trim()) errors.push('填写前台显示名称。')
+  if (priceInvalid)
+    errors.push(`每张消耗${unit}需为 0 到 100 万之间的数字，最多保留两位小数。`)
   if (channels.some((channel) => !channel.upstreamModelId.trim()))
     errors.push('为每个绑定填写真实的上游模型 ID。')
   if (editing.enabled && (!primary || !primary.enabled || !primaryEndpoint?.enabled))
@@ -148,11 +173,16 @@ export function AdminModelEditor({
   }
 
   function changeChannel(index: number, patch: Partial<ModelChannel>) {
+    const target = channels[index]
+    const deactivatedActive =
+      Boolean(target?.isActive) && (patch.enabled === false || patch.isActive === false)
     onChange({
       ...editing,
-      capabilities: channels[index]?.isActive
-        ? { ...capabilities, maskEditing: false }
-        : capabilities,
+      capabilities: deactivatedActive
+        ? sanitizeCapabilitiesForProtocol(capabilities, undefined)
+        : target?.isActive
+          ? { ...capabilities, maskEditing: false }
+          : capabilities,
       channels: channels.map((channel, i) => (i === index ? { ...channel, ...patch } : channel)),
     })
   }
@@ -272,6 +302,7 @@ export function AdminModelEditor({
                 inputMode="decimal"
                 disabled={locked}
                 value={price}
+                aria-invalid={submitted && priceInvalid}
                 onChange={(event) => onPriceChange(event.target.value)}
               />
               <small>支持两位小数；0 表示免费模型</small>
@@ -391,20 +422,12 @@ export function AdminModelEditor({
               onValueChange={(endpointId) => {
                 if (!endpointId) return
                 const nextEndpoint = endpoints.find((item) => item.id === endpointId)
-                const nextProtocol = nextEndpoint?.protocol
                 onChange({
                   ...editing,
-                  capabilities: {
-                    ...capabilities,
-                    maskEditing: false,
-                    transparentBackground:
-                      nextProtocol === 'openai_images' || nextProtocol === 'gemini_native'
-                        ? (capabilities.transparentBackground ?? false)
-                        : false,
-                    upscale:
-                      nextProtocol === 'gemini_native' ? (capabilities.upscale ?? false) : false,
-                    quality: nextProtocol === 'openai_images' ? capabilities.quality : undefined,
-                  },
+                  capabilities: sanitizeCapabilitiesForProtocol(
+                    capabilities,
+                    nextEndpoint?.protocol,
+                  ),
                   channels: channels.map((item) => ({
                     ...item,
                     isActive: item.endpointId === endpointId,
@@ -519,7 +542,7 @@ export function AdminModelEditor({
                             onChange({
                               ...editing,
                               capabilities: channel.isActive
-                                ? { ...capabilities, maskEditing: false }
+                                ? sanitizeCapabilitiesForProtocol(capabilities, undefined)
                                 : capabilities,
                               channels: channels.filter((_, i) => i !== index),
                             })

@@ -251,3 +251,74 @@ it('uses only supported aspect ratios and resolutions in public model presets', 
     }
   }
 })
+
+it('clears protocol-dependent capabilities when the active binding is disabled or removed', async () => {
+  function ExtendedEditor() {
+    const [editing, setEditing] = useState<AdminModel>({
+      ...model,
+      enabled: false,
+      isDefault: false,
+      capabilities: {
+        ...defaultModelCapabilities,
+        maskEditing: true,
+        transparentBackground: true,
+        upscale: true,
+        quality: 'high',
+      },
+    })
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price="1.25"
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  await act(async () => root.render(<ExtendedEditor />))
+  await act(async () => buttons('删除绑定')[0]!.click())
+  await save()
+  expect(saved?.capabilities).toMatchObject({
+    maskEditing: false,
+    transparentBackground: false,
+    upscale: false,
+    quality: undefined,
+  })
+})
+
+it('blocks saving when price is negative, non-numeric, or exceeds two decimals', async () => {
+  function PricedEditor({ initialPrice }: { initialPrice: string }) {
+    const [editing, setEditing] = useState(model)
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price={initialPrice}
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  for (const bad of ['-1', 'abc', '1.234', '1000000.01']) {
+    saved = undefined
+    await act(async () => root.render(<PricedEditor initialPrice={bad} />))
+    await save()
+    expect(saved).toBeUndefined()
+    expect(container.textContent).toContain('每张消耗积分需为 0 到 100 万之间的数字')
+  }
+})

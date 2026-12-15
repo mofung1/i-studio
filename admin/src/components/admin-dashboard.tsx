@@ -252,8 +252,8 @@ export function AdminDashboard({
     event.preventDefault()
     if (!editing) return
     const minor = parseCredits(price)
-    if (minor === null || minor < 0) {
-      setError('价格最多保留两位小数')
+    if (minor === null || minor < 0 || minor > 100000000) {
+      setError('价格需为 0 到 100 万之间的数字，最多保留两位小数')
       return
     }
     if (
