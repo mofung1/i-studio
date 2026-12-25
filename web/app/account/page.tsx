@@ -42,6 +42,8 @@ const kinds: Record<string, string> = {
   settlement: '生成结算',
   checkin: '签到奖励',
   inspiration_reward: '投稿奖励',
+  prompt_enhance: 'AI 优化提示词',
+  prompt_enhance_refund: 'AI 优化失败退回',
 }
 export default function AccountPage() {
   const { account, refresh } = useAccount()

@@ -4,7 +4,13 @@ import { useEffect, useState } from 'react'
 
 import { getAccessToken } from '@/lib/api'
 import type { CreationImage } from '@/lib/creation-images'
-import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
+import type {
+  CommerceTaskType,
+  GenerationModel,
+  ImageBackground,
+  ImageQuality,
+  ImageTask,
+} from '@/lib/contracts'
 import type { GenerationQuote } from '@/lib/credits'
 
 import { shouldSkipRegenerateConfirm } from './regenerate-dialog'
@@ -46,6 +52,9 @@ export interface UseGenerationFlowOptions {
   moduleCounts: Record<string, number>
   recreateStrength: 'style' | 'high'
   enhancements: string[]
+  background?: ImageBackground
+  imageTask?: ImageTask
+  quality?: ImageQuality
   // 外部动作
   submit: (params: SubmitParams) => Promise<void>
   onLogin: () => void
@@ -95,6 +104,9 @@ export function useGenerationFlow({
   moduleCounts,
   recreateStrength,
   enhancements,
+  background = 'auto',
+  imageTask = 'generate',
+  quality = 'auto',
   submit,
   onLogin,
   onSubmitted,
@@ -132,6 +144,9 @@ export function useGenerationFlow({
       aspectRatio,
       resolution,
       count: mode === 'general' ? count : commerceCount,
+      ...(background !== 'auto' ? { background } : {}),
+      ...(imageTask !== 'generate' ? { imageTask } : {}),
+      ...(quality !== 'auto' ? { quality } : {}),
     }
 
     if (mode === 'general') {

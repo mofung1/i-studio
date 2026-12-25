@@ -26,7 +26,6 @@ import {
 } from 'react'
 import { AssetLibraryActions } from './assets/asset-library-navigation'
 import { AssetListCacheContext, type PromptListPage } from './assets/asset-list-cache'
-import { useLibraryPreview } from './assets/use-library-preview'
 import layout from './assets/library-layout.module.css'
 import { LibraryLoadMore } from './assets/library-load-more'
 import styles from './personal-prompt-library.module.css'
@@ -49,12 +48,8 @@ import {
 export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
   const cache = useContext(AssetListCacheContext)?.prompts
   const router = useRouter()
-  const showSidePreview = useLibraryPreview()
   const [items, setItems] = useState<PersonalPrompt[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0]
   const recordsRef = useRef<HTMLDivElement>(null)
-  const detailRef = useRef<HTMLDivElement>(null)
   const [categories, setCategories] = useState<string[]>([])
   const [category, setCategory] = useState('all')
   const [search, setSearch] = useState('')
@@ -95,9 +90,6 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
   const filterRef = useRef(key)
   const hasFilters = Boolean(query || favorite || category !== 'all')
   filterRef.current = key
-  useLayoutEffect(() => {
-    if (detailRef.current) detailRef.current.scrollTop = 0
-  }, [selectedItem?.id])
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 250)
     return () => window.clearTimeout(timer)
@@ -179,7 +171,6 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
     setItems(previous?.items ?? [])
     setCategories(previous?.categories ?? [])
     setTotal(previous?.total ?? 0)
-    setSelectedId(null)
     if (recordsRef.current) recordsRef.current.scrollTop = 0
     setError('')
     setMoreBusy(false)
@@ -274,11 +265,11 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
       )
     )
   }
-  function renderEdit(item: PersonalPrompt, iconOnly: boolean) {
+  function renderEdit(item: PersonalPrompt) {
     return (
       <button
         type="button"
-        className={iconOnly ? styles.iconButton : 'studio-secondary'}
+        className={styles.iconButton}
         aria-label={`编辑 ${item.title}`}
         title="编辑与版本记录"
         onClick={() => {
@@ -287,7 +278,6 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
         }}
       >
         <Pencil size={15} aria-hidden="true" />
-        {!iconOnly && '编辑'}
       </button>
     )
   }
@@ -319,7 +309,7 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
       </>
     )
   }
-  function renderPromptActions(item: PersonalPrompt, inPanel = false) {
+  function renderPromptActions(item: PersonalPrompt) {
     return (
       <div className={`${layout.actions} ${styles.actions}`}>
         {trash ? (
@@ -344,21 +334,16 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
           <>
             <button
               type="button"
-              className={inPanel ? 'studio-secondary' : styles.iconButton}
+              className={styles.iconButton}
               aria-label={`复制 ${item.title}`}
               title="复制提示词"
               disabled={!!busy || !item.prompt}
               onClick={() => void action('copy', () => copyText(item.prompt), '已复制')}
             >
               <Copy size={15} aria-hidden="true" />
-              {inPanel && '复制提示词'}
             </button>
-            {!inPanel && (
-              <>
-                {renderEdit(item, true)}
-                {renderPromptMaintenance(item)}
-              </>
-            )}
+            {renderEdit(item)}
+            {renderPromptMaintenance(item)}
             <button
               type="button"
               className={`studio-primary ${layout.primaryAction}`}
@@ -442,7 +427,7 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
           )}
         </div>
       </AssetLibraryActions>
-      <div className={`${layout.workspace}${showSidePreview ? ` ${layout.split}` : ''}`}>
+      <div className={layout.workspace}>
         <section
           className={layout.panel}
           aria-labelledby="personal-library-title"
@@ -531,7 +516,6 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
             ) : (
               <div className={styles.grid}>
                 {items.map((item) => {
-                  const selected = showSidePreview && selectedItem?.id === item.id
                   const summary = (
                     <>
                       <strong className={styles.cardTitle}>
@@ -559,29 +543,11 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
                     </>
                   )
                   return (
-                    <article
-                      key={item.id}
-                      className={styles.card}
-                      data-selected={selected || undefined}
-                    >
+                    <article key={item.id} className={styles.card}>
                       <div className={styles.cardFavorite}>{renderFavorite(item)}</div>
-                      {showSidePreview ? (
-                        <button
-                          type="button"
-                          className={styles.cardSelect}
-                          aria-label={`查看 ${item.title}`}
-                          aria-pressed={selected}
-                          onClick={() => setSelectedId(item.id)}
-                        >
-                          {summary}
-                        </button>
-                      ) : (
-                        <>
-                          <div className={styles.cardSummary}>{summary}</div>
-                          {renderApplyError(item)}
-                          {renderPromptActions(item)}
-                        </>
-                      )}
+                      <div className={styles.cardSummary}>{summary}</div>
+                      {renderApplyError(item)}
+                      {renderPromptActions(item)}
                     </article>
                   )
                 })}
@@ -622,62 +588,6 @@ export function PersonalPromptLibrary({ kind }: { kind: 'prompt' | 'preset' }) {
             )}
           </div>
         </section>
-        {showSidePreview && (
-          <aside className={layout.panel} aria-labelledby="prompt-preview-title">
-            <div className={layout.panelHead}>
-              <h2 className={layout.heading} id="prompt-preview-title">
-                <span className={layout.headingIcon}>
-                  <PromptIcon size={15} aria-hidden="true" />
-                </span>
-                {selectedItem?.title || (kind === 'preset' ? '预设详情' : '提示词详情')}
-              </h2>
-              {selectedItem && !loading && !trash && renderEdit(selectedItem, false)}
-            </div>
-            {selectedItem && !loading ? (
-              <>
-                <div
-                  className={`${layout.scroll} ${layout.detail} ${styles.preview}`}
-                  ref={detailRef}
-                  role="region"
-                  aria-label="创作详情"
-                  tabIndex={0}
-                >
-                  <div className={layout.panelHead}>
-                    <div className={styles.previewMetadata}>
-                      <span className={styles.category}>{selectedItem.category || '未分类'}</span>
-                      {selectedItem.tags.map((tag) => (
-                        <span key={tag} className={styles.category}>
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                    {!trash && (
-                      <div className={layout.actions}>{renderPromptMaintenance(selectedItem)}</div>
-                    )}
-                  </div>
-                  {selectedItem.kind === 'preset' && (
-                    <div className="personal-preset-summary">
-                      {presetDescription(selectedItem.config)}
-                    </div>
-                  )}
-                  {selectedItem.prompt && (
-                    <>
-                      <h3>提示词内容</h3>
-                      <p className={styles.promptText}>{selectedItem.prompt}</p>
-                    </>
-                  )}
-                  {renderApplyError(selectedItem)}
-                </div>
-                {renderPromptActions(selectedItem, true)}
-              </>
-            ) : (
-              <div className={layout.empty}>
-                <PromptIcon size={24} aria-hidden="true" />
-                <p>{loading ? '正在读取…' : '暂无可预览的内容'}</p>
-              </div>
-            )}
-          </aside>
-        )}
       </div>
       {sharing && (
         <PersonalPromptShare

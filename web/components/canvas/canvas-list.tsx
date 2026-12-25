@@ -53,10 +53,10 @@ function CanvasPreviewGraph({ nodes, edges }: CanvasPreview) {
         return (
           <line
             key={`${edge.source}:${edge.target}:${index}`}
-            x1={source.x + source.width / 2}
-            y1={source.y + source.height}
-            x2={target.x + target.width / 2}
-            y2={target.y}
+            x1={source.x + source.width}
+            y1={source.y + source.height / 2}
+            x2={target.x}
+            y2={target.y + target.height / 2}
           />
         )
       })}

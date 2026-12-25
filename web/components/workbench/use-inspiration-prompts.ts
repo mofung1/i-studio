@@ -82,7 +82,7 @@ export function useInspirationPrompts() {
         } catch {
           throw new Error('灵感加载失败，请检查网络后重试')
         }
-        if (!response.ok) throw new Error('灵感库加载失败')
+        if (!response.ok) throw new Error('灵感创作加载失败')
         const data = (await response.json()) as InspirationResponse
         if (controller.signal.aborted || requestRef.current !== controller) return
         setPrompts((prev) => {

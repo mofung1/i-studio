@@ -428,3 +428,60 @@ func TestClothingPlannerUsesCustomTemplateAndFixedResponseContract(t *testing.T)
 		t.Fatal("manual shot plan lost saved defaults", w.Body.String())
 	}
 }
+
+func TestP0EcommerceVisualCopywritingEnhancements(t *testing.T) {
+	// 1. 商品主图首图 & 卖点主图 + 拼多多平台差异化 + 整组视觉风格锁
+	heroPrompt := promptForInput(map[string]any{
+		"mode": "commerce", "taskType": "product-main", "moduleMode": "custom",
+		"generationModule": "hero", "moduleHint": commerceModuleHint("product-main", "hero"),
+		"platform": "pinduoduo", "outputLanguage": "none", "prompt": "无线蓝牙降噪耳机，哑光奶白充电仓",
+		"productAssetIds": []any{"p1"}, "sourceImages": []map[string]string{{"role": "product"}},
+	})
+	for _, want := range []string{"缩略图尺寸下依然轮廓鲜明", "适配目标平台：拼多多", "锁定相同的主色调、台面材质与影调软硬"} {
+		if !strings.Contains(heroPrompt, want) {
+			t.Fatalf("hero prompt missing %q: %s", want, heroPrompt)
+		}
+	}
+	t.Logf("[P0 product-main/hero + pinduoduo + none]\n%s", heroPrompt)
+
+	sellingPrompt := promptForInput(map[string]any{
+		"mode": "commerce", "taskType": "product-main", "moduleMode": "custom",
+		"generationModule": "selling", "moduleHint": commerceModuleHint("product-main", "selling"),
+		"platform": "tmall", "outputLanguage": "zh-CN", "prompt": "降噪深度 45dB，续航 30 小时",
+		"productAssetIds": []any{"p1"}, "sourceImages": []map[string]string{{"role": "product"}},
+	})
+	for _, want := range []string{"围绕单一已确认核心卖点构图", "适配目标平台：天猫", "简短主标（8 字以内）与 1 句副标（15 字以内）"} {
+		if !strings.Contains(sellingPrompt, want) {
+			t.Fatalf("selling prompt missing %q: %s", want, sellingPrompt)
+		}
+	}
+	t.Logf("[P0 product-main/selling + tmall + zh-CN]\n%s", sellingPrompt)
+
+	// 2. 详情页信息型模块：无文字时主体偏置保留负空间；有文字时分区限字
+	specVisual := promptForInput(detailPlanInput("spec", "jd"))
+	for _, want := range []string{"商品偏置一侧或下方，另一侧保留干净负空间", "主体偏置构图，在一侧保留干净背景负空间", "适配目标平台：京东"} {
+		if !strings.Contains(specVisual, want) {
+			t.Fatalf("spec visual prompt missing %q: %s", want, specVisual)
+		}
+	}
+	t.Logf("[P0 detail-page/spec + jd + none]\n%s", specVisual)
+
+	// 3. AI 帮写（requirements）系统指令包含风格锁、转化重心和限字留白原则
+	s := testAIStore(t)
+	r := newPromptRequestWithFields(t, "token", "316 不锈钢保温杯，长效保温", 0, [][2]string{
+		{"taskType", "product-main"}, {"platform", "taobao"}, {"outputLanguage", "zh-CN"},
+		{"moduleMode", "custom"}, {"modules", "主图首图×1,卖点主图×1"}, {"moduleKeys", "hero×1,selling×1"},
+	})
+	if err := r.ParseMultipartForm(maxPromptBodySize); err != nil {
+		t.Fatal(err)
+	}
+	system, _, err := s.buildPrompt("requirements", "316 不锈钢保温杯，长效保温", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"整组视觉风格锁", "8 字以内", "15 字以内", "重点服务信息流点击与一眼识别"} {
+		if !strings.Contains(system, want) {
+			t.Fatalf("requirements system prompt missing %q", want)
+		}
+	}
+}

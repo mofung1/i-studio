@@ -34,7 +34,11 @@ export function useModelCatalog({
   const [imageEndpoints, setImageEndpoints] = useState<PublicImageModel[]>([])
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null)
   const [promptEnhanceEnabled, setPromptEnhanceEnabled] = useState(false)
+  const [promptEnhanceCostMinor, setPromptEnhanceCostMinor] = useState(0)
+  const [creditName, setCreditName] = useState('积分')
   const [promptVision, setPromptVision] = useState(false)
+  const [agentEnabled, setAgentEnabled] = useState(false)
+  const [agentVision, setAgentVision] = useState(false)
   const [modelsLoading, setModelsLoading] = useState(true)
   const [modelsError, setModelsError] = useState('')
   const [modelsRevision, setModelsRevision] = useState(0)
@@ -62,7 +66,10 @@ export function useModelCatalog({
         (data: {
           aiEnabled?: boolean
           promptEnhanceEnabled?: boolean
+          promptEnhanceCostMinor?: number
           promptVision?: boolean
+          agentEnabled?: boolean
+          agentVision?: boolean
           imageEndpoints?: PublicImageModel[]
           creditName?: string
         }) => {
@@ -73,7 +80,11 @@ export function useModelCatalog({
           }))
           setAiEnabled(Boolean(data.aiEnabled) && endpoints.length > 0)
           setPromptEnhanceEnabled(Boolean(data.promptEnhanceEnabled))
+          setPromptEnhanceCostMinor(Math.max(0, Number(data.promptEnhanceCostMinor ?? 0) || 0))
+          setCreditName(data.creditName ?? '积分')
           setPromptVision(Boolean(data.promptVision))
+          setAgentEnabled(Boolean(data.agentEnabled ?? data.promptEnhanceEnabled))
+          setAgentVision(Boolean(data.agentVision ?? data.promptVision))
           setImageEndpoints(endpoints)
           if (restorationFailed) return
           const selected = selectedEndpointRef.current
@@ -126,7 +137,11 @@ export function useModelCatalog({
     imageEndpoints,
     aiEnabled,
     promptEnhanceEnabled,
+    promptEnhanceCostMinor,
+    creditName,
     promptVision,
+    agentEnabled,
+    agentVision,
     modelsLoading,
     modelsError,
     reloadModels: () => setModelsRevision((value) => value + 1),

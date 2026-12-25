@@ -360,3 +360,97 @@ func TestPromptEnhanceProviderErrorsDoNotExposeSecrets(t *testing.T) {
 		})
 	}
 }
+
+func TestPromptEnhanceCreditsDeductionAndRefund(t *testing.T) {
+	s, _, _ := operationTestServer(t)
+	if _, err := s.ai.save("", testEndpointInput("prompt", "openai_chat")); err != nil {
+		t.Fatal(err)
+	}
+	token := s.testToken(domain.User{ID: "enhance-member"})
+	admin := s.testAdminToken(domain.User{ID: "operator"})
+	client := &fakePromptClient{model: "deepseek-flash", reply: "优化后的提示词"}
+	s.promptClient = client
+
+	// Insufficient balance when default cost is 100 minor (1 credit)
+	w := httptest.NewRecorder()
+	s.promptEnhance(w, newPromptRequest(t, token, "一只橘猫", 0))
+	if w.Code != http.StatusPaymentRequired || !strings.Contains(w.Body.String(), "INSUFFICIENT_CREDITS") {
+		t.Fatalf("expected 402 insufficient credits, got %d %s", w.Code, w.Body.String())
+	}
+	if client.lastText != "" {
+		t.Fatalf("upstream client should not be called when credits are insufficient")
+	}
+
+	// Fund enhance-member with 250 minor (2.5 credits)
+	if _, err := s.db.Exec("UPDATE credit_accounts SET available=250 WHERE user_id='enhance-member'"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Successful prompt enhancement deducts 100 minor and logs credit_ledger
+	w = httptest.NewRecorder()
+	s.promptEnhance(w, newPromptRequest(t, token, "一只橘猫", 0))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 on funded enhance, got %d %s", w.Code, w.Body.String())
+	}
+	var payload struct {
+		ChargedMinor   int64 `json:"chargedMinor"`
+		AvailableMinor int64 `json:"availableMinor"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &payload)
+	if payload.ChargedMinor != 100 || payload.AvailableMinor != 150 {
+		t.Fatalf("unexpected charge payload: %+v", payload)
+	}
+	var available, held int64
+	if err := s.db.QueryRow("SELECT available, held FROM credit_accounts WHERE user_id='enhance-member'").Scan(&available, &held); err != nil || available != 150 || held != 0 {
+		t.Fatalf("unexpected balance after charge: available=%d held=%d err=%v", available, held, err)
+	}
+
+	// Upstream failure refunds automatically without touching held
+	s.promptClient = &fakePromptClient{model: "deepseek-flash", err: context.DeadlineExceeded}
+	w = httptest.NewRecorder()
+	s.promptEnhance(w, newPromptRequest(t, token, "一只橘猫", 0))
+	if w.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504 on timeout, got %d", w.Code)
+	}
+	if err := s.db.QueryRow("SELECT available, held FROM credit_accounts WHERE user_id='enhance-member'").Scan(&available, &held); err != nil || available != 150 || held != 0 {
+		t.Fatalf("expected full refund on upstream failure: available=%d held=%d err=%v", available, held, err)
+	}
+
+	// Empty upstream reply also refunds automatically
+	s.promptClient = &fakePromptClient{model: "deepseek-flash", reply: "   "}
+	w = httptest.NewRecorder()
+	s.promptEnhance(w, newPromptRequest(t, token, "一只橘猫", 0))
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("expected 502 on empty reply, got %d", w.Code)
+	}
+	if err := s.db.QueryRow("SELECT available, held FROM credit_accounts WHERE user_id='enhance-member'").Scan(&available, &held); err != nil || available != 150 || held != 0 {
+		t.Fatalf("expected full refund on empty reply: available=%d held=%d err=%v", available, held, err)
+	}
+
+	// Admin overview reflects net 100 minor charged today
+	ov := operationRequest(s, http.MethodGet, "/v1/admin/overview", "", admin, s.router().ServeHTTP)
+	if ov.Code != http.StatusOK || !strings.Contains(ov.Body.String(), `"todayCharged":100`) {
+		t.Fatalf("expected todayCharged 100 in overview, got %d %s", ov.Code, ov.Body.String())
+	}
+
+	// Capabilities returns promptEnhanceCostMinor
+	capW := operationRequest(s, http.MethodGet, "/v1/generation/capabilities", "", token, s.router().ServeHTTP)
+	if capW.Code != http.StatusOK || !strings.Contains(capW.Body.String(), `"promptEnhanceCostMinor":100`) {
+		t.Fatalf("expected promptEnhanceCostMinor 100 in capabilities, got %d %s", capW.Code, capW.Body.String())
+	}
+
+	// Admin can set promptEnhanceCostMinor to 0 (free)
+	putW := operationRequest(s, http.MethodPut, "/v1/admin/settings", `{"promptEnhanceCostMinor":0}`, admin, s.router().ServeHTTP)
+	if putW.Code != http.StatusOK {
+		t.Fatalf("failed to update promptEnhanceCostMinor: %d %s", putW.Code, putW.Body.String())
+	}
+	s.promptClient = &fakePromptClient{model: "deepseek-flash", reply: "免费改写"}
+	w = httptest.NewRecorder()
+	s.promptEnhance(w, newPromptRequest(t, token, "一只橘猫", 0))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 when cost is 0, got %d %s", w.Code, w.Body.String())
+	}
+	if err := s.db.QueryRow("SELECT available FROM credit_accounts WHERE user_id='enhance-member'").Scan(&available); err != nil || available != 150 {
+		t.Fatalf("expected no deduction when cost=0, got %d %v", available, err)
+	}
+}

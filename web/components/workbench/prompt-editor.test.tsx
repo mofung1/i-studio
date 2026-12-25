@@ -224,3 +224,70 @@ it('refreshes the intrinsic editor height when a long prompt is pasted or shorte
   await edit(inlineInput(), '精简后的描述')
   expect(inlineInput().style.height).toBe('100px')
 })
+
+it('submits on Cmd/Ctrl+Enter unless IME composition is active', async () => {
+  const onSubmit = vi.fn()
+  await act(async () => root.render(<Editor onSubmit={onSubmit} />))
+
+  await act(async () => {
+    inlineInput().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }),
+    )
+  })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    inlineInput().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    inlineInput().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+    )
+  })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    inlineInput().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    inlineInput().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+    )
+  })
+  expect(onSubmit).toHaveBeenCalledTimes(2)
+})
+
+it('hides the expand button, places icon-only enhance in heading, and honors customHeight', async () => {
+  const enhance = vi.fn().mockResolvedValue('优化描述')
+  await act(async () =>
+    root.render(<Editor enhance={enhance} allowExpand={false} enhanceIconOnly customHeight={140} />),
+  )
+
+  expect(container.querySelector('[data-slot="prompt-expand"]')).toBeNull()
+  const headingEnhance = container.querySelector(
+    '[data-slot="prompt-heading"] .prompt-enhance',
+  ) as HTMLButtonElement | null
+  expect(headingEnhance).not.toBeNull()
+  expect(headingEnhance?.querySelector('.sr-only')?.textContent).toBe('AI 优化提示词')
+  expect(
+    container.querySelector('[data-slot="prompt-toolbar"] .prompt-enhance'),
+  ).toBeNull()
+  expect(inlineInput().style.height).toBe('140px')
+})
+
+it('suppresses inline error alerts when hideEnhanceFailure is enabled', async () => {
+  const enhance = vi
+    .fn()
+    .mockRejectedValue(new Error('AI 服务暂时未返回有效结果，原文已保留，请稍后重试'))
+  await act(async () =>
+    root.render(
+      <Editor enhance={enhance} enhanceIconOnly hideEnhanceFailure initial="保留原始画面描述" />,
+    ),
+  )
+
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('.prompt-enhance')!.click(),
+  )
+
+  expect(inlineInput().value).toBe('保留原始画面描述')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+  expect(container.querySelector<HTMLButtonElement>('.prompt-enhance')?.title).toContain(
+    'AI 服务暂时未返回有效结果',
+  )
+})

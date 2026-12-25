@@ -1,33 +1,24 @@
 'use client'
 
-import {
-  isStoredImage,
-  reuseExistingCreationImage,
-  sameCreationImage,
-  type CreationImage,
-} from '@/lib/creation-images'
-import { loadProtectedImage } from '@/components/authenticated-image'
+import { isStoredImage, type CreationImage } from '@/lib/creation-images'
 
-import { RotateCcw, ScanText, X } from 'lucide-react'
-import { Fragment, memo, useEffect, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { Fragment, memo, useRef, useState, type ReactNode } from 'react'
 import { CreatorPanel } from './creator-panel'
-import { usePromptReverse } from '@/components/prompt-reverse-provider'
-import { applyReverseText } from '@/lib/prompt-reverse'
 
 import type { GenerationModel } from '@/lib/contracts'
-import type { GenerationQuote } from '@/lib/credits'
-import { generalCreationExamples, type CreationExample } from '@/lib/creation-examples'
+import { formatCredits, type GenerationQuote } from '@/lib/credits'
+import type { CreationExample } from '@/lib/creation-examples'
 import { modelCompatibilityIssue, type PublicImageModel } from '@/lib/generation-models'
 import { ModelCompatibilityNotice } from './model-compatibility-notice'
 
-import type { CommerceTaskType } from '@/lib/contracts'
+import type { CommerceTaskType, ImageBackground, ImageQuality, ImageTask } from '@/lib/contracts'
 
 import { enhancePrompt, formatPrompt } from '@/lib/api'
 import { downscaleImageFiles } from '@/lib/image-file'
 
 import { AdvancedSettings } from './advanced-settings'
 import { BasicSettings } from './basic-settings'
-import { DescriptionExamplesMenu } from './description-examples-menu'
 import { GenerateBar } from './generate-bar'
 import type { CreditHelpNavigation } from '../generation-cost'
 import { PromptEditor } from './prompt-editor'
@@ -82,9 +73,14 @@ interface CreatorSidebarProps {
   aspectRatio: string
   resolution: string
   expectedCount: number
+  background: ImageBackground
+  imageTask: ImageTask
+  quality: ImageQuality
   aiEnabled: boolean | null
   /** 后端是否配置了提示词模型 */
   promptEnhanceEnabled: boolean
+  promptEnhanceCostMinor?: number
+  creditName?: string
   promptVision: boolean
   imageEndpoints: PublicImageModel[]
   modelsLoading?: boolean
@@ -113,6 +109,9 @@ interface CreatorSidebarProps {
   onSetCount: (count: number) => void
   onSetAspectRatio: (ratio: string) => void
   onSetResolution: (resolution: string) => void
+  onSetBackground: (background: ImageBackground) => void
+  onSetImageTask: (imageTask: ImageTask) => void
+  onSetQuality: (quality: ImageQuality) => void
   onCloseSheet: () => void
   onSubmit: () => void
   onConfirmCost?: (quote: GenerationQuote) => void
@@ -152,6 +151,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     aspectRatio,
     resolution,
     expectedCount,
+    background,
+    imageTask,
+    quality,
     aiEnabled,
     promptEnhanceEnabled,
     notice,
@@ -172,18 +174,41 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     onSetCount,
     onSetAspectRatio,
     onSetResolution,
+    onSetBackground,
+    onSetImageTask,
+    onSetQuality,
     onCloseSheet,
     onSubmit,
   } = props
 
   const selectedModel = props.imageEndpoints.find((endpoint) => endpoint.id === props.endpointId)
+  const imageCount =
+    mode === 'general'
+      ? referenceFiles.length
+      : task === 'viral-recreate'
+        ? productFiles.length + referenceFiles.length
+        : productFiles.length
   const modelParameters = {
     aspectRatio,
     resolution,
-    hasImages: mode === 'general' ? referenceFiles.length > 0 : productFiles.length > 0,
+    hasImages: imageCount > 0,
     requiresImages: mode === 'commerce',
+    imageCount,
+    count: expectedCount,
+    background,
+    imageTask,
+    quality,
+    hasMask: false,
   }
   const compatibilityIssue = modelCompatibilityIssue(selectedModel, modelParameters)
+  const canShortcutSubmit =
+    !isSubmitting &&
+    !isGenerating &&
+    aiEnabled === true &&
+    !props.templateBlockedReason &&
+    !compatibilityIssue &&
+    !(Boolean(props.recipeTitle) && productFiles.length === 0) &&
+    !props.onConfirmCost
   const referenceDisabledReason =
     selectedModel?.capabilities?.referenceImages === false
       ? '当前模型不支持图片输入，请选择兼容模型；已有素材仍会保留。'
@@ -192,20 +217,32 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
   const isGeneral = mode === 'general'
   const recipeSettingsCollapsible = Boolean(props.recipeTitle) && task !== 'product-main'
   const SettingsGroup = recipeSettingsCollapsible ? 'details' : Fragment
-  const { openReverse } = usePromptReverse()
-  const [reverseUndo, setReverseUndo] = useState<{
-    before: string
-    after: string
-    beforeFiles: CreationImage[]
-    afterFiles: CreationImage[]
-  } | null>(null)
-  useEffect(() => {
-    if (
-      reverseUndo &&
-      (props.prompt !== reverseUndo.after || props.referenceFiles !== reverseUndo.afterFiles)
-    )
-      setReverseUndo(null)
-  }, [props.prompt, props.referenceFiles, reverseUndo])
+  const dockPromptCardRef = useRef<HTMLDivElement>(null)
+  const [dockPromptHeight, setDockPromptHeight] = useState<number | null>(null)
+  const startDockResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const target = event.currentTarget
+    const pointerId = event.pointerId
+    target.setPointerCapture?.(pointerId)
+    const textarea = dockPromptCardRef.current?.querySelector<HTMLTextAreaElement>('textarea')
+    const startHeight = textarea?.getBoundingClientRect().height ?? 42
+    const startY = event.clientY
+    const maxHeight = Math.max(180, Math.round(window.innerHeight * 0.45))
+    const onMove = (moveEvent: PointerEvent) => {
+      const next = Math.round(startHeight + (startY - moveEvent.clientY))
+      setDockPromptHeight(Math.max(38, Math.min(maxHeight, next)))
+    }
+    const onUp = () => {
+      target.releasePointerCapture?.(pointerId)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
   const assetLabel = isGeneral ? '参考图片' : ASSET_LABELS[task]
   const assetFiles = isGeneral ? referenceFiles : productFiles
   const maxFiles = referenceLimit(mode, task)
@@ -234,12 +271,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
     : task === 'viral-recreate'
       ? [...productFiles, ...referenceFiles]
       : productFiles
-  // 不向用户暴露用了哪个模型；只有未接入 AI 时才说明当前是本地规则
-  const enhanceHelper = !promptEnhanceEnabled
-    ? '未配置 Prompt AI，将仅整理输入文字，不分析图片。'
-    : !props.promptVision
-      ? '当前提示词模型不支持图片识别，请先输入大概的生图内容，再提交给 AI 优化提示词。'
-      : undefined
   // 空输入时点按钮给出的具体指引（比“请先上传图片或输入文字”更好照做）
   const enhanceBlockedReason = isGeneral
     ? '请先上传参考图片，或输入画面描述'
@@ -316,8 +347,18 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       referenceStrength={referenceStrength}
       onSetStyle={onSetStyle}
       onSetReferenceStrength={onSetReferenceStrength}
+      background={background}
+      onSetBackground={onSetBackground}
+      imageTask={imageTask}
+      onSetImageTask={onSetImageTask}
+      quality={quality}
+      onSetQuality={onSetQuality}
     />
   )
+
+  const currentModelName =
+    props.imageEndpoints.find((endpoint) => endpoint.id === props.endpointId)?.name ??
+    optionLabel(modelOptions, model)
 
   return (
     <CreatorPanel
@@ -328,16 +369,39 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       onSetSide={props.onSetConfigSide}
       onToggle={props.onToggleConfig}
       onResetLayout={props.onResetLayout}
-      currentModel={
-        props.imageEndpoints.find((endpoint) => endpoint.id === props.endpointId)?.name ??
-        optionLabel(modelOptions, model)
-      }
+      currentModel={currentModelName}
       notice={notice}
       isSubmitting={isSubmitting}
       isGenerating={isGenerating}
       taskStatus={props.generationStatus}
       hasDeliveredImages={props.hasDeliveredImages}
     >
+      {isGeneral && !props.configCollapsed && (
+        <div
+          className="general-composer-resize-handle"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="向上拖动调整输入框高度"
+          title="向上拖动调整高度，双击恢复默认"
+          tabIndex={0}
+          onPointerDown={startDockResize}
+          onDoubleClick={() => setDockPromptHeight(null)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            event.preventDefault()
+            const current =
+              dockPromptHeight ??
+              Math.round(
+                dockPromptCardRef.current
+                  ?.querySelector<HTMLTextAreaElement>('textarea')
+                  ?.getBoundingClientRect().height ?? 42,
+              )
+            const maxHeight = Math.max(180, Math.round(window.innerHeight * 0.45))
+            const next = current + (event.key === 'ArrowUp' ? 24 : -24)
+            setDockPromptHeight(Math.max(38, Math.min(maxHeight, next)))
+          }}
+        />
+      )}
       <div
         id="creation-settings-body"
         className="configuration-scroll"
@@ -365,20 +429,41 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
           )}
           {isGeneral ? (
             <div className="composer-input-grid">
-              <div className="form-section config-card config-card-prompt">
+              <div ref={dockPromptCardRef} className="form-section config-card config-card-prompt">
                 <PromptEditor
                   draftStatus={props.draftStatus}
                   draftError={props.draftError}
                   onRetryDraft={props.onRetryDraft}
                   value={prompt}
                   onChange={onSetPrompt}
+                  onSubmit={canShortcutSubmit ? onSubmit : undefined}
+                  allowExpand={false}
+                  enhanceIconOnly
+                  hideEnhanceFailure
+                  customHeight={dockPromptHeight}
                   ariaLabel="画面描述"
                   placeholder="描述主体、场景和风格，或添加参考图片。"
-                  enhance={async (value) =>
-                    promptEnhanceEnabled
-                      ? runEnhance('prompt', value)
-                      : (await formatPrompt(value, style)).text
-                  }
+                  enhance={async (value) => {
+                    if (!promptEnhanceEnabled) return (await formatPrompt(value, style)).text
+                    try {
+                      return await runEnhance('prompt', value)
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : ''
+                      if (
+                        value.trim() &&
+                        !msg.includes('不足') &&
+                        !msg.includes('登录') &&
+                        !msg.includes('停用')
+                      ) {
+                        try {
+                          return (await formatPrompt(value, style)).text
+                        } catch {
+                          throw err
+                        }
+                      }
+                      throw err
+                    }
+                  }}
                   enhanceDisabledReason={
                     !prompt.trim() && (!promptEnhanceEnabled || enhanceImages.length === 0)
                       ? promptEnhanceEnabled
@@ -386,95 +471,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                         : '请先输入画面描述'
                       : undefined
                   }
-                  helper={enhanceHelper}
                   enhanceLabel={promptEnhanceEnabled ? 'AI 优化' : '整理描述'}
-                  inlineAction={
-                    !prompt.trim() && props.onApplyExample ? (
-                      <DescriptionExamplesMenu
-                        examples={generalCreationExamples}
-                        disabled={isGenerating || isSubmitting}
-                        compact
-                        onApply={props.onApplyExample}
-                      />
-                    ) : undefined
-                  }
-                  actions={
-                    <>
-                      {reverseUndo && (
-                        <button
-                          type="button"
-                          className="prompt-undo"
-                          onClick={() => {
-                            onSetPrompt(reverseUndo.before)
-                            onSetReferenceFiles(reverseUndo.beforeFiles)
-                            setReverseUndo(null)
-                          }}
-                        >
-                          <RotateCcw size={13} aria-hidden="true" />
-                          撤销反推
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="prompt-enhance"
-                        onClick={() =>
-                          openReverse({
-                            ...(referenceFiles[0] && isStoredImage(referenceFiles[0])
-                              ? {
-                                  assetId: referenceFiles[0].assetId,
-                                  imageName: referenceFiles[0].name,
-                                }
-                              : {
-                                  files: referenceFiles.filter(
-                                    (image): image is File => !isStoredImage(image),
-                                  ),
-                                }),
-                            currentPrompt: prompt,
-                            onApply: async ({ text, referenceFile, action }) => {
-                              if (referenceFile)
-                                referenceFile = await reuseExistingCreationImage(
-                                  referenceFile,
-                                  referenceFiles,
-                                  async (image) =>
-                                    (await loadProtectedImage(image.contentPath)).blob,
-                                )
-                              const alreadyIncluded =
-                                referenceFile &&
-                                referenceFiles.some((image) =>
-                                  sameCreationImage(image, referenceFile),
-                                )
-                              if (
-                                referenceFile &&
-                                !alreadyIncluded &&
-                                referenceFiles.length >= maxFiles
-                              )
-                                throw new Error('参考图已达上限，请先移除一张再应用')
-                              const nextPrompt = applyReverseText(prompt, text, action)
-                              if (nextPrompt.length > 10000)
-                                throw new Error(
-                                  '追加后的描述超过 10000 字，请选择替换或精简后再应用',
-                                )
-                              const nextFiles =
-                                referenceFile && !alreadyIncluded
-                                  ? [...referenceFiles, referenceFile]
-                                  : referenceFiles
-                              setReverseUndo({
-                                before: prompt,
-                                after: nextPrompt,
-                                beforeFiles: referenceFiles,
-                                afterFiles: nextFiles,
-                              })
-                              onSetPrompt(nextPrompt)
-                              onSetReferenceFiles(nextFiles)
-                            },
-                          })
-                        }
-                      >
-                        <ScanText size={14} aria-hidden="true" />
-                        图片反推
-                      </button>
-                    </>
-                  }
                   compact
                   collapsed={props.configCollapsed}
                 />
@@ -496,7 +493,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   max={maxFiles}
                   onChange={onSetReferenceFiles}
                   labelFor={(index) => `参考 ${index + 1}`}
-                  emptyTitle="添加参考图片"
+                  emptyTitle="参考素材"
                   emptyHint="选择本地图片或素材库"
                   acceptedHint={`JPG / PNG / WebP · 最多 ${maxFiles} 张`}
                   collapseAt={2}
@@ -525,16 +522,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                 onChange={onSetProductFiles}
                 labelFor={(index) => (index === 0 ? '主图' : `素材 ${index + 1}`)}
                 emptyTitle="上传商品原图"
-                emptyHint="拖入图片，或打开素材选择器"
-                acceptedHint={`JPG / PNG / WebP · 最多 ${maxFiles} 张`}
+                emptyHint=""
+                acceptedHint=""
               />
-              {!props.recipeTitle && (
-                <p className="field-helper">
-                  {task === 'product-retouch'
-                    ? '以原图为基础做局部精修；需要换底或调整角度时，请在补充要求中说明。'
-                    : '多张素材请使用同一商品的不同角度，外观、包装与文字以这些原图为准。'}
-                </p>
-              )}
             </fieldset>
           )}
 
@@ -551,10 +541,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                 onChange={onSetReferenceFiles}
                 labelFor={() => '参考图'}
                 emptyTitle="添加参考爆款图"
-                emptyHint="选择本地图片或素材库"
-                acceptedHint="JPG / PNG / WebP · 仅 1 张"
+                emptyHint=""
+                acceptedHint=""
               />
-              <p className="field-helper">只参考构图、背景与光影；最终商品和包装来自商品原图。</p>
             </fieldset>
           )}
 
@@ -591,6 +580,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                   onRetryDraft={props.onRetryDraft}
                   value={requirements}
                   onChange={onSetRequirements}
+                  onSubmit={canShortcutSubmit ? onSubmit : undefined}
                   ariaLabel={requirementsLabel}
                   maxLength={usesModules ? 2000 : 1000}
                   placeholder={requirementsPlaceholder}
@@ -600,6 +590,11 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                       : (await formatPrompt(value, style)).text
                   }
                   enhanceLabel={promptEnhanceEnabled ? 'AI 帮写' : '整理描述'}
+                  enhanceTitle={
+                    promptEnhanceEnabled && (props.promptEnhanceCostMinor ?? 0) > 0
+                      ? `用 AI 整理当前描述（消耗 ${formatCredits(props.promptEnhanceCostMinor!)} ${props.creditName ?? '积分'}）`
+                      : undefined
+                  }
                   enhanceDisabledReason={
                     !requirements.trim() && (!promptEnhanceEnabled || enhanceImages.length === 0)
                       ? promptEnhanceEnabled
@@ -607,7 +602,6 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
                         : '请先输入补充需求'
                       : undefined
                   }
-                  helper={enhanceHelper}
                 />
               </div>
             </SettingsGroup>
@@ -630,7 +624,7 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
       <GenerateBar
         modelId={props.endpointId}
         title={title}
-        buttonLabel={isGeneral ? `生成 ${expectedCount} 张` : undefined}
+        buttonLabel={isGeneral ? `生成 ${expectedCount} 张` : '立即生成'}
         expectedCount={expectedCount}
         aspectRatio={aspectRatio}
         resolution={resolution}
@@ -640,6 +634,9 @@ export const CreatorSidebar = memo(function CreatorSidebar(props: CreatorSidebar
         aiEnabled={aiEnabled}
         onConfirmCost={props.onConfirmCost}
         creditHelp={props.creditHelp}
+        hideCost
+        hideMeta={!isGeneral}
+        iconOnlySubmit={isGeneral}
         disabledReason={props.templateBlockedReason || compatibilityIssue}
         needsProductImage={Boolean(props.recipeTitle) && productFiles.length === 0}
         onSubmit={onSubmit}

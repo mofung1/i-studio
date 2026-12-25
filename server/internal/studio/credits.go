@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -81,45 +82,47 @@ func (s *Service) generationQuote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) createChargedTask(w http.ResponseWriter, r *http.Request, uid string, input map[string]any) {
-	for _, key := range []string{"generationPrompts", "sourceImages", "sourceMask", "protocolClient", "protocol", "moduleHint", "generationModule", "taskId", "productSnapshot"} {
-		delete(input, key)
-	}
-	if err := s.hydrateProductGeneration(uid, input); err != nil {
-		s.operationFailure(w, err)
-		return
-	}
-	if input["productId"] != nil {
-		if err := validateGenerationInput(input); err != nil {
-			s.error(w, 400, "PRODUCT_INPUT_INVALID", err.Error())
-			return
-		}
-	}
-	if err := s.validateProductMask(uid, input); err != nil {
-		s.error(w, 400, "EDIT_MASK_INVALID", err.Error())
-		return
-	}
-
 	expected, err := strconv.ParseInt(r.Header.Get("X-Expected-Unit-Price"), 10, 64)
 	key := r.Header.Get("Idempotency-Key")
 	if err != nil || expected < 0 || len(key) < 8 || len(key) > 100 {
 		s.error(w, 400, "SUBMISSION_INVALID", "请刷新模型价格后重新提交")
 		return
 	}
-	ctx := r.Context()
-	t, fresh, err := s.reserveGeneration(ctx, uid, key, expected, input)
+	t, err := s.submitChargedTask(r.Context(), uid, key, expected, input)
 	if err != nil {
 		s.operationFailure(w, err)
 		return
+	}
+	s.json(w, 202, map[string]any{"task": t, "aiEnabled": true, "message": "任务已创建，余额已预留"})
+}
+
+func (s *Service) submitChargedTask(ctx context.Context, uid, key string, expected int64, input map[string]any) (domain.GenerationTask, error) {
+	for _, k := range []string{"generationPrompts", "sourceImages", "sourceMask", "protocolClient", "protocol", "moduleHint", "generationModule", "commerceStyleLock", "commerceShotPlan", "viralReferenceStructure", "taskId", "productSnapshot"} {
+		delete(input, k)
+	}
+	if err := s.hydrateProductGeneration(uid, input); err != nil {
+		return domain.GenerationTask{}, err
+	}
+	if input["productId"] != nil {
+		if err := validateGenerationInput(input); err != nil {
+			return domain.GenerationTask{}, &operationError{400, "PRODUCT_INPUT_INVALID", err.Error()}
+		}
+	}
+	if err := s.validateProductMask(uid, input); err != nil {
+		return domain.GenerationTask{}, &operationError{400, "EDIT_MASK_INVALID", err.Error()}
+	}
+	t, fresh, err := s.reserveGeneration(ctx, uid, key, expected, input)
+	if err != nil {
+		return domain.GenerationTask{}, err
 	}
 	if fresh && (s.queue == nil || !s.queue.enqueue(t.ID)) {
 		tr, queued := s.loadGenerationTrace(ctx, t.ID)
 		queued.finish(ctx, traceFailed, "queue_unavailable", "任务未能进入生成队列", nil)
 		s.finishTracedImage(ctx, tr, t.ID, "failed", nil, nil, "生成队列暂时不可用，预留余额已退回")
-		s.error(w, 503, "GENERATION_QUEUE_FULL", "生成队列暂时不可用，预留余额已退回")
-		return
+		return domain.GenerationTask{}, &operationError{503, "GENERATION_QUEUE_FULL", "生成队列暂时不可用，预留余额已退回"}
 	}
 	s.attachBilling(&t)
-	s.json(w, 202, map[string]any{"task": t, "aiEnabled": true, "message": "任务已创建，余额已预留"})
+	return t, nil
 }
 
 func (s *Service) reserveGeneration(ctx context.Context, uid, key string, expected int64, input map[string]any) (domain.GenerationTask, bool, error) {
@@ -236,14 +239,7 @@ func (s *Service) reserveGeneration(ctx context.Context, uid, key string, expect
 	if err = validateImageProtocolParameters(endpoint.Protocol, input); err != nil {
 		return domain.GenerationTask{}, false, &operationError{400, "MODEL_PARAMETERS_INVALID", err.Error()}
 	}
-	modelParameters := map[string]any{
-		"aspectRatio": stringValue(input["aspectRatio"], "1:1"),
-		"resolution":  stringValue(input["resolution"], "2K"),
-		"count":       quantity,
-	}
-	if q := strings.TrimSpace(m.Capabilities.Quality); q == "low" || q == "medium" || q == "high" {
-		modelParameters["quality"] = q
-	}
+	modelParameters := frozenModelParameters(m.Capabilities, input, quantity)
 	providerRaw, _ := json.Marshal(frozenProvider{Version: 1, PublicModelID: m.ID, EndpointID: endpoint.ID, Protocol: endpoint.Protocol, BaseURL: endpoint.BaseURL, UpstreamModelID: endpoint.Model, TimeoutSeconds: endpoint.TimeoutSeconds, ModelParameters: modelParameters, CreditPrice: m.PriceMinor})
 	promptsRaw, _ := json.Marshal(prompts)
 	businessInput := imageTraceInput(input)
@@ -381,6 +377,31 @@ func (s *Service) settleGeneration(id, status string, images, modules []string, 
 	return err
 }
 
+// frozenModelParameters snapshots the effective generation parameters for the
+// charge record so retries keep the exact capability choices that were charged.
+func frozenModelParameters(c modelCapabilities, input map[string]any, quantity int) map[string]any {
+	params := map[string]any{
+		"aspectRatio": stringValue(input["aspectRatio"], "1:1"),
+		"resolution":  stringValue(input["resolution"], "2K"),
+		"count":       quantity,
+	}
+	if background := normalizedChoice(input, "background"); background != "" {
+		params["background"] = background
+	}
+	imageTask := normalizedChoice(input, "imageTask")
+	if imageTask == "upscale" {
+		params["imageTask"] = imageTask
+	}
+	if quality := normalizedChoice(input, "quality"); quality != "" {
+		params["quality"] = quality
+	} else if imageTask != "upscale" {
+		if q := strings.TrimSpace(c.Quality); q == "low" || q == "medium" || q == "high" {
+			params["quality"] = q
+		}
+	}
+	return params
+}
+
 func (s *Service) loadFrozenGeneration(id string, input map[string]any) error {
 	if s.db == nil {
 		return nil
@@ -423,4 +444,88 @@ func (s *Service) loadFrozenGeneration(id string, input map[string]any) error {
 	input["model"] = frozen.UpstreamModelID
 	input["protocol"] = frozen.Protocol
 	return nil
+}
+
+type promptEnhanceCharge struct {
+	id             string
+	cost           int64
+	creditName     string
+	availableAfter int64
+}
+
+func (s *Service) chargePromptEnhance(ctx context.Context, uid string) (promptEnhanceCharge, error) {
+	if s.db == nil {
+		return promptEnhanceCharge{}, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	defer tx.Rollback()
+	var raw []byte
+	c := defaultOperationSettings()
+	if err = tx.QueryRowContext(ctx, "SELECT config FROM operation_settings WHERE id=true FOR SHARE").Scan(&raw); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	if err = json.Unmarshal(raw, &c); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	if c.PromptEnhanceCostMinor <= 0 {
+		return promptEnhanceCharge{creditName: c.CreditName}, nil
+	}
+	var status string
+	if err = tx.QueryRowContext(ctx, "SELECT status FROM users WHERE id=$1 FOR UPDATE", uid).Scan(&status); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	if status != "active" {
+		return promptEnhanceCharge{}, &operationError{403, "ACCOUNT_DISABLED", "账号已停用"}
+	}
+	var available, held int64
+	if err = tx.QueryRowContext(ctx, "SELECT available,held FROM credit_accounts WHERE user_id=$1 FOR UPDATE", uid).Scan(&available, &held); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	cost := c.PromptEnhanceCostMinor
+	if available < cost {
+		return promptEnhanceCharge{}, &operationError{402, "INSUFFICIENT_CREDITS", fmt.Sprintf("%s不足，本次需要 %s %s", c.CreditName, formatCredits(cost), c.CreditName)}
+	}
+	chargeID := idgen.New()
+	available -= cost
+	if _, err = tx.ExecContext(ctx, "UPDATE credit_accounts SET available=$2,updated_at=now() WHERE user_id=$1", uid, available); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	note := fmt.Sprintf("AI 优化提示词；消耗 %s %s", formatCredits(cost), c.CreditName)
+	if _, err = tx.ExecContext(ctx, `INSERT INTO credit_ledger(user_id,kind,available_delta,held_delta,available_after,held_after,request_key,note) VALUES($1,'prompt_enhance',$2,0,$3,$4,$5,$6)`, uid, -cost, available, held, "prompt_enhance:"+chargeID, note); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return promptEnhanceCharge{}, err
+	}
+	return promptEnhanceCharge{id: chargeID, cost: cost, creditName: c.CreditName, availableAfter: available}, nil
+}
+
+func (s *Service) refundPromptEnhance(charge promptEnhanceCharge, uid string) {
+	if s.db == nil || charge.cost <= 0 || charge.id == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		log.Printf("prompt enhance refund begin failed: user=%s charge=%s err=%v", uid, charge.id, err)
+		return
+	}
+	defer tx.Rollback()
+	var available, held int64
+	if err = tx.QueryRowContext(ctx, "UPDATE credit_accounts SET available=available+$2,updated_at=now() WHERE user_id=$1 RETURNING available,held", uid, charge.cost).Scan(&available, &held); err != nil {
+		log.Printf("prompt enhance refund update failed: user=%s charge=%s err=%v", uid, charge.id, err)
+		return
+	}
+	note := fmt.Sprintf("AI 优化提示词未完成；退回 %s %s", formatCredits(charge.cost), charge.creditName)
+	if _, err = tx.ExecContext(ctx, `INSERT INTO credit_ledger(user_id,kind,available_delta,held_delta,available_after,held_after,request_key,note) VALUES($1,'prompt_enhance_refund',$2,0,$3,$4,$5,$6) ON CONFLICT(user_id,request_key) DO NOTHING`, uid, charge.cost, available, held, "prompt_enhance_refund:"+charge.id, note); err != nil {
+		log.Printf("prompt enhance refund ledger failed: user=%s charge=%s err=%v", uid, charge.id, err)
+		return
+	}
+	if err = tx.Commit(); err != nil {
+		log.Printf("prompt enhance refund commit failed: user=%s charge=%s err=%v", uid, charge.id, err)
+	}
 }

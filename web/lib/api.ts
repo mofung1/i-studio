@@ -1,4 +1,5 @@
 import { appendCreationImages, isStoredImage, type CreationImage } from './creation-images'
+import { refreshAccount } from './credits'
 
 export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:4000').replace(
   /\/+$/,
@@ -86,6 +87,8 @@ export interface PromptEnhanceInput {
 export interface PromptEnhanceResult {
   text: string
   model?: string
+  chargedMinor?: number
+  availableMinor?: number
 }
 
 /** 未配置 Prompt AI 时按服务器中的模板整理文字，不调用 AI。 */
@@ -175,6 +178,7 @@ export async function enhancePrompt({
   }
   if (typeof payload?.text !== 'string' || !payload.text.trim())
     throw new Error('AI 没有返回内容，请重试')
+  if (typeof window !== 'undefined') refreshAccount()
   return payload
 }
 
@@ -216,5 +220,6 @@ export async function completeText({
   }
   if (typeof payload?.text !== 'string' || !payload.text.trim())
     throw new Error('AI 没有返回内容，请重试')
+  if (typeof window !== 'undefined') refreshAccount()
   return payload
 }

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -54,6 +56,9 @@ func (p *imageProtocolTransport) Submit(ctx context.Context, input map[string]an
 	if err := validateImageProtocolParameters(p.protocol, input); err != nil {
 		return providerTask{}, err
 	}
+	if p.protocol == "gemini_native" && strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") {
+		return p.submitGeminiUpscale(ctx, model, input)
+	}
 	prompt := promptForInput(input)
 	if prompt == "" {
 		return providerTask{}, fmt.Errorf("generation prompt is required")
@@ -71,27 +76,12 @@ func (p *imageProtocolTransport) Submit(ctx context.Context, input map[string]an
 }
 
 func (p *imageProtocolTransport) submitGemini(ctx context.Context, model, prompt string, input map[string]any) (providerTask, error) {
-	parts := []map[string]any{{"text": prompt}}
-	images := sourceImages(input)
-	mask, hasMask := input["sourceMask"].(map[string]string)
-	if !hasMask && stringValue(input["maskAssetId"], "") != "" {
-		return providerTask{}, fmt.Errorf("局部修改选区未加载")
+	if (input["sourceMask"] != nil || stringValue(input["maskAssetId"], "") != "") && stringValue(input["resolution"], "1K") == "4K" {
+		return providerTask{}, fmt.Errorf("Gemini 局部修改最高支持 2K 分辨率，请先使用 2K 完成局部修改后再单独高清放大")
 	}
-	for index, img := range images {
-		part := map[string]any{"inlineData": map[string]string{"mimeType": img["mime"], "data": img["data"]}}
-		if hasMask && index == 0 {
-			part["imageMetadata"] = map[string]string{"referenceType": "BASE_IMAGE"}
-		}
-		parts = append(parts, part)
-	}
-	if hasMask {
-		if mask["mime"] != "image/png" || strings.TrimSpace(mask["data"]) == "" {
-			return providerTask{}, fmt.Errorf("局部修改选区格式不正确")
-		}
-		parts = append(parts, map[string]any{
-			"inlineData":    map[string]string{"mimeType": "image/png", "data": mask["data"]},
-			"imageMetadata": map[string]string{"referenceType": "MASK"},
-		})
+	parts, err := geminiImageParts(prompt, input)
+	if err != nil {
+		return providerTask{}, err
 	}
 	// Gemini 图像生成文档不保证单次请求的精确图片数量。为保证用户
 	// 选择的张数，多图统一由队列拆成多次单图调用，不依赖 candidateCount。
@@ -99,15 +89,133 @@ func (p *imageProtocolTransport) submitGemini(ctx context.Context, model, prompt
 	if size := stringValue(input["resolution"], ""); size != "" && size != "auto" {
 		imageConfig["imageSize"] = size
 	}
-	if bg := stringValue(input["background"], ""); bg == "transparent" || bg == "opaque" {
-		imageConfig["background"] = bg
+	if background := geminiBackground(input); background != "" {
+		imageConfig["background"] = background
 	}
-	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") {
-		imageConfig["task"] = "UPSCALE"
-	}
-	generationConfig := map[string]any{"responseModalities": []string{"TEXT", "IMAGE"}, "imageConfig": imageConfig}
+	generationConfig := map[string]any{"responseModalities": []string{"IMAGE"}, "imageConfig": imageConfig}
 	body := map[string]any{"contents": []any{map[string]any{"role": "user", "parts": parts}}, "generationConfig": generationConfig}
 	return p.submitJSON(ctx, fmt.Sprintf("/v1beta/models/%s:generateContent", url.PathEscape(model)), input, body, true)
+}
+
+func (p *imageProtocolTransport) submitGeminiUpscale(ctx context.Context, model string, input map[string]any) (providerTask, error) {
+	images := sourceImages(input)
+	if len(images) != 1 {
+		return providerTask{}, fmt.Errorf("Gemini 高清放大需要且只能使用一张输入图片")
+	}
+	if stringValue(input["maskAssetId"], "") != "" || input["sourceMask"] != nil {
+		return providerTask{}, fmt.Errorf("Gemini 高清放大不支持遮罩编辑")
+	}
+	parts, err := geminiInlineImageParts(images)
+	if err != nil {
+		return providerTask{}, err
+	}
+	imageConfig := map[string]any{"task": "UPSCALE"}
+	if size := stringValue(input["resolution"], ""); size != "" && size != "auto" {
+		imageConfig["imageSize"] = size
+	}
+	body := map[string]any{
+		"contents":         []any{map[string]any{"role": "user", "parts": parts}},
+		"generationConfig": map[string]any{"responseModalities": []string{"IMAGE"}, "imageConfig": imageConfig},
+	}
+	return p.submitJSON(ctx, fmt.Sprintf("/v1beta/models/%s:generateContent", url.PathEscape(model)), input, body, true)
+}
+
+func geminiImageParts(prompt string, input map[string]any) ([]map[string]any, error) {
+	parts := []map[string]any{{"text": prompt}}
+	images := sourceImages(input)
+	mask, hasMask := input["sourceMask"].(map[string]string)
+	if !hasMask && stringValue(input["maskAssetId"], "") != "" {
+		return nil, fmt.Errorf("局部修改选区未加载")
+	}
+	imageParts, err := geminiInlineImageParts(images)
+	if err != nil {
+		return nil, err
+	}
+	if hasMask && len(images) == 0 {
+		return nil, fmt.Errorf("局部修改缺少原图")
+	}
+	for index, part := range imageParts {
+		if hasMask && index == 0 {
+			part["imageMetadata"] = map[string]string{"referenceType": "BASE_IMAGE"}
+		}
+		parts = append(parts, part)
+	}
+	if hasMask {
+		if mask["mime"] != "image/png" || strings.TrimSpace(mask["data"]) == "" {
+			return nil, fmt.Errorf("局部修改选区格式不正确")
+		}
+		converted, err := geminiMaskPNG(mask["data"])
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, map[string]any{
+			"inlineData":    map[string]string{"mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(converted)},
+			"imageMetadata": map[string]string{"referenceType": "MASK"},
+		})
+	}
+	return parts, nil
+}
+
+func geminiInlineImageParts(images []map[string]string) ([]map[string]any, error) {
+	parts := make([]map[string]any, 0, len(images))
+	for _, img := range images {
+		if extensionForMime(img["mime"]) == "" || strings.TrimSpace(img["data"]) == "" {
+			return nil, fmt.Errorf("参考图片格式不正确")
+		}
+		parts = append(parts, map[string]any{"inlineData": map[string]string{"mimeType": img["mime"], "data": img["data"]}})
+	}
+	return parts, nil
+}
+
+func geminiBackground(input map[string]any) string {
+	switch normalizedChoice(input, "background") {
+	case "transparent":
+		return "TRANSPARENT"
+	case "opaque":
+		return "OPAQUE"
+	default:
+		return ""
+	}
+}
+
+func openAIBackground(input map[string]any) string {
+	switch normalizedChoice(input, "background") {
+	case "transparent", "opaque":
+		return normalizedChoice(input, "background")
+	default:
+		return ""
+	}
+}
+
+func geminiMaskPNG(encoded string) ([]byte, error) {
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(raw) == 0 {
+		return nil, fmt.Errorf("局部修改选区格式不正确")
+	}
+	mask, format, err := image.Decode(bytes.NewReader(raw))
+	if err != nil || format != "png" {
+		return nil, fmt.Errorf("局部修改选区必须是 PNG 图片")
+	}
+	bounds := mask.Bounds()
+	if bounds.Dx() < 1 || bounds.Dy() < 1 || int64(bounds.Dx())*int64(bounds.Dy()) > 40_000_000 {
+		return nil, fmt.Errorf("局部修改选区尺寸不正确")
+	}
+	converted := image.NewNRGBA(bounds)
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			_, _, _, alpha := mask.At(x, y).RGBA()
+			if alpha < 65535 {
+				converted.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+			} else {
+				converted.SetNRGBA(x, y, color.NRGBA{A: 255})
+			}
+		}
+	}
+	var output bytes.Buffer
+	if err := png.Encode(&output, converted); err != nil {
+		return nil, fmt.Errorf("编码 Gemini 选区失败: %w", err)
+	}
+	return output.Bytes(), nil
 }
 
 func (p *imageProtocolTransport) submitOpenAIGeneration(ctx context.Context, model, prompt string, input map[string]any) (providerTask, error) {
@@ -117,12 +225,14 @@ func (p *imageProtocolTransport) submitOpenAIGeneration(ctx context.Context, mod
 		"n":      1,
 		"size":   openAISize(stringValue(input["aspectRatio"], "1:1"), stringValue(input["resolution"], "1K")),
 	}
-	if q := stringValue(input["quality"], ""); q == "low" || q == "medium" || q == "high" {
+	if q := normalizedChoice(input, "quality"); q == "low" || q == "medium" || q == "high" {
 		body["quality"] = q
 	}
-	if stringValue(input["background"], "") == "transparent" {
-		body["background"] = "transparent"
-		body["output_format"] = "png"
+	if background := openAIBackground(input); background != "" {
+		body["background"] = background
+		if background == "transparent" {
+			body["output_format"] = "png"
+		}
 	}
 	path := "/v1/images/generations"
 	return p.submitJSON(ctx, path, input, body, false)
@@ -176,12 +286,14 @@ func (p *imageProtocolTransport) submitOpenAIEdit(ctx context.Context, model, pr
 		"n":      "1",
 		"size":   openAISize(stringValue(input["aspectRatio"], "1:1"), stringValue(input["resolution"], "1K")),
 	}
-	if q := stringValue(input["quality"], ""); q == "low" || q == "medium" || q == "high" {
+	if q := normalizedChoice(input, "quality"); q == "low" || q == "medium" || q == "high" {
 		fields["quality"] = q
 	}
-	if stringValue(input["background"], "") == "transparent" {
-		fields["background"] = "transparent"
-		fields["output_format"] = "png"
+	if background := openAIBackground(input); background != "" {
+		fields["background"] = background
+		if background == "transparent" {
+			fields["output_format"] = "png"
+		}
 	}
 	if input["sourceMask"] != nil {
 		data, err := base64.StdEncoding.DecodeString(images[0]["data"])

@@ -66,7 +66,7 @@ export default function LoginPage() {
 
           <footer className="auth-form-footer">
             <Link href="/inspiration">灵感广场</Link>
-            <Link href="/tools/ai-image-generator">创作工具</Link>
+            <Link href="/studio?mode=general">创作工具</Link>
           </footer>
         </div>
       </main>

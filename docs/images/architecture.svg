@@ -46,7 +46,7 @@
 <text x="644" y="625" class="small" text-anchor="start">与 API 同进程，按任务状态与租约恢复</text>
 <rect x="120" y="600" width="360" height="110" rx="16" fill="#fff" stroke="#d9e2ef"/>
 <text x="144" y="637" class="heading" text-anchor="start">公共灵感清单</text>
-<text x="144" y="669" class="body" text-anchor="start">798 条提示词 + 798 张封面</text>
+<text x="144" y="669" class="body" text-anchor="start">842 条提示词 + 842 张封面</text>
 <text x="144" y="694" class="small" text-anchor="start">全新公共库一次初始化；后续保留编辑</text>
 <rect x="1080" y="436" width="296" height="116" rx="16" fill="#fff6ea" stroke="#f0d8b5"/>
 <text x="1104" y="473" class="heading" text-anchor="start">模型服务</text>

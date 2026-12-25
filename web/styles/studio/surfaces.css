@@ -332,12 +332,12 @@
   color: var(--primary-foreground);
 }
 .inspire-grid {
-  columns: 3;
-  column-gap: 20px;
+  columns: 5;
+  column-gap: 14px;
 }
 .inspire-card {
-  margin-bottom: 20px;
-  border-radius: 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
   background: var(--surface);
 }
 .inspire-cover {
@@ -357,24 +357,25 @@
   transform: none;
 }
 .inspire-category-tag {
-  top: 12px;
-  left: 12px;
-  max-width: calc(100% - 24px);
+  top: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 5px 8px;
+  padding: 3px 7px;
   border-radius: 5px;
+  font-size: 11px;
   color: #fff;
   background: rgba(17, 19, 24, 0.65);
 }
 .inspire-copy {
-  padding: 14px 16px 10px;
-  gap: 5px;
+  padding: 10px 12px 6px;
+  gap: 4px;
 }
 .inspire-copy h3 {
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 .inspire-source {
   color: var(--foreground-3);
@@ -388,13 +389,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 0 10px 10px;
+  padding: 0 8px 8px;
 }
 .inspire-actions :is(button, a) {
-  min-height: 36px;
-  padding: 0 7px;
+  min-height: 30px;
+  padding: 0 6px;
   border-radius: 7px;
-  font-size: var(--text-small);
+  font-size: var(--text-caption);
 }
 .inspire-actions .inspire-start-button {
   flex: 0 0 auto;
@@ -638,9 +639,20 @@ html[data-theme='dark'] :is(.meta-action, .history-trigger, .endpoint-name > spa
 html[data-theme='dark'] .library-media.is-empty {
   background: var(--surface-2);
 }
+html[data-theme='dark'] :is(.inspire-card, .asset-card, .canvas-card) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme='dark'] :is(.inspire-card, .asset-card, .canvas-card):hover {
+  border-color: var(--line-hover);
+}
+html[data-theme='dark']
+  :is(.result-hero-image, .filmstrip-thumb, .library-media img, .canvas-card-preview) {
+  outline: 1px solid rgba(255, 255, 255, 0.08);
+  outline-offset: -1px;
+}
 @media (min-width: 1600px) {
   .inspire-grid {
-    columns: 4;
+    columns: 6;
   }
 }
 @media (max-width: 1100px) {
@@ -653,7 +665,7 @@ html[data-theme='dark'] .library-media.is-empty {
     max-width: 480px;
   }
   .inspire-grid {
-    columns: 2;
+    columns: 3;
   }
 }
 @media (max-width: 780px) {
@@ -676,15 +688,16 @@ html[data-theme='dark'] .library-media.is-empty {
     background: transparent;
   }
   .inspire-grid {
-    column-gap: 16px;
+    column-gap: 12px;
   }
   .inspire-card {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
 }
 @media (max-width: 600px) {
   .inspire-grid {
-    columns: 1;
+    columns: 2;
+    column-gap: 10px;
   }
   .inspire-hero-search {
     max-width: none;

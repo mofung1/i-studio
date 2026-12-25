@@ -19,13 +19,13 @@ interface InfoDialogProps {
   scrollBody?: boolean
 }
 
-/** 只读信息弹窗：样式与确认弹窗一致，底部只有一个「知道了」。 */
+/** 只读信息弹窗：样式与确认弹窗一致，默认仅通过右上角关闭、点遮罩或 Esc 关闭。 */
 export function InfoDialog({
   title,
   subtitle,
   onClose,
   children,
-  hideActions = false,
+  hideActions = true,
   portalContainer,
   footer,
   scrollBody = false,

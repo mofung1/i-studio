@@ -29,6 +29,9 @@ func detailPagePromptForInput(input map[string]any) string {
 	} else if stringValue(input["moduleMode"], "smart") != "custom" {
 		plan.add("image.detail-page.smart", generationText(input, "image.detail-page.smart"), 1, false)
 	}
+	if shotDirective := commerceShotDirective(input); shotDirective != "" {
+		plan.add("shot.plan", shotDirective, 1, false)
+	}
 	if sequence := detailPageSequenceText(input, module); sequence != "" {
 		plan.add("sequence", sequence, 2, false)
 	}
@@ -53,6 +56,9 @@ func detailPagePromptForInput(input map[string]any) string {
 	}
 	// 单张详情任务没有“整组”可对齐，附加一致性约束反而会压过局部特写取景。
 	if detailPagePlannedImageCount(input) > 1 {
+		if styleLock := formatCommerceStyleLock(input, module); styleLock != "" {
+			plan.add("style.lock", styleLock, 1, false)
+		}
 		plan.add("image.commerce.consistency", generationText(input, "image.commerce.consistency"), 2, false)
 	}
 	return plan.render()

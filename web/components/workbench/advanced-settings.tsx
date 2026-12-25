@@ -63,7 +63,6 @@ export function AdvancedSettings({
             />
             <span>
               <strong>参考风格</strong>
-              <small>参考整体风格和结构，自动调整色彩和重构场景</small>
             </span>
           </label>
           <label className={recreateStrength === 'high' ? 'selected' : ''}>
@@ -75,7 +74,6 @@ export function AdvancedSettings({
             />
             <span>
               <strong>高度复刻</strong>
-              <small>贴近构图、视角和光影，保留商品原图的外观与品牌</small>
             </span>
           </label>
         </div>
@@ -200,14 +198,14 @@ export function AdvancedSettings({
               </div>
             )
           })}
-          <div className="commerce-module-row">
+          <div className="commerce-module-add-row">
             <Select
               value=""
               disabled={!available.length || total >= 16}
               onValueChange={(key) => onSetModuleCounts({ ...moduleCounts, [key]: 1 })}
             >
               <SelectTrigger className="commerce-module-add" aria-label="添加图种">
-                <Plus size={15} aria-hidden="true" />
+                <Plus size={14} aria-hidden="true" />
                 <SelectValue placeholder="添加图种" />
               </SelectTrigger>
               <SelectContent>

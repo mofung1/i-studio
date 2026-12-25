@@ -12,7 +12,7 @@
 | 电商工具    | 商品主图、详情素材、爆款复刻、产品精修、服装组图和模特上身         |
 | 图片反推    | 提取画面或风格提示词，并带入下一次创作                             |
 | 个人资源    | 私有素材、生成作品、图片对比、提示词收藏、变量和创作预设           |
-| 公共灵感库  | 内置 798 条提示词、13 个分类、798 张封面，支持搜索、复制和投稿审核 |
+| 公共灵感库  | 内置 842 条提示词、13 个分类、842 张封面，支持搜索、复制和投稿审核 |
 | 运营后台    | 独立管理员、AI 渠道与模型、定价、积分、用户、网站品牌和任务监控    |
 | 图片存储    | 本地持久卷，以及 OSS、Kodo、COS、S3 / MinIO 与 CDN                 |
 
@@ -143,8 +143,8 @@ docker compose up -d --wait --wait-timeout 180
 
 公共提示词及图片保留各自来源的许可与署名，感谢以下项目：
 
-- [freestylefly/awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2)：早期 549 条案例集合，附 [MIT 许可副本](server/seed/awesome-gpt-image-2/LICENSE) 与 [来源说明](server/seed/awesome-gpt-image-2/README.md)。
-- [yang0/handraw-style](https://github.com/yang0/handraw-style)：101 条风格提示词批次，附 [许可副本](server/seed/handraw/LICENSE)。
+- [freestylefly/awesome-gpt-image-2](https://github.com/freestylefly/awesome-gpt-image-2)：554 条案例集合，附 [MIT 许可副本](server/seed/awesome-gpt-image-2/LICENSE) 与 [来源说明](server/seed/awesome-gpt-image-2/README.md)。
+- [yang0/handraw-style](https://github.com/yang0/handraw-style)：140 条风格与 Logo 构图提示词批次，附 [许可副本](server/seed/handraw/LICENSE)。
 - [EvoLink 图片提示词](https://github.com/Evolink-AI/awesome-gpt-image-2-API-Prompts)：148 条提示词批次，附 [CC0-1.0 许可副本](server/seed/evolink/LICENSE)。
 
 详细适用范围见 [公共内容与来源许可](docs/assets.md)。

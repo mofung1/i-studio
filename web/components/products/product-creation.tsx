@@ -17,8 +17,11 @@ import {
   useGenerationTask,
 } from '@/components/workbench/use-generation-task'
 import { getAccessToken, uploadAsset } from '@/lib/api'
+import type { ImageBackground, ImageQuality, ImageTask } from '@/lib/contracts'
 import {
   compatibleImageParameters,
+  maskEditResolution,
+  maskEditResolutions,
   modelCompatibilityIssue,
   type PublicImageModel,
 } from '@/lib/generation-models'
@@ -63,6 +66,9 @@ export function ProductCreation({
   const [aspectRatio, setAspectRatio] = useState<string>(initial.aspectRatio)
   const [resolution, setResolution] = useState<string>(initial.resolution)
   const [count, setCount] = useState(initial.count)
+  const [background, setBackground] = useState<ImageBackground>(initial.background)
+  const [imageTask, setImageTask] = useState<ImageTask>(initial.imageTask)
+  const [quality, setQuality] = useState<ImageQuality>(initial.quality)
   const [versions, setVersions] = useState<ProductVersion[]>([])
   const [versionId, setVersionId] = useState('')
   const [nextCursor, setNextCursor] = useState('')
@@ -79,15 +85,39 @@ export function ProductCreation({
   const generation = useGenerationTask(`product:${product.id}`)
   const eligibleModels = models.filter((item) => item.capabilities?.referenceImages !== false)
   const selected = eligibleModels.find((item) => item.id === modelId)
-  const aspectRatios = selected?.capabilities?.aspectRatios ?? ['1:1', '3:4', '4:3', '9:16', '16:9']
+  const aspectRatios = selected?.capabilities?.aspectRatios ?? [
+    '1:1',
+    '2:3',
+    '3:4',
+    '4:3',
+    '9:16',
+    '16:9',
+  ]
   const resolutions = selected?.capabilities?.resolutions ?? ['1K', '2K', '4K']
+  const maskResolutions = selected?.capabilities?.maskEditResolutions
+  const selectableResolutions = editing
+    ? maskEditResolutions(resolutions, maskResolutions)
+    : resolutions
   const cost = useGenerationCost(showForm ? selected?.id : undefined, count)
   const pending = generation.isSubmitting || generation.isGenerating
+  const supportsBackground = Boolean(selected?.capabilities?.transparentBackground)
+  const supportsUpscale = Boolean(selected?.capabilities?.upscale)
+  const supportsQuality =
+    selected?.capabilities?.quality === 'low' ||
+    selected?.capabilities?.quality === 'medium' ||
+    selected?.capabilities?.quality === 'high'
+  const imageCount = product.productAssetIds.length + product.referenceAssetIds.length
   const compatibility = modelCompatibilityIssue(selected, {
     aspectRatio,
     resolution,
     hasImages: true,
     requiresImages: true,
+    imageCount,
+    count,
+    background,
+    imageTask,
+    quality,
+    hasMask: false,
   })
   useEffect(() => {
     active.current = true
@@ -99,12 +129,50 @@ export function ProductCreation({
     try {
       localStorage.setItem(
         productCreationDraftKey(owner, product.id),
-        JSON.stringify({ purpose, instructions, modelId, aspectRatio, resolution, count }),
+        JSON.stringify({
+          purpose,
+          instructions,
+          modelId,
+          aspectRatio,
+          resolution,
+          count,
+          background,
+          imageTask,
+          quality,
+        }),
       )
     } catch {
       /* Saved product records and generation tasks remain available on the server. */
     }
-  }, [owner, product.id, purpose, instructions, modelId, aspectRatio, resolution, count])
+  }, [
+    owner,
+    product.id,
+    purpose,
+    instructions,
+    modelId,
+    aspectRatio,
+    resolution,
+    count,
+    background,
+    imageTask,
+    quality,
+  ])
+  useEffect(() => {
+    // Missing capabilities (older API response or failed catalog request) must
+    // not silently reset restored background/upscale/quality preferences.
+    if (!selected?.capabilities) return
+    if (background !== 'auto' && !supportsBackground) setBackground('auto')
+    if (imageTask !== 'generate' && !supportsUpscale) setImageTask('generate')
+    if (quality !== 'auto' && !supportsQuality) setQuality('auto')
+  }, [
+    selected,
+    background,
+    imageTask,
+    quality,
+    supportsBackground,
+    supportsUpscale,
+    supportsQuality,
+  ])
   useEffect(() => {
     if (modelId) return
     const model = eligibleModels.find((item) => item.isDefault) ?? eligibleModels[0]
@@ -179,8 +247,13 @@ export function ProductCreation({
         model: selected.model,
         endpointId: selected.id,
         aspectRatio,
-        resolution,
+        resolution: mask
+          ? maskEditResolution(resolution, resolutions, maskResolutions)
+          : resolution,
         count: mask ? 1 : count,
+        ...(mask ? {} : imageTask === 'upscale' ? { imageTask } : {}),
+        ...(background !== 'auto' ? { background } : {}),
+        ...(quality !== 'auto' ? { quality } : {}),
         prompt: editInstructions || instructions || productPurposeLabel(purpose),
         referenceAssetIds: [],
         style: 'unspecified',
@@ -294,8 +367,8 @@ export function ProductCreation({
             <LibrarySelect
               label="清晰度"
               placeholder={resolution}
-              value={resolutions.includes(resolution) ? resolution : ''}
-              options={resolutions.map((value) => [value, value] as const)}
+              value={selectableResolutions.includes(resolution) ? resolution : ''}
+              options={selectableResolutions.map((value) => [value, value] as const)}
               disabled={pending}
               onChange={setResolution}
             />
@@ -310,6 +383,62 @@ export function ProductCreation({
               onChange={(value) => setCount(Number(value))}
             />
           </label>
+          {supportsUpscale && (
+            <label>
+              生成任务
+              <LibrarySelect
+                label="生成任务"
+                value={imageTask}
+                options={[
+                  ['generate', '标准生成'],
+                  ['upscale', '高清放大'],
+                ]}
+                disabled={pending}
+                onChange={(value) => {
+                  const next = value as ImageTask
+                  setImageTask(next)
+                  if (next === 'upscale') {
+                    setBackground('auto')
+                    setQuality('auto')
+                    setCount(1)
+                  }
+                }}
+              />
+            </label>
+          )}
+          {supportsBackground && (
+            <label>
+              背景
+              <LibrarySelect
+                label="背景"
+                value={background}
+                options={[
+                  ['auto', '默认'],
+                  ['transparent', '透明背景'],
+                  ['opaque', '不透明背景'],
+                ]}
+                disabled={pending || imageTask === 'upscale'}
+                onChange={(value) => setBackground(value as ImageBackground)}
+              />
+            </label>
+          )}
+          {supportsQuality && (
+            <label>
+              画质档位
+              <LibrarySelect
+                label="画质档位"
+                value={quality}
+                options={[
+                  ['auto', '默认'],
+                  ['low', '低'],
+                  ['medium', '中'],
+                  ['high', '高'],
+                ]}
+                disabled={pending || imageTask === 'upscale'}
+                onChange={(value) => setQuality(value as ImageQuality)}
+              />
+            </label>
+          )}
         </div>
         <footer className={styles.generateFooter}>
           <GenerationFooter

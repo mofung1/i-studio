@@ -2,7 +2,7 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { PersonalPromptEditor } from './personal-prompt-editor'
+import { PersonalPromptEditor, type PersonalPromptSeed } from './personal-prompt-editor'
 import type { PersonalPrompt } from '@/lib/personal-prompts'
 
 const mocks = vi.hoisted(() => ({
@@ -84,7 +84,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   localStorage.clear()
 })
-async function render(nextSeed = seed, item?: PersonalPrompt) {
+async function render(nextSeed: PersonalPromptSeed = seed, item?: PersonalPrompt) {
   await act(async () =>
     root.render(
       <PersonalPromptEditor seed={nextSeed} item={item} onClose={onClose} onSaved={onSaved} />,
@@ -220,4 +220,48 @@ it('removes an abandoned draft and does not resurrect edits reverted to their or
   expect(draftKeys()).toHaveLength(0)
   await reopen()
   expect(value('私有提示词内容')).toBe(seed.prompt)
+})
+
+it('saves extended generation fields with a preset', async () => {
+  mocks.request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path.startsWith('personal/prompts?')) return { categories: [] }
+    if (path === 'generation/capabilities') return { imageEndpoints: [] }
+    if (path === 'personal/prompts' && init?.method === 'POST')
+      return {
+        item: {
+          id: 'preset-1',
+          kind: 'preset',
+          title: '透明底预设',
+          prompt: '',
+          config: {},
+        },
+      }
+    throw new Error(`unexpected request: ${path}`)
+  })
+  await render({
+    title: '透明底预设',
+    prompt: '',
+    config: {
+      mode: 'general',
+      model: 'model-1',
+      endpointId: 'endpoint-1',
+      aspectRatio: '1:1',
+      resolution: '2K',
+      count: 1,
+      background: 'transparent',
+      imageTask: 'generate',
+      quality: 'high',
+    },
+  })
+  await click('保存到我的提示词')
+  const post = mocks.request.mock.calls.find(
+    ([path, init]) =>
+      path === 'personal/prompts' && (init as RequestInit | undefined)?.method === 'POST',
+  ) as [string, RequestInit]
+  expect(post).toBeDefined()
+  expect(JSON.parse(String(post[1].body)).config).toMatchObject({
+    background: 'transparent',
+    imageTask: 'generate',
+    quality: 'high',
+  })
 })

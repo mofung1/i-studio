@@ -1,4 +1,5 @@
 import { apiBaseUrl, getAdminAccessToken, readApiError } from './api'
+import type { AIEndpoint } from './ai-settings'
 import { assertRequestScope } from './request-scope'
 
 export interface ModelChannel {
@@ -25,7 +26,7 @@ export const defaultModelCapabilities: ModelCapabilities = {
   transparentBackground: false,
   upscale: false,
   quality: 'auto',
-  aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
+  aspectRatios: ['1:1', '2:3', '3:4', '4:3', '9:16', '16:9'],
   resolutions: ['1K', '2K', '4K'],
 }
 
@@ -64,6 +65,7 @@ export interface AdminOperations {
   maxConcurrentTasks: number
   generationRequestsPerHour: number
   auxiliaryRequestsPerHour: number
+  promptEnhanceCostMinor?: number
   platformAuxiliaryConcurrent?: number
   platformAuxiliaryPerDay?: number
   signupGiftDailyBudgetMinor?: number
@@ -209,6 +211,50 @@ export interface AdminModelPage extends AdminPage {
 }
 export interface AdminAuditPage extends AdminPage {
   audit: AdminAudit[]
+}
+
+/**
+ * Build a saveable draft copy of a model.
+ *
+ * A copied primary binding must still point to an existing, enabled image
+ * endpoint. Otherwise the server rejects the whole draft, so stale primary
+ * bindings are deactivated (and deleted endpoint bindings dropped) instead of
+ * being copied verbatim.
+ */
+export function duplicateAdminModel(
+  model: AdminModel,
+  endpoints: ReadonlyArray<Pick<AIEndpoint, 'id' | 'enabled' | 'purpose'>>,
+): AdminModel {
+  const imageEndpoints = new Map(
+    endpoints
+      .filter((endpoint) => endpoint.purpose === 'image')
+      .map((endpoint) => [endpoint.id, endpoint]),
+  )
+  let primarySelected = false
+  const channels = (model.channels ?? []).flatMap((channel) => {
+    const endpoint = imageEndpoints.get(channel.endpointId)
+    if (!endpoint) return []
+    let isActive = channel.isActive && channel.enabled && endpoint.enabled
+    if (isActive) {
+      if (primarySelected) isActive = false
+      else primarySelected = true
+    }
+    return [{ ...channel, isActive }]
+  })
+  return {
+    ...model,
+    id: '',
+    version: 0,
+    name: `${model.name}（副本）`.slice(0, 80),
+    enabled: false,
+    isDefault: false,
+    capabilities: {
+      ...model.capabilities,
+      aspectRatios: [...(model.capabilities?.aspectRatios ?? ['1:1'])],
+      resolutions: [...(model.capabilities?.resolutions ?? ['1K'])],
+    },
+    channels,
+  }
 }
 
 export async function adminFetch(path: string, options: RequestInit = {}) {

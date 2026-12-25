@@ -1,49 +1,64 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Folder,
+  Hand,
   Image as ImageIcon,
+  ImagePlus,
+  LayoutGrid,
   Maximize,
   Minus,
+  MousePointer2,
   Pencil,
+  Play,
   Plus,
   Redo2,
+  Sparkles,
+  Square,
   Type,
   Undo2,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AccountBoundary } from '@/components/account-access'
 import { StudioShell } from '@/components/studio-shell'
-import { apiBaseUrl, cancelGenerationTask, getAccessToken } from '@/lib/api'
-import { CanvasNodeCard } from './canvas-node-card'
-import { useCanvasCapabilities } from './use-canvas-capabilities'
+import { ImageLightbox } from '@/components/workbench/image-lightbox'
+import { apiBaseUrl, cancelGenerationTask, getAccessToken, uploadAsset } from '@/lib/api'
+import { creationImageTypes, maxCreationImageSize } from '@/lib/creation-images'
 import {
-  assetIdFromContentPath,
+  buildTemplateGraph,
+  canvasTemplates,
   edgeAllowed,
+  exportedImageAssets,
   getCanvas,
-  imageNodeData,
   imageNodeResult,
+  isReferenceImageNode,
+  layoutCanvasGraph,
   newCanvasNode,
   renameCanvas,
   saveCanvas,
+  topologicalOrderFrom,
   type CanvasEdge,
   type CanvasNode,
   type CanvasNodeType,
   type CanvasRecord,
+  type CanvasTemplate,
   type CanvasTextNodeResult,
   type CanvasViewport,
 } from '@/lib/canvas'
+import { CanvasNodeCard } from './canvas-node-card'
+import { useCanvasCapabilities } from './use-canvas-capabilities'
 
-const ZOOM_MIN = 0.1
-const ZOOM_MAX = 6
+const ZOOM_MIN = 0.15
+const ZOOM_MAX = 4
 const SAVE_DEBOUNCE_MS = 700
 const PORT_R = 8
-const PORT_HIT_RADIUS = 16
-const EDGE_PAD = 80
-const MINIMAP_W = 132
-const MINIMAP_H = 76
+const PORT_HIT_RADIUS = 22
+const EDGE_PAD = 96
+const MINIMAP_W = 140
+const MINIMAP_H = 82
 const MINIMAP_PAD = 12
 const ACTIVE_GENERATION_STATUSES = new Set(['queued', 'processing', 'waiting_provider'])
 
@@ -53,12 +68,9 @@ interface DragState {
   startX: number
   startY: number
   originViewport?: CanvasViewport
-  /** 节点/多选拖动前各节点位置，落定后用于撤销与整体移动 */
   originNodes?: { id: string; x: number; y: number }[]
-  /** 节点拖动开始前的图快照，落定后用于撤销 */
-  pendingSnapshot?: GraphSnapshot
-  /** 框选起点（世界坐标） */
   marqueeStart?: { x: number; y: number }
+  pendingSnapshot?: GraphSnapshot
 }
 
 interface GraphSnapshot {
@@ -66,21 +78,53 @@ interface GraphSnapshot {
   edges: CanvasEdge[]
 }
 
-// 视频节点类型已预留但暂未接入生成，先不暴露添加入口。
-const nodeAdders: { type: CanvasNodeType; label: string; icon: typeof Type }[] = [
-  { type: 'text', label: '文本', icon: Type },
-  { type: 'image', label: '图像', icon: ImageIcon },
+interface PipelineState {
+  pending: Set<string>
+  running: Set<string>
+  done: Set<string>
+  failed: Set<string>
+}
+
+interface NodeAdderOption {
+  id: 'reference' | 'text' | 'image'
+  type: CanvasNodeType
+  variant: 'default' | 'reference'
+  label: string
+  hint: string
+  icon: typeof Type
+}
+
+const nodeAdders: NodeAdderOption[] = [
+  {
+    id: 'reference',
+    type: 'image',
+    variant: 'reference',
+    label: '参考图',
+    hint: '本地上传或资产库选图，分流给下游节点',
+    icon: ImagePlus,
+  },
+  {
+    id: 'text',
+    type: 'text',
+    variant: 'default',
+    label: '文本',
+    hint: '提示词扩写、润色或图生文反推',
+    icon: Type,
+  },
+  {
+    id: 'image',
+    type: 'image',
+    variant: 'default',
+    label: '生图',
+    hint: '文生图 / 图生图输出与多图对比',
+    icon: Sparkles,
+  },
 ]
 
 export function CanvasEditor({ id }: { id: string }) {
   return (
-    <AccountBoundary
-      section="canvas"
-      title="智能画布"
-      description="登录后在无限画布上组织生图任务，串联文生图与图生图。"
-      returnTo={`/canvas/${id}`}
-    >
-      <CanvasEditorContent key={id} id={id} />
+    <AccountBoundary section="canvas" title="智能画布" description="登录后编辑你的无限画布。">
+      <CanvasEditorContent id={id} />
     </AccountBoundary>
   )
 }
@@ -96,6 +140,7 @@ function CanvasEditorContent({ id }: { id: string }) {
   const renameButton = useRef<HTMLButtonElement>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null)
   const [marquee, setMarquee] = useState<{
     x1: number
     y1: number
@@ -109,18 +154,35 @@ function CanvasEditorContent({ id }: { id: string }) {
   const [surfaceSize, setSurfaceSize] = useState({ w: 0, h: 0 })
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
-  const [draftEdge, setDraftEdge] = useState<{ sourceId: string; x: number; y: number } | null>(
-    null,
-  )
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wx: number; wy: number } | null>(
-    null,
-  )
+  const [toolMode, setToolMode] = useState<'select' | 'hand'>('select')
+  const [spacePressed, setSpacePressed] = useState(false)
+  const [wheelMode, setWheelMode] = useState<'trackpad' | 'mouse'>('trackpad')
+  const [surfaceDragOver, setSurfaceDragOver] = useState(false)
+  const [emptyDismissed, setEmptyDismissed] = useState(false)
+  const [draftEdge, setDraftEdge] = useState<{
+    sourceId: string
+    x: number
+    y: number
+    startClientX: number
+    startClientY: number
+  } | null>(null)
+  const [ctxMenu, setCtxMenu] = useState<{
+    x: number
+    y: number
+    wx: number
+    wy: number
+    connectFromId?: string
+  } | null>(null)
   const [menuQuery, setMenuQuery] = useState('')
+  const [lightbox, setLightbox] = useState<{ paths: string[]; index: number } | null>(null)
+  const [staleIds, setStaleIds] = useState<Set<string>>(new Set())
+  const [pipeline, setPipeline] = useState<PipelineState | null>(null)
+  const [runSignals, setRunSignals] = useState<Record<string, number>>({})
 
   const surfaceRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragState | null>(null)
-  const draftSourceRef = useRef<string | null>(null)
+  const draftSourceRef = useRef<{ sourceId: string; startX: number; startY: number } | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const canvasIdRef = useRef<string | null>(null)
   const clipboardRef = useRef<CanvasNode[]>([])
@@ -128,28 +190,22 @@ function CanvasEditorContent({ id }: { id: string }) {
     undo: [],
     redo: [],
   })
-  // 删除生成中节点时被取消的任务 ID；撤销恢复这类节点时清空其结果，避免续接已取消任务。
   const cancelledTaskIdsRef = useRef<Set<string>>(new Set())
 
-  // 历史栈长度 → 撤销/重做按钮可用态（栈在 ref 里，需手动同步到 state）。
   const syncHistory = useCallback(() => {
     setCanUndo(historyRef.current.undo.length > 0)
     setCanRedo(historyRef.current.redo.length > 0)
   }, [])
-  // 选择状态同步镜像：供 focus 事件读取最新选择（避免闭包里的旧值）。
+
   const selectedIdsRef = useRef<string[]>([])
-  // 节点 pointerdown 已处理选择后，抑制随后的 focus 事件重复改选。
   const suppressFocusSelectRef = useRef(false)
-  // 配置编辑会话：防抖合并，把「编辑前」快照延迟入撤销栈。
   const editTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingEditRef = useRef<GraphSnapshot | null>(null)
 
-  // 记录视口、节点与连线，供防抖保存读取最新值。
   const stateRef = useRef({ viewport, nodes, edges })
   stateRef.current = { viewport, nodes, edges }
   canvasIdRef.current = canvas?.id ?? null
 
-  // 选择：单选 / 多选（Shift 点选 / 框选）。同步写入 ref，供 focus 事件读取最新值。
   const applySelection = useCallback((ids: string[]) => {
     selectedIdsRef.current = ids
     setSelectedIds(ids)
@@ -179,34 +235,35 @@ function CanvasEditorContent({ id }: { id: string }) {
   }, [applySelection])
 
   const scheduleSave = useCallback(() => {
-    setSaveState('saving')
     if (saveTimer.current) clearTimeout(saveTimer.current)
+    setSaveState('saving')
     saveTimer.current = setTimeout(async () => {
-      const id = canvasIdRef.current
-      saveTimer.current = null
-      if (!id) return
+      const canvasId = canvasIdRef.current
+      if (!canvasId) return
+      const token = getAccessToken()
       const { viewport: vp, nodes: nds, edges: eds } = stateRef.current
       try {
-        await saveCanvas(id, { viewport: vp, graph: { nodes: nds, edges: eds } })
-        setSaveState('saved')
+        await saveCanvas(canvasId, { viewport: vp, graph: { nodes: nds, edges: eds } })
+        if (getAccessToken() === token && canvasIdRef.current === canvasId) setSaveState('saved')
       } catch (reason) {
-        setSaveState('error')
-        setError(reason instanceof Error ? reason.message : '画布保存失败')
+        if (getAccessToken() === token && canvasIdRef.current === canvasId) {
+          setSaveState('error')
+          setError(reason instanceof Error ? reason.message : '自动保存失败')
+        }
       }
     }, SAVE_DEBOUNCE_MS)
   }, [])
 
-  // 关页 / 切后台时立即把未落盘的改动发出去，避免 700ms 防抖窗口内的最后改动丢失。
   const flushSave = useCallback(() => {
     if (!saveTimer.current) return
     clearTimeout(saveTimer.current)
     saveTimer.current = null
-    const id = canvasIdRef.current
-    if (!id) return
+    const canvasId = canvasIdRef.current
+    if (!canvasId) return
     const token = getAccessToken()
     if (!token) return
     const { viewport: vp, nodes: nds, edges: eds } = stateRef.current
-    void fetch(`${apiBaseUrl}/v1/canvases/${id}`, {
+    void fetch(`${apiBaseUrl}/v1/canvases/${canvasId}`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ viewport: vp, graph: { nodes: nds, edges: eds } }),
@@ -229,47 +286,7 @@ function CanvasEditorContent({ id }: { id: string }) {
 
   const capabilities = useCanvasCapabilities()
 
-  const updateNode = useCallback(
-    (id: string, patch: Partial<CanvasNode>) => {
-      // 配置（data）编辑用防抖合并成单个撤销步：只在首个变更前记一次快照，停顿后入栈。
-      // 结果（result）回填不入这里，改由生成前的快照负责撤销。
-      if (patch.data && !pendingEditRef.current) {
-        pendingEditRef.current = { nodes: stateRef.current.nodes, edges: stateRef.current.edges }
-      }
-      setNodes((current) =>
-        current.map((n) => {
-          if (n.id !== id) return n
-          const next = { ...n, ...patch }
-          if (patch.data) next.data = { ...n.data, ...patch.data }
-          return next
-        }),
-      )
-      scheduleSave()
-      if (patch.data) {
-        if (editTimerRef.current) clearTimeout(editTimerRef.current)
-        editTimerRef.current = setTimeout(() => {
-          const before = pendingEditRef.current
-          pendingEditRef.current = null
-          if (!before) return
-          historyRef.current.undo.push(before)
-          if (historyRef.current.undo.length > 100) historyRef.current.undo.shift()
-          historyRef.current.redo = []
-          syncHistory()
-        }, 800)
-      }
-    },
-    [scheduleSave, syncHistory],
-  )
-
-  const onNodeSize = useCallback((id: string, w: number, h: number) => {
-    setNodeSizes((previous) => {
-      const current = previous[id]
-      if (current && Math.abs(current.w - w) < 1 && Math.abs(current.h - h) < 1) return previous
-      return { ...previous, [id]: { w, h } }
-    })
-  }, [])
-
-  // 记录 surface 实际尺寸，供小地图视口框计算。
+  // 记录 surface 实际尺寸，供小地图与适应视图计算。
   useEffect(() => {
     const surface = surfaceRef.current
     if (!surface) return
@@ -282,10 +299,7 @@ function CanvasEditorContent({ id }: { id: string }) {
     return () => observer.disconnect()
   }, [])
 
-  // 撤销/重做：记录离散的图变更（增删节点/连线、节点落定、复制粘贴）与生成前状态；
-  // 打字与结果回填分别走编辑会话防抖、生成前快照。
   const commitHistory = useCallback(() => {
-    // 先落定未提交的配置编辑会话，保证编辑快照排在结构/生成快照之前。
     if (pendingEditRef.current) {
       historyRef.current.undo.push(pendingEditRef.current)
       pendingEditRef.current = null
@@ -301,18 +315,76 @@ function CanvasEditorContent({ id }: { id: string }) {
     syncHistory()
   }, [syncHistory])
 
+  const markDownstreamStale = useCallback((sourceId: string, clearSelf = true) => {
+    const { nodes: nds, edges: eds } = stateRef.current
+    const downstream = topologicalOrderFrom(nds, eds, [sourceId]).filter((nid) => nid !== sourceId)
+    setStaleIds((prev) => {
+      const next = new Set(prev)
+      if (clearSelf) next.delete(sourceId)
+      for (const did of downstream) next.add(did)
+      return next
+    })
+  }, [])
+
+  const updateNode = useCallback(
+    (nodeId: string, patch: Partial<CanvasNode>) => {
+      if (patch.data && !pendingEditRef.current) {
+        pendingEditRef.current = { nodes: stateRef.current.nodes, edges: stateRef.current.edges }
+      }
+      setNodes((current) =>
+        current.map((n) => {
+          if (n.id !== nodeId) return n
+          const next = { ...n, ...patch }
+          if (patch.data) next.data = { ...n.data, ...patch.data }
+          return next
+        }),
+      )
+      // 参考图节点或结果回填完成时，标记下游待重新运行
+      if (patch.result !== undefined) {
+        const res = patch.result as { status?: string; text?: string } | null
+        if (res && (res.status === 'succeeded' || typeof res.text === 'string')) {
+          markDownstreamStale(nodeId, true)
+        }
+      } else if (patch.data && ('inputAssetIds' in patch.data || 'referenceAssetIds' in patch.data)) {
+        const target = stateRef.current.nodes.find((n) => n.id === nodeId)
+        if (target && isReferenceImageNode(target)) {
+          markDownstreamStale(nodeId, false)
+        }
+      }
+      scheduleSave()
+      if (patch.data) {
+        if (editTimerRef.current) clearTimeout(editTimerRef.current)
+        editTimerRef.current = setTimeout(() => {
+          const before = pendingEditRef.current
+          pendingEditRef.current = null
+          if (!before) return
+          historyRef.current.undo.push(before)
+          if (historyRef.current.undo.length > 100) historyRef.current.undo.shift()
+          historyRef.current.redo = []
+          syncHistory()
+        }, 800)
+      }
+    },
+    [markDownstreamStale, scheduleSave, syncHistory],
+  )
+
+  const onNodeSize = useCallback((nodeId: string, w: number, h: number) => {
+    setNodeSizes((previous) => {
+      const current = previous[nodeId]
+      if (current && Math.abs(current.w - w) < 1 && Math.abs(current.h - h) < 1) return previous
+      return { ...previous, [nodeId]: { w, h } }
+    })
+  }, [])
+
   const applySnapshot = useCallback(
     (snap: GraphSnapshot) => {
-      // 撤销/重做会整体替换图，丢弃未落定的编辑会话，避免残留快照污染历史。
       if (editTimerRef.current) {
         clearTimeout(editTimerRef.current)
         editTimerRef.current = null
       }
       pendingEditRef.current = null
-      // 恢复出的图像节点若其任务在删除时已被取消，则清空结果回到「未生成」，
-      // 而不是继续轮询一个已取消的任务并最终显示「已取消」。
       const cancelled = cancelledTaskIdsRef.current
-      const nodes =
+      const nextNodes =
         cancelled.size > 0
           ? snap.nodes.map((n) => {
               if (n.type !== 'image') return n
@@ -323,7 +395,7 @@ function CanvasEditorContent({ id }: { id: string }) {
               return n
             })
           : snap.nodes
-      setNodes(nodes)
+      setNodes(nextNodes)
       setEdges(snap.edges)
       scheduleSave()
     },
@@ -348,14 +420,13 @@ function CanvasEditorContent({ id }: { id: string }) {
     syncHistory()
   }, [applySnapshot, clearSelection, syncHistory])
 
-  // 复制/粘贴/复制节点：克隆配置、清空结果（避免复制 taskId 导致重复轮询），错位落点。
   const spawnClones = useCallback(
     (sources: CanvasNode[]) => {
       const created = sources.map((source) => ({
         ...structuredClone(source),
         id: crypto.randomUUID(),
-        x: source.x + 24,
-        y: source.y + 24,
+        x: source.x + 32,
+        y: source.y + 32,
         result: null,
       }))
       setNodes((current) => [...current, ...created])
@@ -405,7 +476,8 @@ function CanvasEditorContent({ id }: { id: string }) {
       setNodes(record.graph.nodes ?? [])
       setEdges(record.graph.edges ?? [])
       setNodeSizes({})
-      // 切换画布后，上一个画布的撤销历史失效，避免误把旧快照应用到新画布。
+      setStaleIds(new Set())
+      setPipeline(null)
       historyRef.current = { undo: [], redo: [] }
       syncHistory()
     },
@@ -430,27 +502,36 @@ function CanvasEditorContent({ id }: { id: string }) {
     void load()
   }, [load])
 
-  // 画布容器持有键盘焦点，Delete 删除选中节点/连线。
   useEffect(() => {
     editorRef.current?.focus()
   }, [])
 
-  // 世界坐标几何：节点实测尺寸 → 端口位置 → 连线路径。
-  const nodeRect = (node: CanvasNode) => {
-    const size = nodeSizes[node.id]
-    return { w: size?.w ?? node.w, h: size?.h ?? node.h }
-  }
-  const outputPort = (node: CanvasNode) => {
-    const r = nodeRect(node)
-    return { x: node.x + r.w / 2, y: node.y + r.h }
-  }
-  const inputPort = (node: CanvasNode) => {
-    const r = nodeRect(node)
-    return { x: node.x + r.w / 2, y: node.y }
-  }
+  // 水平流水线端口（左入右出）：与左→右有向图一致。
+  const nodeRect = useCallback(
+    (node: CanvasNode) => {
+      const size = nodeSizes[node.id]
+      return { w: size?.w ?? node.w, h: size?.h ?? node.h }
+    },
+    [nodeSizes],
+  )
+  const outputPort = useCallback(
+    (node: CanvasNode) => {
+      const r = nodeRect(node)
+      return { x: node.x + r.w, y: node.y + r.h / 2 }
+    },
+    [nodeRect],
+  )
+  const inputPort = useCallback(
+    (node: CanvasNode) => {
+      const r = nodeRect(node)
+      return { x: node.x, y: node.y + r.h / 2 }
+    },
+    [nodeRect],
+  )
+
   const edgePath = (x1: number, y1: number, x2: number, y2: number) => {
-    const dy = Math.max(40, Math.abs(y2 - y1) * 0.5)
-    return `M ${x1} ${y1} C ${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}`
+    const dx = Math.max(60, Math.abs(x2 - x1) * 0.5)
+    return `M ${x1} ${y1} C ${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`
   }
 
   const clientToWorld = (clientX: number, clientY: number): [number, number] => {
@@ -463,7 +544,6 @@ function CanvasEditorContent({ id }: { id: string }) {
     ]
   }
 
-  // 框选矩形归一化（把任意方向拖出的两点规整为左上角 + 宽高）。
   const normalizeRect = (x1: number, y1: number, x2: number, y2: number) => ({
     x: Math.min(x1, x2),
     y: Math.min(y1, y2),
@@ -471,7 +551,6 @@ function CanvasEditorContent({ id }: { id: string }) {
     h: Math.abs(y2 - y1),
   })
 
-  // 与选框相交的节点 ID（含部分相交）。
   const nodesInRect = (rect: { x: number; y: number; w: number; h: number }): string[] => {
     const ids: string[] = []
     for (const node of nodes) {
@@ -497,8 +576,7 @@ function CanvasEditorContent({ id }: { id: string }) {
     let bestDist = Infinity
     for (const node of nodes) {
       if (node.id === sourceId || node.type === 'video') continue
-      if (!edgeAllowed(source.type, node.type)) continue
-      // 图生文需要文本模型支持识图
+      if (!edgeAllowed(source.type, node.type, isReferenceImageNode(node))) continue
       if (source.type === 'image' && node.type === 'text' && !capabilities.promptVision) continue
       const p = inputPort(node)
       const dist = Math.hypot(p.x - wx, p.y - wy)
@@ -519,15 +597,7 @@ function CanvasEditorContent({ id }: { id: string }) {
         const source = nodes.find((n) => n.id === edge.source)
         if (!source) continue
         if (source.type === 'image') {
-          const result = imageNodeResult(source)
-          // 上游节点指定了参考子集时只注入该子集，否则注入全部结果图。
-          const pinned = imageNodeData(source).referenceAssetIds
-          for (const path of result?.images ?? []) {
-            const id = assetIdFromContentPath(path)
-            if (!id) continue
-            if (pinned.length > 0 && !pinned.includes(id)) continue
-            referenceImages.push(id)
-          }
+          referenceImages.push(...exportedImageAssets(source))
         } else if (source.type === 'text') {
           const result = source.result as CanvasTextNodeResult | null
           const text = result?.text?.trim()
@@ -539,77 +609,209 @@ function CanvasEditorContent({ id }: { id: string }) {
     [edges, nodes],
   )
 
-  // 执行流：正在生成的图像节点，用于高亮节点与其入边（数据从上游流入）。
+  // 计算每条入边的「图1/图2」序号标签（仅当某下游节点接入了多条图像来源边时显示编号）
+  const edgeLabelMap = useMemo(() => {
+    const imageInByTarget = new Map<string, string[]>()
+    for (const edge of edges) {
+      const source = nodes.find((n) => n.id === edge.source)
+      if (source?.type === 'image') {
+        const list = imageInByTarget.get(edge.target) ?? []
+        list.push(edge.id)
+        imageInByTarget.set(edge.target, list)
+      }
+    }
+    const labels = new Map<string, string>()
+    for (const edge of edges) {
+      const source = nodes.find((n) => n.id === edge.source)
+      if (!source) continue
+      if (source.type === 'text') {
+        labels.set(edge.id, '文')
+      } else if (source.type === 'image') {
+        const list = imageInByTarget.get(edge.target) ?? []
+        if (list.length > 1) {
+          labels.set(edge.id, `图${list.indexOf(edge.id) + 1}`)
+        } else {
+          labels.set(edge.id, '图')
+        }
+      }
+    }
+    return labels
+  }, [edges, nodes])
+
   const activeNodeIds = useMemo(() => {
-    const ids = new Set<string>()
+    const ids = new Set<string>(pipeline?.running ?? [])
     for (const node of nodes) {
       if (node.type !== 'image') continue
       const result = imageNodeResult(node)
       if (result && ACTIVE_GENERATION_STATUSES.has(result.status)) ids.add(node.id)
     }
     return ids
-  }, [nodes])
+  }, [nodes, pipeline])
 
-  const addNodeAt = (type: CanvasNodeType, wx?: number, wy?: number) => {
-    // 指定了位置（右键菜单）则落在该世界坐标；否则落在当前视口中心附近并稍作错位。
-    let node: CanvasNode
-    if (wx != null && wy != null) {
-      node = newCanvasNode(type, wx, wy)
-    } else {
-      const surface = surfaceRef.current
-      const rect = surface?.getBoundingClientRect()
-      const w = rect?.width ?? 800
-      const h = rect?.height ?? 600
-      const offset = nodes.length * 24
-      const cx = (w / 2 - viewport.x) / viewport.zoom
-      const cy = (h / 2 - viewport.y) / viewport.zoom
-      node = newCanvasNode(type, cx - 160 + offset, cy - 130 + offset)
-    }
-    if (type === 'image') {
-      const fallback = capabilities.imageEndpoints[0]
-      node.data = {
-        prompt: '',
-        endpointId: fallback?.id ?? '',
-        model: fallback?.model ?? '',
-        aspectRatio: '1:1',
-        resolution: '2K',
-        count: 1,
-        style: 'unspecified',
-        referenceStrength: 'medium',
+  const buildNodeWithDefaults = useCallback(
+    (type: CanvasNodeType, variant: 'default' | 'reference', wx: number, wy: number) => {
+      const node = newCanvasNode(type, wx, wy, variant)
+      if (type === 'image' && variant === 'default') {
+        const fallback = capabilities.imageEndpoints[0]
+        node.data = {
+          kind: 'generate',
+          prompt: '',
+          endpointId: fallback?.id ?? '',
+          model: fallback?.model ?? '',
+          aspectRatio: '1:1',
+          resolution: '2K',
+          count: 1,
+          style: 'unspecified',
+          referenceStrength: 'medium',
+          referenceAssetIds: [],
+          inputAssetIds: [],
+        }
+      } else if (type === 'text') {
+        node.data = { prompt: '', instruction: '' }
       }
-    } else if (type === 'text') {
-      node.data = { prompt: '', instruction: '' }
+      return node
+    },
+    [capabilities.imageEndpoints],
+  )
+
+  const addNodeAt = useCallback(
+    (
+      type: CanvasNodeType,
+      variant: 'default' | 'reference' = 'default',
+      wx?: number,
+      wy?: number,
+      connectFromId?: string,
+    ) => {
+      let x = wx
+      let y = wy
+      if (x == null || y == null) {
+        const surface = surfaceRef.current
+        const rect = surface?.getBoundingClientRect()
+        const w = rect?.width ?? 800
+        const h = rect?.height ?? 600
+        const offset = nodes.length * 24
+        x = (w / 2 - viewport.x) / viewport.zoom - 160 + offset
+        y = (h / 2 - viewport.y) / viewport.zoom - 130 + offset
+      }
+      const node = buildNodeWithDefaults(type, variant, x, y)
+      commitHistory()
+      setNodes((current) => [...current, node])
+      if (connectFromId) {
+        const source = stateRef.current.nodes.find((n) => n.id === connectFromId)
+        if (source && edgeAllowed(source.type, node.type, isReferenceImageNode(node))) {
+          setEdges((current) => [
+            ...current,
+            { id: crypto.randomUUID(), source: connectFromId, target: node.id },
+          ])
+        }
+      }
+      applySelection([node.id])
+      setSelectedEdgeId(null)
+      scheduleSave()
+      return node
+    },
+    [applySelection, buildNodeWithDefaults, commitHistory, nodes.length, scheduleSave, viewport],
+  )
+
+  /** 从本地图片文件列表在指定世界坐标创建「参考图」节点并上传图片。 */
+  const createReferenceNodeFromFiles = useCallback(
+    async (files: File[], wx?: number, wy?: number) => {
+      const valid = files
+        .filter((f) => creationImageTypes.includes(f.type) && f.size <= maxCreationImageSize)
+        .slice(0, 6)
+      if (valid.length === 0) {
+        setError('请拖入或粘贴 10MB 以内的 JPG / PNG / WebP 图片')
+        return
+      }
+      const token = getAccessToken()
+      if (!token) {
+        setError('登录状态已失效，请重新登录')
+        return
+      }
+      const created = addNodeAt('image', 'reference', wx, wy)
+      setError('')
+      try {
+        const uploadedIds: string[] = []
+        for (const file of valid) {
+          uploadedIds.push(await uploadAsset(file, token))
+          if (token !== getAccessToken()) return
+        }
+        updateNode(created.id, { data: { inputAssetIds: uploadedIds } })
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : '图片上传失败，请重试')
+      }
+    },
+    [addNodeAt, updateNode],
+  )
+
+  // 全局粘贴监听：支持直接 ⌘V 粘贴截图文件生成参考图节点
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      const items = Array.from(event.clipboardData?.items ?? [])
+      const files: File[] = []
+      for (const item of items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const file = item.getAsFile()
+          if (file) files.push(file)
+        }
+      }
+      if (files.length > 0) {
+        event.preventDefault()
+        void createReferenceNodeFromFiles(files)
+      }
     }
-    commitHistory()
-    setNodes((current) => [...current, node])
-    applySelection([node.id])
-    setSelectedEdgeId(null)
-    scheduleSave()
-  }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [createReferenceNodeFromFiles])
+
+  // Space 键临时抓手平移
+  useEffect(() => {
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') setSpacePressed(false)
+    }
+    const onBlur = () => setSpacePressed(false)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
 
   const closeContextMenu = () => setCtxMenu(null)
+
+  const openMenuAt = (clientX: number, clientY: number, wx: number, wy: number, connectFromId?: string) => {
+    const x = Math.min(clientX, window.innerWidth - 220)
+    const y = Math.min(clientY, window.innerHeight - 210)
+    setMenuQuery('')
+    setCtxMenu({ x: Math.max(8, x), y: Math.max(8, y), wx, wy, connectFromId })
+  }
 
   const onSurfaceContextMenu = (event: React.MouseEvent) => {
     const target = event.target instanceof Element ? event.target : null
     if (!target || !event.currentTarget.contains(target)) return
-    // 节点内保留浏览器原生右键（如文本框粘贴）；小地图右键也不弹添加菜单。
     if (target.closest('.canvas-node, .canvas-minimap')) {
       closeContextMenu()
       return
     }
     event.preventDefault()
     const [wx, wy] = clientToWorld(event.clientX, event.clientY)
-    // 菜单约 196×158：贴近视口右下角时向内收，避免溢出。
-    const x = Math.min(event.clientX, window.innerWidth - 204)
-    const y = Math.min(event.clientY, window.innerHeight - 170)
-    setMenuQuery('')
-    setCtxMenu({ x: Math.max(8, x), y: Math.max(8, y), wx, wy })
+    openMenuAt(event.clientX, event.clientY, wx, wy)
   }
 
-  const addNodeFromMenu = (type: CanvasNodeType) => {
+  const addNodeFromMenu = (item: NodeAdderOption) => {
     const menu = ctxMenu
     if (!menu) return
-    addNodeAt(type, menu.wx, menu.wy)
+    addNodeAt(item.type, item.variant, menu.wx, menu.wy - 80, menu.connectFromId)
     closeContextMenu()
   }
 
@@ -618,10 +820,8 @@ function CanvasEditorContent({ id }: { id: string }) {
       if (ids.length === 0) return
       commitHistory()
       const removing = new Set(ids)
-      // 删除生成中的图像节点时，主动取消其服务端任务并退回冻结额度（fire-and-forget）；
-      // 记录被取消的任务 ID，撤销恢复节点时据此清空其结果，而不是续接已取消任务。
-      for (const id of ids) {
-        const node = stateRef.current.nodes.find((n) => n.id === id)
+      for (const nodeId of ids) {
+        const node = stateRef.current.nodes.find((n) => n.id === nodeId)
         if (node && node.type === 'image') {
           const result = imageNodeResult(node)
           const active = result && ACTIVE_GENERATION_STATUSES.has(result.status)
@@ -641,19 +841,196 @@ function CanvasEditorContent({ id }: { id: string }) {
     [applySelection, commitHistory, scheduleSave],
   )
 
-  // 生成前记录快照：撤销可回到「未生成」状态。
   const onBeforeGenerate = useCallback(() => {
     commitHistory()
   }, [commitHistory])
 
+  const deleteEdgeById = useCallback(
+    (edgeId: string) => {
+      commitHistory()
+      setEdges((current) => current.filter((edge) => edge.id !== edgeId))
+      setSelectedEdgeId((curr) => (curr === edgeId ? null : curr))
+      setHoveredEdgeId((curr) => (curr === edgeId ? null : curr))
+      scheduleSave()
+    },
+    [commitHistory, scheduleSave],
+  )
+
   const onDeleteEdge = () => {
     if (!selectedEdgeId) return
-    const id = selectedEdgeId
+    deleteEdgeById(selectedEdgeId)
+  }
+
+  // 一键适应所有节点视角
+  const fitNodesInView = useCallback(
+    (targetNodes: CanvasNode[]) => {
+      const surface = surfaceRef.current
+      if (!surface) return
+      if (targetNodes.length === 0) {
+        setViewport({ x: 0, y: 0, zoom: 1 })
+        scheduleSave()
+        return
+      }
+      let minX = Infinity
+      let minY = Infinity
+      let maxX = -Infinity
+      let maxY = -Infinity
+      for (const node of targetNodes) {
+        const r = nodeRect(node)
+        minX = Math.min(minX, node.x)
+        minY = Math.min(minY, node.y)
+        maxX = Math.max(maxX, node.x + r.w)
+        maxY = Math.max(maxY, node.y + r.h)
+      }
+      const rect = surface.getBoundingClientRect()
+      const pad = 72
+      const zoom = Math.min(
+        1.15,
+        Math.max(
+          ZOOM_MIN,
+          Math.min(rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2)),
+        ),
+      )
+      const worldCX = (minX + maxX) / 2
+      const worldCY = (minY + maxY) / 2
+      setViewport({
+        zoom,
+        x: rect.width / 2 - worldCX * zoom,
+        y: rect.height / 2 - worldCY * zoom,
+      })
+      scheduleSave()
+    },
+    [nodeRect, scheduleSave],
+  )
+
+  const fitAll = useCallback(() => {
+    fitNodesInView(nodes)
+  }, [fitNodesInView, nodes])
+
+  const applyTemplate = (templateId: CanvasTemplate['id']) => {
+    const graph = buildTemplateGraph(templateId, capabilities.imageEndpoints)
     commitHistory()
-    setEdges((current) => current.filter((edge) => edge.id !== id))
+    setNodes(graph.nodes)
+    setEdges(graph.edges)
+    setStaleIds(new Set())
+    applySelection([])
     setSelectedEdgeId(null)
+    window.requestAnimationFrame(() => fitNodesInView(graph.nodes))
     scheduleSave()
   }
+
+  const autoLayout = () => {
+    if (nodes.length === 0) return
+    commitHistory()
+    const arranged = layoutCanvasGraph(nodes, edges, nodeSizes)
+    setNodes(arranged)
+    window.requestAnimationFrame(() => fitNodesInView(arranged))
+    scheduleSave()
+  }
+
+  // DAG 级联执行调度器
+  const startPipeline = useCallback((startIds: string[]) => {
+    const { nodes: nds, edges: eds } = stateRef.current
+    const ordered = topologicalOrderFrom(nds, eds, startIds)
+    if (ordered.length === 0) {
+      setError('当前链路没有可执行的文本或生图节点')
+      return
+    }
+    setError('')
+    commitHistory()
+    setPipeline({
+      pending: new Set(ordered),
+      running: new Set(),
+      done: new Set(),
+      failed: new Set(),
+    })
+  }, [commitHistory])
+
+  const runAllPipeline = () => {
+    const roots = nodes
+      .filter((n) => !edges.some((e) => e.target === n.id))
+      .map((n) => n.id)
+    startPipeline(roots.length > 0 ? roots : nodes.map((n) => n.id))
+  }
+
+  const stopPipeline = () => {
+    setPipeline(null)
+  }
+
+  useEffect(() => {
+    if (!pipeline) return
+    if (pipeline.pending.size === 0 && pipeline.running.size === 0) {
+      setPipeline(null)
+      return
+    }
+    const { nodes: nds, edges: eds } = stateRef.current
+    const allInScope = new Set([
+      ...pipeline.pending,
+      ...pipeline.running,
+      ...pipeline.done,
+      ...pipeline.failed,
+    ])
+
+    const nextPending = new Set(pipeline.pending)
+    const nextRunning = new Set(pipeline.running)
+    const nextFailed = new Set(pipeline.failed)
+    const toTrigger: string[] = []
+
+    for (const nodeId of pipeline.pending) {
+      const upstreamInScope = eds
+        .filter((e) => e.target === nodeId && allInScope.has(e.source))
+        .map((e) => e.source)
+        .filter((sid) => {
+          const s = nds.find((n) => n.id === sid)
+          return s && !isReferenceImageNode(s) && s.type !== 'video'
+        })
+
+      if (upstreamInScope.some((sid) => nextFailed.has(sid))) {
+        nextPending.delete(nodeId)
+        nextFailed.add(nodeId)
+        continue
+      }
+      if (upstreamInScope.every((sid) => pipeline.done.has(sid))) {
+        nextPending.delete(nodeId)
+        nextRunning.add(nodeId)
+        toTrigger.push(nodeId)
+      }
+    }
+
+    if (toTrigger.length > 0 || nextPending.size !== pipeline.pending.size) {
+      setPipeline({
+        pending: nextPending,
+        running: nextRunning,
+        done: pipeline.done,
+        failed: nextFailed,
+      })
+      if (toTrigger.length > 0) {
+        setRunSignals((prev) => {
+          const next = { ...prev }
+          for (const tid of toTrigger) next[tid] = (next[tid] ?? 0) + 1
+          return next
+        })
+      }
+    }
+  }, [pipeline])
+
+  const handleNodeRunComplete = useCallback((nodeId: string, succeeded: boolean) => {
+    setPipeline((current) => {
+      if (!current || !current.running.has(nodeId)) return current
+      const nextRunning = new Set(current.running)
+      nextRunning.delete(nodeId)
+      const nextDone = new Set(current.done)
+      const nextFailed = new Set(current.failed)
+      if (succeeded) nextDone.add(nodeId)
+      else nextFailed.add(nodeId)
+      return {
+        pending: current.pending,
+        running: nextRunning,
+        done: nextDone,
+        failed: nextFailed,
+      }
+    })
+  }, [])
 
   const commitName = async () => {
     const name = nameDraft?.trim()
@@ -677,16 +1054,32 @@ function CanvasEditorContent({ id }: { id: string }) {
     }
   }
 
-  // 指针事件：平移 / 框选 / 拖节点（支持多选整体移动）。
+  // 指针事件：选择模式空白处直接框选（中键/Space/抓手模式为平移）。
+  const isPanningAction = (event: React.PointerEvent) =>
+    event.button === 1 || spacePressed || toolMode === 'hand'
+
   const onSurfacePointerDown = (event: React.PointerEvent) => {
     if (!event.currentTarget.contains(event.target as Node)) return
     setCtxMenu(null)
     if (event.button !== 0 && event.button !== 1) return
     const surface = surfaceRef.current
     if (!surface) return
-    if (event.button === 0 && event.shiftKey) {
-      // Shift + 左键在空白处拖出选框。
+
+    if (isPanningAction(event)) {
+      clearSelection()
+      dragRef.current = {
+        kind: 'pan',
+        startX: event.clientX,
+        startY: event.clientY,
+        originViewport: viewport,
+      }
+      surface.setPointerCapture(event.pointerId)
+      return
+    }
+
+    if (event.button === 0) {
       const [wx, wy] = clientToWorld(event.clientX, event.clientY)
+      clearSelection()
       dragRef.current = {
         kind: 'marquee',
         startX: event.clientX,
@@ -695,29 +1088,18 @@ function CanvasEditorContent({ id }: { id: string }) {
       }
       setMarquee({ x1: wx, y1: wy, x2: wx, y2: wy })
       surface.setPointerCapture(event.pointerId)
-      return
     }
-    // 空白处点击/平移：清除选择。
-    clearSelection()
-    dragRef.current = {
-      kind: 'pan',
-      startX: event.clientX,
-      startY: event.clientY,
-      originViewport: viewport,
-    }
-    surface.setPointerCapture(event.pointerId)
   }
 
   const onNodePointerDown = (event: React.PointerEvent, node: CanvasNode) => {
     setCtxMenu(null)
     if (event.button !== 0) return
+    if (spacePressed || toolMode === 'hand') return
     event.stopPropagation()
-    // 本次 pointerdown 已处理选择，抑制随后的 focus 事件重复改选（下一宏任务复位）。
     suppressFocusSelectRef.current = true
     window.setTimeout(() => {
       suppressFocusSelectRef.current = false
     }, 0)
-    // Shift 点选切换多选，不进入拖动；否则点击已选节点保留整组，未选则单选。
     if (event.shiftKey) {
       toggleSelect(node.id)
       return
@@ -726,9 +1108,9 @@ function CanvasEditorContent({ id }: { id: string }) {
     if (!selectedIdsRef.current.includes(node.id)) selectOnly(node.id)
     else setSelectedEdgeId(null)
     const originNodes = movingIds
-      .map((id) => {
-        const found = stateRef.current.nodes.find((n) => n.id === id)
-        return found ? { id, x: found.x, y: found.y } : null
+      .map((nid) => {
+        const found = stateRef.current.nodes.find((n) => n.id === nid)
+        return found ? { id: nid, x: found.x, y: found.y } : null
       })
       .filter((item): item is { id: string; x: number; y: number } => item !== null)
     dragRef.current = {
@@ -793,7 +1175,9 @@ function CanvasEditorContent({ id }: { id: string }) {
     if (drag.kind === 'marquee') {
       const [wx, wy] = clientToWorld(event.clientX, event.clientY)
       const rect = normalizeRect(drag.marqueeStart!.x, drag.marqueeStart!.y, wx, wy)
-      applySelection(nodesInRect(rect))
+      if (rect.w > 4 || rect.h > 4) {
+        applySelection(nodesInRect(rect))
+      }
       setSelectedEdgeId(null)
       setMarquee(null)
       return
@@ -809,14 +1193,24 @@ function CanvasEditorContent({ id }: { id: string }) {
     if (drag) finalizeNodeDrag(drag)
   }
 
-  // 连线拖拽：从输出端口按下，捕获指针，命中输入端口时建立连线。
+  // 连线拖拽：命中输入端自动连线；拖到空白处松手（或轻点输出口）直接弹出下游快捷新建菜单
   const startEdgeDraw = (node: CanvasNode, event: React.PointerEvent) => {
     if (event.button !== 0) return
     event.stopPropagation()
     event.preventDefault()
     const [wx, wy] = clientToWorld(event.clientX, event.clientY)
-    draftSourceRef.current = node.id
-    setDraftEdge({ sourceId: node.id, x: wx, y: wy })
+    draftSourceRef.current = {
+      sourceId: node.id,
+      startX: event.clientX,
+      startY: event.clientY,
+    }
+    setDraftEdge({
+      sourceId: node.id,
+      x: wx,
+      y: wy,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+    })
     clearSelection()
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
@@ -828,49 +1222,72 @@ function CanvasEditorContent({ id }: { id: string }) {
   }
 
   const endEdgeDraw = (event: React.PointerEvent) => {
-    const sourceId = draftSourceRef.current
+    const draft = draftSourceRef.current
     draftSourceRef.current = null
     setDraftEdge(null)
-    if (!sourceId) return
+    if (!draft) return
     const [wx, wy] = clientToWorld(event.clientX, event.clientY)
-    const targetId = validInputTarget(sourceId, wx, wy)
-    if (!targetId) return
-    const duplicate = edges.some((edge) => edge.source === sourceId && edge.target === targetId)
-    if (duplicate) return
-    commitHistory()
-    setEdges((current) => [
-      ...current,
-      { id: crypto.randomUUID(), source: sourceId, target: targetId },
-    ])
-    scheduleSave()
+    const targetId = validInputTarget(draft.sourceId, wx, wy)
+    if (targetId) {
+      const duplicate = edges.some(
+        (edge) => edge.source === draft.sourceId && edge.target === targetId,
+      )
+      if (duplicate) return
+      commitHistory()
+      setEdges((current) => [
+        ...current,
+        { id: crypto.randomUUID(), source: draft.sourceId, target: targetId },
+      ])
+      scheduleSave()
+      return
+    }
+    // 未命中已有输入端：在落点弹出快捷创建下游节点菜单（如果是轻点输出口，自动偏移到节点右侧）
+    const dist = Math.hypot(event.clientX - draft.startX, event.clientY - draft.startY)
+    if (dist <= 6) {
+      const source = nodes.find((n) => n.id === draft.sourceId)
+      if (source) {
+        const sp = outputPort(source)
+        openMenuAt(event.clientX + 20, event.clientY - 20, sp.x + 96, sp.y - 40, draft.sourceId)
+      }
+    } else {
+      openMenuAt(event.clientX, event.clientY, wx, wy, draft.sourceId)
+    }
   }
 
-  // 滚轮缩放走原生非 passive 监听器：React 的 onWheel 是 passive，无法 preventDefault，
-  // 这里既要阻止页面/父容器随滚轮滚动，也要缩放锚定鼠标位置。
+  // 触控板模式：双指滚轮平移画布，双指捏合 (ctrlKey) 或 ⌘+滚轮 缩放；鼠标模式：滚轮直接缩放。
   useEffect(() => {
     const surface = surfaceRef.current
     if (!surface) return
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
       const vp = stateRef.current.viewport
-      const rect = surface.getBoundingClientRect()
-      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1
-      const nextZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vp.zoom * factor))
-      if (nextZoom === vp.zoom) return
-      const worldX = (event.clientX - rect.left - vp.x) / vp.zoom
-      const worldY = (event.clientY - rect.top - vp.y) / vp.zoom
-      setViewport({
-        zoom: nextZoom,
-        x: event.clientX - rect.left - worldX * nextZoom,
-        y: event.clientY - rect.top - worldY * nextZoom,
-      })
+      const shouldZoom = wheelMode === 'mouse' || event.ctrlKey || event.metaKey
+      if (shouldZoom) {
+        const rect = surface.getBoundingClientRect()
+        const intensity = event.ctrlKey ? 0.012 : 0.004
+        const factor = Math.exp(-event.deltaY * intensity)
+        const nextZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vp.zoom * factor))
+        if (nextZoom === vp.zoom) return
+        const worldX = (event.clientX - rect.left - vp.x) / vp.zoom
+        const worldY = (event.clientY - rect.top - vp.y) / vp.zoom
+        setViewport({
+          zoom: nextZoom,
+          x: event.clientX - rect.left - worldX * nextZoom,
+          y: event.clientY - rect.top - worldY * nextZoom,
+        })
+      } else {
+        setViewport({
+          ...vp,
+          x: vp.x - event.deltaX,
+          y: vp.y - event.deltaY,
+        })
+      }
       scheduleSave()
     }
     surface.addEventListener('wheel', handleWheel, { passive: false })
     return () => surface.removeEventListener('wheel', handleWheel)
-  }, [scheduleSave])
+  }, [scheduleSave, wheelMode])
 
-  // 缩放控制：以屏幕某点为锚点缩放，保证该点下的世界坐标不动（与滚轮行为一致）。
   const zoomAt = useCallback(
     (nextZoom: number, anchorClientX: number, anchorClientY: number) => {
       const surface = surfaceRef.current
@@ -912,46 +1329,6 @@ function CanvasEditorContent({ id }: { id: string }) {
     if (c) zoomAt(1, c.x, c.y)
   }
 
-  // 适应全部：把当前所有节点（含边距）缩放到视口内并居中。
-  const fitAll = () => {
-    const surface = surfaceRef.current
-    if (!surface) return
-    if (nodes.length === 0) {
-      setViewport({ x: 0, y: 0, zoom: 1 })
-      scheduleSave()
-      return
-    }
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    for (const node of nodes) {
-      const r = nodeRect(node)
-      minX = Math.min(minX, node.x)
-      minY = Math.min(minY, node.y)
-      maxX = Math.max(maxX, node.x + r.w)
-      maxY = Math.max(maxY, node.y + r.h)
-    }
-    const rect = surface.getBoundingClientRect()
-    const pad = 80
-    const zoom = Math.min(
-      ZOOM_MAX,
-      Math.max(
-        ZOOM_MIN,
-        Math.min(rect.width / (maxX - minX + pad * 2), rect.height / (maxY - minY + pad * 2)),
-      ),
-    )
-    const worldCX = (minX + maxX) / 2
-    const worldCY = (minY + maxY) / 2
-    setViewport({
-      zoom,
-      x: rect.width / 2 - worldCX * zoom,
-      y: rect.height / 2 - worldCY * zoom,
-    })
-    scheduleSave()
-  }
-
-  // 小地图：把节点包围盒缩放到固定尺寸，映射世界坐标 → 小地图坐标。
   const minimap = useMemo(() => {
     if (nodes.length === 0) return null
     let minX = Infinity
@@ -984,8 +1361,7 @@ function CanvasEditorContent({ id }: { id: string }) {
         y: offsetY + (wy - minY) * scale,
       }),
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, nodeSizes])
+  }, [nodeRect, nodes])
 
   const viewportRect = useMemo(() => {
     if (!minimap || surfaceSize.w === 0 || surfaceSize.h === 0) return null
@@ -1017,13 +1393,18 @@ function CanvasEditorContent({ id }: { id: string }) {
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement
     if (event.defaultPrevented || !event.currentTarget.contains(target)) return
-    // 焦点在输入框内时，复制/粘贴/撤销/删除都交给浏览器原生行为处理。
     const isEditing =
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
       target.tagName === 'SELECT' ||
       target.isContentEditable
     if (isEditing) return
+
+    if (event.code === 'Space') {
+      event.preventDefault()
+      setSpacePressed(true)
+      return
+    }
 
     const mod = event.metaKey || event.ctrlKey
 
@@ -1040,7 +1421,13 @@ function CanvasEditorContent({ id }: { id: string }) {
       return
     }
 
-    if (!mod) return
+    if (!mod) {
+      const lower = event.key.toLowerCase()
+      if (lower === 'v') setToolMode('select')
+      else if (lower === 'h') setToolMode('hand')
+      return
+    }
+
     const key = event.key.toLowerCase()
     if (key === 'z') {
       event.preventDefault()
@@ -1058,12 +1445,13 @@ function CanvasEditorContent({ id }: { id: string }) {
         copySelected()
       }
     } else if (key === 'v') {
-      event.preventDefault()
-      pasteClipboard()
+      if (clipboardRef.current.length > 0) {
+        event.preventDefault()
+        pasteClipboard()
+      }
     }
   }
 
-  // 连线包围盒：SVG 覆盖所有节点并留白，保证曲线与端口命中都在 SVG 内。
   const bounds = useMemo(() => {
     if (nodes.length === 0) return { x: 0, y: 0, width: 0, height: 0 }
     let minX = Infinity
@@ -1083,12 +1471,31 @@ function CanvasEditorContent({ id }: { id: string }) {
       width: maxX - minX + EDGE_PAD * 2,
       height: maxY - minY + EDGE_PAD * 2,
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, nodeSizes])
+  }, [nodeRect, nodes])
 
   const draftTargetId = draftEdge
     ? validInputTarget(draftEdge.sourceId, draftEdge.x, draftEdge.y)
     : null
+
+  const filteredAdders = useMemo(() => {
+    const query = menuQuery.trim()
+    const connectSource = ctxMenu?.connectFromId
+      ? nodes.find((n) => n.id === ctxMenu.connectFromId)
+      : undefined
+    return nodeAdders.filter((item) => {
+      if (connectSource && isReferenceImageNode(newCanvasNode(item.type, 0, 0, item.variant))) {
+        return false
+      }
+      if (
+        connectSource?.type === 'image' &&
+        item.type === 'text' &&
+        !capabilities.promptVision
+      ) {
+        return false
+      }
+      return !query || item.label.includes(query) || item.hint.includes(query)
+    })
+  }, [capabilities.promptVision, ctxMenu, menuQuery, nodes])
 
   const visibleSaveState = renaming ? 'saving' : saveState
   const saveLabel = {
@@ -1097,6 +1504,11 @@ function CanvasEditorContent({ id }: { id: string }) {
     saved: '已保存',
     error: '保存失败',
   }[visibleSaveState]
+
+  const isHandCursor = spacePressed || toolMode === 'hand'
+  const pipelineBusy = Boolean(
+    pipeline && (pipeline.pending.size > 0 || pipeline.running.size > 0),
+  )
 
   return (
     <StudioShell section="canvas" title="智能画布" actions={false}>
@@ -1111,9 +1523,8 @@ function CanvasEditorContent({ id }: { id: string }) {
         </div>
       ) : (
         <div
-          className={`canvas-editor${loading ? ' is-loading' : ''}`}
+          className={`canvas-editor${loading ? ' is-loading' : ''}${isHandCursor ? ' is-hand-mode' : ''}`}
           onKeyDown={onKeyDown}
-          // 点击工具栏等菜单外区域时收起右键菜单；菜单自身的 pointerdown 已阻断冒泡。
           onPointerDown={() => setCtxMenu(null)}
           tabIndex={-1}
           ref={editorRef}
@@ -1164,25 +1575,58 @@ function CanvasEditorContent({ id }: { id: string }) {
                 />
               )}
             </div>
-            <span className={`canvas-save-state is-${visibleSaveState}`} role="status">
-              {saveLabel}
-            </span>
+            <div className="canvas-header-right">
+              {nodes.length > 0 && (
+                <button
+                  type="button"
+                  className={`canvas-run-all-btn${pipelineBusy ? ' is-running' : ''}`}
+                  onClick={pipelineBusy ? stopPipeline : runAllPipeline}
+                  disabled={loading}
+                  title={pipelineBusy ? '停止后续链路调度' : '按拓扑顺序一键运行整条画布工作流'}
+                >
+                  {pipelineBusy ? (
+                    <Square size={13} aria-hidden="true" />
+                  ) : (
+                    <Play size={13} aria-hidden="true" />
+                  )}
+                  <span>{pipelineBusy ? '停止链路' : '运行全链路'}</span>
+                </button>
+              )}
+              <span className={`canvas-save-state is-${visibleSaveState}`} role="status">
+                {saveLabel}
+              </span>
+            </div>
           </header>
+
           <div className="canvas-stage" aria-busy={loading}>
             <div className="canvas-toolbar" role="group" aria-label="节点与编辑历史">
-              {nodeAdders.map(({ type, label, icon: Icon }) => (
-                <button
-                  key={type}
-                  type="button"
-                  className="canvas-tool"
-                  onClick={() => addNodeAt(type)}
-                  disabled={loading}
-                  title={`添加${label}节点`}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              ))}
+              {nodeAdders.map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="canvas-tool"
+                    onClick={() => addNodeAt(item.type, item.variant)}
+                    disabled={loading}
+                    title={item.hint}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+              <span className="canvas-toolbar-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="canvas-tool"
+                onClick={autoLayout}
+                disabled={nodes.length === 0}
+                title="按数据流向一键整理排版"
+              >
+                <LayoutGrid size={15} aria-hidden="true" />
+                <span>整理排版</span>
+              </button>
               <button
                 type="button"
                 className="canvas-tool"
@@ -1204,7 +1648,30 @@ function CanvasEditorContent({ id }: { id: string }) {
                 <span>重做</span>
               </button>
             </div>
-            <div className="canvas-zoom-toolbar" role="group" aria-label="缩放控制">
+
+            <div className="canvas-zoom-toolbar" role="group" aria-label="画布操控与缩放">
+              <div className="canvas-zoom-controls">
+                <button
+                  type="button"
+                  className={`canvas-tool canvas-tool-icon${toolMode === 'select' && !spacePressed ? ' is-active' : ''}`}
+                  onClick={() => setToolMode('select')}
+                  title="选择与框选 (V)"
+                  aria-label="选择工具"
+                  aria-pressed={toolMode === 'select' && !spacePressed}
+                >
+                  <MousePointer2 size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className={`canvas-tool canvas-tool-icon${isHandCursor ? ' is-active' : ''}`}
+                  onClick={() => setToolMode('hand')}
+                  title="抓手平移画布 (H / 按住空格)"
+                  aria-label="抓手工具"
+                  aria-pressed={isHandCursor}
+                >
+                  <Hand size={14} aria-hidden="true" />
+                </button>
+              </div>
               <div className="canvas-zoom-controls">
                 <button
                   type="button"
@@ -1213,8 +1680,7 @@ function CanvasEditorContent({ id }: { id: string }) {
                   title="缩小"
                   aria-label="缩小"
                 >
-                  <Minus size={15} aria-hidden="true" />
-                  <span>缩小</span>
+                  <Minus size={14} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -1232,8 +1698,7 @@ function CanvasEditorContent({ id }: { id: string }) {
                   title="放大"
                   aria-label="放大"
                 >
-                  <Plus size={15} aria-hidden="true" />
-                  <span>放大</span>
+                  <Plus size={14} aria-hidden="true" />
                 </button>
               </div>
               <button
@@ -1241,21 +1706,48 @@ function CanvasEditorContent({ id }: { id: string }) {
                 className="canvas-tool canvas-fit-tool"
                 onClick={fitAll}
                 aria-label="适应全部"
-                title="适应全部"
+                title="居中显示全部节点"
               >
-                <Maximize size={15} aria-hidden="true" />
+                <Maximize size={14} aria-hidden="true" />
                 <span>适应全部</span>
+              </button>
+              <button
+                type="button"
+                className="canvas-tool canvas-wheel-mode-btn"
+                onClick={() => setWheelMode((m) => (m === 'trackpad' ? 'mouse' : 'trackpad'))}
+                title="切换触控板双指平移 / 鼠标滚轮直接缩放"
+              >
+                <span>{wheelMode === 'trackpad' ? '触控板模式' : '鼠标滚轮缩放'}</span>
               </button>
             </div>
 
             <div
-              className="canvas-surface"
+              className={`canvas-surface${surfaceDragOver ? ' is-file-drop' : ''}`}
               ref={surfaceRef}
               onPointerDown={onSurfacePointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
               onContextMenu={onSurfaceContextMenu}
+              onDragOver={(event) => {
+                if (Array.from(event.dataTransfer.types).includes('Files')) {
+                  event.preventDefault()
+                  setSurfaceDragOver(true)
+                }
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                  setSurfaceDragOver(false)
+                }
+              }}
+              onDrop={(event) => {
+                if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                event.preventDefault()
+                setSurfaceDragOver(false)
+                const files = Array.from(event.dataTransfer.files)
+                const [wx, wy] = clientToWorld(event.clientX, event.clientY)
+                void createReferenceNodeFromFiles(files, wx - 130, wy - 110)
+              }}
             >
               <div
                 className="canvas-world"
@@ -1282,13 +1774,19 @@ function CanvasEditorContent({ id }: { id: string }) {
                       const tp = inputPort(target)
                       const d = edgePath(sp.x, sp.y, tp.x, tp.y)
                       const selected = selectedEdgeId === edge.id
+                      const hovered = hoveredEdgeId === edge.id
                       const flowing = activeNodeIds.has(edge.target)
-                      // 连线中点标注数据流类型：文本节点输出「文」，图像节点输出「图」。
-                      const label = source.type === 'text' ? '文' : '图'
+                      const label = edgeLabelMap.get(edge.id) ?? '图'
                       const lx = (sp.x + tp.x) / 2
                       const ly = (sp.y + tp.y) / 2
                       return (
-                        <g key={edge.id}>
+                        <g
+                          key={edge.id}
+                          onPointerEnter={() => setHoveredEdgeId(edge.id)}
+                          onPointerLeave={() =>
+                            setHoveredEdgeId((curr) => (curr === edge.id ? null : curr))
+                          }
+                        >
                           <path
                             className="canvas-edge-hit"
                             d={d}
@@ -1298,14 +1796,36 @@ function CanvasEditorContent({ id }: { id: string }) {
                               applySelection([])
                             }}
                           />
-                          <path className={`canvas-edge${selected ? ' is-selected' : ''}`} d={d} />
+                          <path
+                            className={`canvas-edge${selected ? ' is-selected' : ''}`}
+                            d={d}
+                          />
                           {flowing && <path className="canvas-edge-flow" d={d} />}
                           <g className="canvas-edge-label" transform={`translate(${lx}, ${ly})`}>
-                            <rect x={-10} y={-9} width={20} height={18} rx={5} />
+                            <rect
+                              x={label.length > 1 ? -14 : -10}
+                              y={-9}
+                              width={label.length > 1 ? 28 : 20}
+                              height={18}
+                              rx={5}
+                            />
                             <text textAnchor="middle" dominantBaseline="central">
                               {label}
                             </text>
                           </g>
+                          {(selected || hovered) && (
+                            <g
+                              className="canvas-edge-disconnect"
+                              transform={`translate(${lx + (label.length > 1 ? 22 : 18)}, ${ly})`}
+                              onPointerDown={(event) => {
+                                event.stopPropagation()
+                                deleteEdgeById(edge.id)
+                              }}
+                            >
+                              <circle r={9} />
+                              <path d="M -3 -3 L 3 3 M 3 -3 L -3 3" />
+                            </g>
+                          )}
                         </g>
                       )
                     })}
@@ -1339,12 +1859,17 @@ function CanvasEditorContent({ id }: { id: string }) {
 
                 {nodes.map((node) => {
                   const refs = referencesFor(node.id)
+                  const hasDownstream = edges.some((e) => e.source === node.id)
                   return (
                     <CanvasNodeCard
                       key={node.id}
                       node={node}
                       selected={selectedIds.includes(node.id)}
                       active={activeNodeIds.has(node.id)}
+                      stale={staleIds.has(node.id)}
+                      hasDownstream={hasDownstream}
+                      pipelineBusy={pipelineBusy}
+                      runSignal={runSignals[node.id] ?? 0}
                       imageEndpoints={capabilities.imageEndpoints}
                       promptEnhanceEnabled={capabilities.promptEnhanceEnabled}
                       referenceImages={refs.referenceImages}
@@ -1357,6 +1882,9 @@ function CanvasEditorContent({ id }: { id: string }) {
                       onDelete={() => deleteNodes([node.id])}
                       onDuplicate={() => duplicateNodes([node.id])}
                       onBeforeGenerate={onBeforeGenerate}
+                      onRunDownstream={() => startPipeline([node.id])}
+                      onRunComplete={(ok) => handleNodeRunComplete(node.id, ok)}
+                      onPreviewImages={(paths, index) => setLightbox({ paths, index })}
                       onUpdate={(patch) => updateNode(node.id, patch)}
                       onSize={onNodeSize}
                     />
@@ -1365,20 +1893,23 @@ function CanvasEditorContent({ id }: { id: string }) {
 
                 {nodes.map((node) => {
                   if (node.type === 'video') return null
+                  const isRef = isReferenceImageNode(node)
                   const out = outputPort(node)
                   const inp = inputPort(node)
                   return (
                     <div key={`ports-${node.id}`}>
-                      <div
-                        className={`canvas-port is-input${draftTargetId === node.id ? ' is-highlight' : ''}`}
-                        style={{ left: inp.x - PORT_R, top: inp.y - PORT_R }}
-                        aria-hidden="true"
-                      />
+                      {!isRef && (
+                        <div
+                          className={`canvas-port is-input${draftTargetId === node.id ? ' is-highlight' : ''}`}
+                          style={{ left: inp.x - PORT_R, top: inp.y - PORT_R }}
+                          aria-hidden="true"
+                        />
+                      )}
                       <div
                         className="canvas-port is-output"
                         style={{ left: out.x - PORT_R, top: out.y - PORT_R }}
                         aria-hidden="true"
-                        title="拖到另一个节点的输入端口建立连线"
+                        title="拖出连线到下游节点，或点击快速创建下游节点"
                         onPointerDown={(event) => startEdgeDraw(node, event)}
                         onPointerMove={moveEdgeDraw}
                         onPointerUp={endEdgeDraw}
@@ -1392,10 +1923,64 @@ function CanvasEditorContent({ id }: { id: string }) {
                 })}
               </div>
 
+              {surfaceDragOver && (
+                <div className="canvas-drop-overlay" aria-hidden="true">
+                  <ImagePlus size={26} />
+                  <span>松手放置，自动创建参考图节点</span>
+                </div>
+              )}
+
               {!loading && nodes.length === 0 && (
-                <div className="canvas-empty" role="status">
-                  <p className="canvas-empty-title">空白画布</p>
-                  <p>从上方添加文本或图像节点。拖动节点下方的圆点建立连线。</p>
+                <div
+                  className="canvas-onboarding"
+                  role="region"
+                  aria-label="画布模板"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <div className="canvas-onboarding-head">
+                    <h2>{emptyDismissed ? '画布已就绪' : '从工作流模板开始'}</h2>
+                    <p>
+                      {emptyDismissed
+                        ? '从上方添加节点、拖入本地图片，或右键画布快速创建'
+                        : '选一个模板一键铺开横向节点链路，或直接拖入图片 / ⌘V 粘贴截图'}
+                    </p>
+                  </div>
+                  {!emptyDismissed && (
+                    <div className="canvas-template-grid">
+                      {canvasTemplates.map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          className="canvas-template-card"
+                          onClick={() => applyTemplate(tpl.id)}
+                        >
+                          <span className="canvas-template-flow">{tpl.pipeline}</span>
+                          <strong>{tpl.title}</strong>
+                          <small>{tpl.subtitle}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="canvas-onboarding-actions">
+                    {!emptyDismissed && (
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        onClick={() => setEmptyDismissed(true)}
+                      >
+                        暂不用模板，自由搭建
+                      </button>
+                    )}
+                    {emptyDismissed && (
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        onClick={() => setEmptyDismissed(false)}
+                      >
+                        查看工作流模板
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -1465,9 +2050,17 @@ function CanvasEditorContent({ id }: { id: string }) {
             )}
 
             {error && (
-              <p className="canvas-error" role="alert">
-                {error}
-              </p>
+              <div className="canvas-error" role="alert">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  className="canvas-error-close"
+                  aria-label="关闭提示"
+                  onClick={() => setError('')}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
             )}
 
             {ctxMenu && (
@@ -1475,25 +2068,27 @@ function CanvasEditorContent({ id }: { id: string }) {
                 className="canvas-context-menu"
                 style={{ left: ctxMenu.x, top: ctxMenu.y }}
                 role="menu"
-                aria-label="添加节点"
+                aria-label={ctxMenu.connectFromId ? '添加并连接下游节点' : '添加节点'}
                 onContextMenu={(event) => event.preventDefault()}
                 onPointerDown={(event) => event.stopPropagation()}
                 onKeyDown={(event) => {
                   event.stopPropagation()
-                  // 输入法确认候选词时按 Enter 不应直接创建节点。
                   if (event.nativeEvent.isComposing) return
                   if (event.key === 'Escape') {
                     event.preventDefault()
                     closeContextMenu()
                   } else if (event.key === 'Enter') {
-                    const first = nodeAdders.find((a) => a.label.includes(menuQuery.trim()))
+                    const first = filteredAdders[0]
                     if (first) {
                       event.preventDefault()
-                      addNodeFromMenu(first.type)
+                      addNodeFromMenu(first)
                     }
                   }
                 }}
               >
+                <div className="canvas-context-menu-title">
+                  {ctxMenu.connectFromId ? '添加下游节点' : '添加节点'}
+                </div>
                 <input
                   className="canvas-context-menu-search"
                   placeholder="搜索节点…"
@@ -1502,27 +2097,54 @@ function CanvasEditorContent({ id }: { id: string }) {
                   aria-label="搜索节点"
                   onChange={(event) => setMenuQuery(event.target.value)}
                 />
-                {nodeAdders.filter((a) => a.label.includes(menuQuery.trim())).length === 0 ? (
+                {filteredAdders.length === 0 ? (
                   <p className="canvas-context-menu-empty">没有匹配的节点</p>
                 ) : (
-                  nodeAdders
-                    .filter((a) => a.label.includes(menuQuery.trim()))
-                    .map(({ type, label, icon: Icon }) => (
+                  filteredAdders.map((item) => {
+                    const Icon = item.icon
+                    return (
                       <button
-                        key={type}
+                        key={item.id}
                         type="button"
                         role="menuitem"
                         className="canvas-context-menu-item"
-                        onClick={() => addNodeFromMenu(type)}
+                        onClick={() => addNodeFromMenu(item)}
                       >
                         <Icon size={14} aria-hidden="true" />
-                        {label}
+                        <span className="canvas-context-menu-item-copy">
+                          <span>{item.label}</span>
+                          <small>{item.hint}</small>
+                        </span>
                       </button>
-                    ))
+                    )
+                  })
                 )}
               </div>
             )}
           </div>
+
+          {lightbox && lightbox.paths[lightbox.index] && (
+            <ImageLightbox
+              path={lightbox.paths[lightbox.index]!}
+              alt="画布生成结果预览"
+              filename={`istudio-canvas-${lightbox.index + 1}`}
+              hasPrev={lightbox.index > 0}
+              hasNext={lightbox.index < lightbox.paths.length - 1}
+              onPrev={() =>
+                setLightbox((curr) =>
+                  curr && curr.index > 0 ? { ...curr, index: curr.index - 1 } : curr,
+                )
+              }
+              onNext={() =>
+                setLightbox((curr) =>
+                  curr && curr.index < curr.paths.length - 1
+                    ? { ...curr, index: curr.index + 1 }
+                    : curr,
+                )
+              }
+              onClose={() => setLightbox(null)}
+            />
+          )}
         </div>
       )}
     </StudioShell>

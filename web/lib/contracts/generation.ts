@@ -1,7 +1,13 @@
 import { z } from 'zod'
 
-export const aspectRatioSchema = z.enum(['1:1', '3:4', '4:3', '9:16', '16:9'])
+export const aspectRatioSchema = z.enum(['1:1', '2:3', '3:4', '4:3', '9:16', '16:9'])
 export const resolutionSchema = z.enum(['1K', '2K', '4K'])
+export const imageBackgroundSchema = z.enum(['auto', 'transparent', 'opaque'])
+export const imageTaskSchema = z.enum(['generate', 'upscale'])
+export const imageQualitySchema = z.enum(['auto', 'low', 'medium', 'high'])
+export type ImageBackground = z.infer<typeof imageBackgroundSchema>
+export type ImageTask = z.infer<typeof imageTaskSchema>
+export type ImageQuality = z.infer<typeof imageQualitySchema>
 export const generationModelSchema = z
   .string()
   .trim()
@@ -52,6 +58,9 @@ const imageSettingsSchema = z.object({
   productInstructions: z.string().trim().max(2000).optional(),
   parentAssetId: z.string().trim().min(1).max(200).optional(),
   maskAssetId: z.string().trim().min(1).max(200).optional(),
+  background: imageBackgroundSchema.optional(),
+  imageTask: imageTaskSchema.optional(),
+  quality: imageQualitySchema.optional(),
 })
 
 const productAssetsSchema = z
@@ -77,25 +86,71 @@ const moduleCountsSchema = z
   })
   .default({})
 
-export const generalGenerationInputSchema = imageSettingsSchema.extend({
-  mode: z.literal('general'),
-  prompt: z
-    .string()
-    .trim()
-    .min(1, '请先输入提示词')
-    .max(10000, '提示词过长，请精简到 10000 字以内'),
-  referenceAssetIds: referenceAssetsSchema,
-  style: z
-    .enum(['unspecified', 'studio', 'minimal', 'fresh', 'technology', 'guochao', 'handdrawn'])
-    .default('unspecified'),
-  referenceStrength: z.enum(['low', 'medium', 'high']).default('medium'),
-})
+export const generalGenerationInputSchema = imageSettingsSchema
+  .extend({
+    mode: z.literal('general'),
+    // Clothing-only asset fields are rejected outside clothing-set tasks so the
+    // contract matches the server's hydration rules.
+    modelAssetId: z.never().optional(),
+    sceneAssetId: z.never().optional(),
+    prompt: z.string().trim().max(10000, '提示词过长，请精简到 10000 字以内').default(''),
+    referenceAssetIds: referenceAssetsSchema,
+    style: z
+      .enum(['unspecified', 'studio', 'minimal', 'fresh', 'technology', 'guochao', 'handdrawn'])
+      .default('unspecified'),
+    referenceStrength: z.enum(['low', 'medium', 'high']).default('medium'),
+  })
+  .superRefine((input, ctx) => {
+    const upscale = input.imageTask === 'upscale'
+    if (!upscale && !input.prompt) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['prompt'], message: '请先输入提示词' })
+    }
+    if (!upscale) return
+    if (input.count !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['count'],
+        message: '高清放大每次只能生成一张图片',
+      })
+    }
+    if (input.maskAssetId || input.parentAssetId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['imageTask'],
+        message: '高清放大不支持局部修改或遮罩',
+      })
+    }
+    if (input.background && input.background !== 'auto') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['background'],
+        message: '高清放大不支持设置背景',
+      })
+    }
+    if (input.quality && input.quality !== 'auto') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['quality'],
+        message: '高清放大不支持设置画质档位',
+      })
+    }
+    const images = input.referenceAssetIds.length
+    if (images > 1 || (!input.productId && images !== 1)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['referenceAssetIds'],
+        message: '高清放大需要且只能使用一张输入图片',
+      })
+    }
+  })
 
 const commerceBaseSchema = imageSettingsSchema.extend({
   mode: z.literal('commerce'),
   productAssetIds: productAssetsSchema,
   platform: platformSchema.default('smart'),
   consistencyProtection: z.boolean().default(true),
+  modelAssetId: z.never().optional(),
+  sceneAssetId: z.never().optional(),
 })
 
 export const productMainInputSchema = commerceBaseSchema.extend({
@@ -258,6 +313,19 @@ export const generationInputSchema = z
       (!input.maskAssetId || !input.parentAssetId || input.count !== 1)
     ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: '局部修改需要原图和选区，每次修改一张' })
+    }
+    if (input.mode === 'commerce' && input.imageTask === 'upscale') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: '高清放大仅支持通用创作模式' })
+    }
+    if (input.mode === 'commerce' && input.imageTask === 'upscale') {
+      if (input.count !== 1)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: '高清放大每次只能生成一张图片' })
+      if (input.maskAssetId || input.parentAssetId)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: '高清放大不支持局部修改或遮罩' })
+      if (input.background && input.background !== 'auto')
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: '高清放大不支持设置背景' })
+      if (input.quality && input.quality !== 'auto')
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: '高清放大不支持设置画质档位' })
     }
   })
 

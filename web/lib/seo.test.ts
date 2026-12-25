@@ -80,7 +80,7 @@ it('has no canonical, production graph or sitemap in local and preview builds', 
   const meta = marketingMetadata({
     title: '功能',
     description: '描述',
-    path: '/tools/image-to-prompt',
+    path: '/tools/ai-product-photo',
     name: '测试品牌',
   })
   expect(meta.alternates).toBeUndefined()
@@ -100,17 +100,17 @@ it('uses unique canonical URLs and titles, and only includes marketing routes in
       name: '自定义品牌',
     }),
   )
-  expect(new Set(metadata.map((meta) => JSON.stringify(meta.title))).size).toBe(5)
-  expect(new Set(tools.map((tool) => tool.description)).size).toBe(5)
-  expect(new Set(tools.map((tool) => tool.h1)).size).toBe(5)
+  expect(new Set(metadata.map((meta) => JSON.stringify(meta.title))).size).toBe(3)
+  expect(new Set(tools.map((tool) => tool.description)).size).toBe(3)
+  expect(new Set(tools.map((tool) => tool.h1)).size).toBe(3)
   expect(metadata[0]?.title).toEqual({ absolute: `${tools[0]!.title} | 自定义品牌` })
   expect(metadata[0]?.alternates?.canonical).toBe(
-    `${production.NEXT_PUBLIC_SITE_URL}/tools/ai-image-generator`,
+    `${production.NEXT_PUBLIC_SITE_URL}/tools/ai-product-photo`,
   )
   expect(marketingSitemap(marketingPaths).map((item) => item.url)).toEqual(
     marketingPaths.map((path) => `${production.NEXT_PUBLIC_SITE_URL}${path}`),
   )
-  expect(marketingSitemap(marketingPaths)).toHaveLength(6)
+  expect(marketingSitemap(marketingPaths)).toHaveLength(4)
   expect(robots().sitemap).toBe(`${production.NEXT_PUBLIC_SITE_URL}/sitemap.xml`)
   expect(JSON.stringify(siteStructuredData('自定义品牌'))).toContain('自定义品牌')
 })

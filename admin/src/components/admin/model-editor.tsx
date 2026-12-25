@@ -9,7 +9,7 @@ import { Textarea } from '@/components/admin/ui/textarea'
 
 import Link from '@/routing/link'
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { Check, LoaderCircle, Save, Trash2, Zap } from 'lucide-react'
+import { Check, LoaderCircle, RefreshCw, Save, Trash2, Zap } from 'lucide-react'
 import {
   adminRequest,
   defaultModelCapabilities,
@@ -81,6 +81,7 @@ export function AdminModelEditor({
   busy,
   onChange,
   onPriceChange,
+  onRefreshEndpoints,
   onClose,
   onSubmit,
 }: {
@@ -91,6 +92,7 @@ export function AdminModelEditor({
   busy: boolean
   onChange: (value: Model) => void
   onPriceChange: (value: string) => void
+  onRefreshEndpoints?: () => Promise<void> | void
   onClose: () => void
   onSubmit: (event: FormEvent) => void
 }) {
@@ -101,11 +103,27 @@ export function AdminModelEditor({
   const [submitted, setSubmitted] = useState(false)
   const [testResults, setTestResults] = useState<Record<string, ChannelTest>>({})
   const [testing, setTesting] = useState('')
+  const [refreshingEndpoints, setRefreshingEndpoints] = useState(false)
+  const [refreshError, setRefreshError] = useState('')
+  const [presetNotice, setPresetNotice] = useState('')
   const [testRatio, setTestRatio] = useState('1:1')
   const [testResolution, setTestResolution] = useState('1K')
+  const [testTransparent, setTestTransparent] = useState(false)
   const [measurementRevision, setMeasurementRevision] = useState(0)
   const channels = editing.channels ?? []
   const capabilities = editing.capabilities ?? defaultModelCapabilities
+  const testRatioOptions = capabilities.aspectRatios.length
+    ? capabilities.aspectRatios
+    : defaultModelCapabilities.aspectRatios
+  const testResolutionOptions = capabilities.resolutions.length
+    ? capabilities.resolutions
+    : defaultModelCapabilities.resolutions
+  const effectiveTestRatio = testRatioOptions.includes(testRatio)
+    ? testRatio
+    : (testRatioOptions[0] ?? '1:1')
+  const effectiveTestResolution = testResolutionOptions.includes(testResolution)
+    ? testResolution
+    : (testResolutionOptions[0] ?? '1K')
   const originalPrimary = useRef(channels.find((channel) => channel.isActive)?.endpointId)
   const primary = channels.find((channel) => channel.isActive)
   const primaryEndpoint = endpoints.find((endpoint) => endpoint.id === primary?.endpointId)
@@ -158,6 +176,11 @@ export function AdminModelEditor({
           },
         ]
       }
+      setPresetNotice('')
+    } else {
+      setPresetNotice(
+        `已填充「${preset.name}」参数，但未检测到已启用的${imageProtocolLabels[preset.protocol]}渠道，请先配置或手动绑定。`,
+      )
     }
     onChange({
       ...editing,
@@ -176,13 +199,18 @@ export function AdminModelEditor({
     const target = channels[index]
     const deactivatedActive =
       Boolean(target?.isActive) && (patch.enabled === false || patch.isActive === false)
+    const upstreamChanged =
+      Boolean(target?.isActive) &&
+      Object.hasOwn(patch, 'upstreamModelId') &&
+      patch.upstreamModelId !== target?.upstreamModelId
+    // Verified capabilities belong to a specific upstream model; any switch or
+    // deactivation of the active binding requires explicit re-verification.
+    const resetVerifiedCapabilities = deactivatedActive || upstreamChanged
     onChange({
       ...editing,
-      capabilities: deactivatedActive
+      capabilities: resetVerifiedCapabilities
         ? sanitizeCapabilitiesForProtocol(capabilities, undefined)
-        : target?.isActive
-          ? { ...capabilities, maskEditing: false }
-          : capabilities,
+        : capabilities,
       channels: channels.map((channel, i) => (i === index ? { ...channel, ...patch } : channel)),
     })
   }
@@ -201,10 +229,18 @@ export function AdminModelEditor({
   }
   async function testChannel(channel: ModelChannel) {
     if (locked) return
+    const endpoint = endpoints.find((item) => item.id === channel.endpointId)
+    const channelSupportsTransparent =
+      endpoint?.protocol === 'openai_images' || endpoint?.protocol === 'gemini_native'
+    const useTransparent = Boolean(testTransparent && capabilities.transparentBackground && channelSupportsTransparent)
+    const quality =
+      endpoint?.protocol === 'openai_images' && capabilities.quality && capabilities.quality !== 'auto'
+        ? capabilities.quality
+        : undefined
     if (
       !(await ask({
         title: '确认真实生图测试',
-        description: `将使用 ${channel.upstreamModelId}，按 ${testRatio} / ${testResolution} 生成 1 张测试图。`,
+        description: `将使用 ${channel.upstreamModelId}，按 ${effectiveTestRatio} / ${effectiveTestResolution}${useTransparent ? ' / 透明底' : ''} 生成 1 张测试图。`,
         detail: '这会调用真实上游接口，可能产生 API 费用。取消不会发起请求。',
         confirmLabel: '生成 1 张测试图',
         intent: 'warning',
@@ -222,8 +258,10 @@ export function AdminModelEditor({
         mode: 'generate',
         confirmCost: true,
         upstreamModelId: model,
-        aspectRatio: testRatio,
-        resolution: testResolution,
+        aspectRatio: effectiveTestRatio,
+        resolution: effectiveTestResolution,
+        ...(useTransparent ? { background: 'transparent' } : {}),
+        ...(quality ? { quality } : {}),
       })
       setTestResults((previous) => ({ ...previous, [channel.endpointId]: { ...result, model } }))
       setMeasurementRevision((previous) => previous + 1)
@@ -278,6 +316,14 @@ export function AdminModelEditor({
             <small className="model-editor-hint">
               自动填充名称、推荐能力与使用建议；若已启用对应协议的生图渠道，将自动绑定主渠道和上游模型 ID。
             </small>
+            {presetNotice && (
+              <p className={styles.presetNotice} role="status">
+                {presetNotice}
+                <Link href="/admin/settings?tab=image" target="_blank" rel="noopener noreferrer">
+                  前往渠道配置
+                </Link>
+              </p>
+            )}
           </div>
         )}
         <FieldGroup className="ops-form-grid">
@@ -357,13 +403,13 @@ export function AdminModelEditor({
             <Field>
               <FieldLabel className="settings-field">
                 <span>测试画面比例</span>
-                <Select value={testRatio} onValueChange={setTestRatio} disabled={locked}>
+                <Select value={effectiveTestRatio} onValueChange={setTestRatio} disabled={locked}>
                   <SelectTrigger aria-label="测试画面比例">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent portalContainer={editorRef.current}>
                     <SelectGroup>
-                      {['1:1', '3:4', '4:3', '9:16', '16:9'].map((value) => (
+                      {testRatioOptions.map((value) => (
                         <SelectItem key={value} value={value}>
                           {value}
                         </SelectItem>
@@ -376,13 +422,13 @@ export function AdminModelEditor({
             <Field>
               <FieldLabel className="settings-field">
                 <span>测试请求档位</span>
-                <Select value={testResolution} onValueChange={setTestResolution} disabled={locked}>
+                <Select value={effectiveTestResolution} onValueChange={setTestResolution} disabled={locked}>
                   <SelectTrigger aria-label="测试请求档位">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent portalContainer={editorRef.current}>
                     <SelectGroup>
-                      {['1K', '2K', '4K'].map((value) => (
+                      {testResolutionOptions.map((value) => (
                         <SelectItem key={value} value={value}>
                           {value}
                         </SelectItem>
@@ -393,6 +439,16 @@ export function AdminModelEditor({
               </FieldLabel>
             </Field>
           </FieldGroup>
+          {supportsTransparentProtocol && capabilities.transparentBackground && (
+            <label className={styles.testExtraToggle}>
+              <Checkbox
+                checked={testTransparent}
+                disabled={locked}
+                onCheckedChange={(checked) => setTestTransparent(checked === true)}
+              />
+              测试时请求透明背景（RGBA 透明底）
+            </label>
+          )}
           <p className="model-editor-hint">
             每次测试只请求一张。高档位可能增加供应商费用；实际输出像素会独立记录，不进行本地放大。
           </p>
@@ -421,13 +477,11 @@ export function AdminModelEditor({
               value={primary?.endpointId ?? ''}
               onValueChange={(endpointId) => {
                 if (!endpointId) return
-                const nextEndpoint = endpoints.find((item) => item.id === endpointId)
+                // Switching the active binding switches the upstream model, so
+                // protocol-verified capabilities must be confirmed again.
                 onChange({
                   ...editing,
-                  capabilities: sanitizeCapabilitiesForProtocol(
-                    capabilities,
-                    nextEndpoint?.protocol,
-                  ),
+                  capabilities: sanitizeCapabilitiesForProtocol(capabilities, undefined),
                   channels: channels.map((item) => ({
                     ...item,
                     isActive: item.endpointId === endpointId,
@@ -437,7 +491,9 @@ export function AdminModelEditor({
             >
               {channels.map((channel, index) => {
                 const endpoint = endpoints.find((item) => item.id === channel.endpointId)
-                const suggestions = endpoint ? upstreamModelSuggestions[endpoint.protocol] : []
+                const suggestions = endpoint
+                  ? (upstreamModelSuggestions[endpoint.protocol] ?? [])
+                  : []
                 const suggestionListId = `${formId}-upstream-suggestions-${index}`
                 const result = testResults[channel.endpointId]
                 const showResult = result?.model === channel.upstreamModelId.trim()
@@ -581,52 +637,88 @@ export function AdminModelEditor({
               })}
             </RadioGroup>
           </div>
-          <Field>
-            <FieldLabel className="settings-field model-channel-add">
-              <span>添加渠道</span>
-              <Select
-                value=""
-                disabled={locked || !availableEndpoints.length}
-                onValueChange={(endpointId) =>
-                  onChange({
-                    ...editing,
-                    channels: [
-                      ...channels,
-                      { endpointId, upstreamModelId: '', enabled: true, isActive: false },
-                    ],
-                  })
-                }
+          <div className={styles.addChannelRow}>
+            <Field>
+              <FieldLabel className="settings-field model-channel-add">
+                <span>添加渠道</span>
+                <Select
+                  value=""
+                  disabled={locked || !availableEndpoints.length}
+                  onValueChange={(endpointId) =>
+                    onChange({
+                      ...editing,
+                      channels: [
+                        ...channels,
+                        { endpointId, upstreamModelId: '', enabled: true, isActive: false },
+                      ],
+                    })
+                  }
+                >
+                  <SelectTrigger aria-label="添加渠道">
+                    <SelectValue
+                      placeholder={
+                        availableEndpoints.length
+                          ? '选择尚未绑定的渠道'
+                          : endpoints.length
+                            ? '全部渠道已绑定'
+                            : '请先配置生图渠道'
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent portalContainer={editorRef.current}>
+                    <SelectGroup>
+                      {availableEndpoints.map((endpoint) => (
+                        <SelectItem key={endpoint.id} value={endpoint.id}>
+                          {endpoint.name}
+                          {!endpoint.enabled && '（已停用）'}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FieldLabel>
+            </Field>
+            {onRefreshEndpoints && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={locked || refreshingEndpoints}
+                onClick={async () => {
+                  setRefreshingEndpoints(true)
+                  setRefreshError('')
+                  try {
+                    await onRefreshEndpoints()
+                  } catch (error) {
+                    setRefreshError(
+                      error instanceof Error && error.message
+                        ? error.message
+                        : '渠道刷新失败，请重试',
+                    )
+                  } finally {
+                    setRefreshingEndpoints(false)
+                  }
+                }}
               >
-                <SelectTrigger aria-label="添加渠道">
-                  <SelectValue
-                    placeholder={
-                      availableEndpoints.length
-                        ? '选择尚未绑定的渠道'
-                        : endpoints.length
-                          ? '全部渠道已绑定'
-                          : '请先配置生图渠道'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent portalContainer={editorRef.current}>
-                  <SelectGroup>
-                    {availableEndpoints.map((endpoint) => (
-                      <SelectItem key={endpoint.id} value={endpoint.id}>
-                        {endpoint.name}
-                        {!endpoint.enabled && '（已停用）'}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FieldLabel>
-          </Field>
+                <RefreshCw
+                  data-icon="inline-start"
+                  className={refreshingEndpoints ? 'settings-spinner' : undefined}
+                  aria-hidden="true"
+                />
+                {refreshingEndpoints ? '正在刷新…' : '刷新渠道'}
+              </Button>
+            )}
+          </div>
+          {refreshError && (
+            <p className="settings-error" role="alert">
+              {refreshError}
+            </p>
+          )}
           <p className="model-editor-hint">
             需要新渠道？
-            <Link href="/admin/settings" target="_blank" rel="noopener noreferrer">
+            <Link href="/admin/settings?tab=image" target="_blank" rel="noopener noreferrer">
               打开渠道配置（新标签页）
             </Link>
-            ，保存后关闭编辑器，刷新模型列表再继续。
+            ，保存后点击右侧「刷新渠道」即可直接选用。
           </p>
           {editing.enabled && (!primary || !primary.enabled || !primaryEndpoint?.enabled) && (
             <p className="model-channel-warning" role="status">

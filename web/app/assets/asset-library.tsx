@@ -30,15 +30,10 @@ import { AssetAdvancedFilters } from '@/components/assets/asset-advanced-filters
 import { AssetProjectDialog } from '@/components/assets/asset-project-dialog'
 import { FavoriteStar } from '@/components/favorite-star'
 import { TaskGrid } from '@/components/assets/task-grid'
-import { TaskPreviewPanel, TaskDetails } from '@/components/assets/task-preview'
-import {
-  AssetPreview,
-  AssetPreviewPanel,
-  BatchAssetPreview,
-} from '@/components/assets/asset-preview'
+import { TaskDetails } from '@/components/assets/task-preview'
+import { AssetPreview } from '@/components/assets/asset-preview'
 import layout from '@/components/assets/library-layout.module.css'
 import { LibraryLoadMore } from '@/components/assets/library-load-more'
-import { useLibraryPreview } from '@/components/assets/use-library-preview'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { InfoDialog } from '@/components/info-dialog'
 import { LibraryDialog, LibrarySelect } from '@/components/library-controls'
@@ -91,7 +86,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { openReverse } = usePromptReverse()
-  const showSidePreview = useLibraryPreview()
   const [projects, setProjects] = useState<LibraryProject[]>([])
   const [project, setProject] = useState(searchParams.get('project') || 'all')
   const [favorite, setFavorite] = useState(false)
@@ -117,7 +111,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
   const [notice, setNotice] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [batchMode, setBatchMode] = useState(false)
-  const [activeAssetId, setActiveAssetId] = useState<string | null>(null)
   const [preview, setPreview] = useState<LibraryAsset | null>(null)
   const [lightbox, setLightbox] = useState<{ path: string; alt: string; filename: string } | null>(
     null,
@@ -129,11 +122,8 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
     originalFallbackPaths?: string[]
     projectId?: string
   } | null>(null)
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
-  const activeTask = tasks.find((task) => task.id === activeTaskId)
   const detailTask = tasks.find((task) => task.id === detailTaskId)
-  const activeAsset = assets.find((asset) => asset.id === activeAssetId) ?? assets[0]
   const [editing, setEditing] = useState<LibraryAsset | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
   const [tagsDraft, setTagsDraft] = useState('')
@@ -259,8 +249,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
     setLoading(!previous)
     setAssets(previous?.assets ?? [])
     setTasks(previous?.tasks ?? [])
-    setActiveAssetId(null)
-    setActiveTaskId(null)
     setDetailTaskId(null)
     setSelected([])
     setBatchMode(false)
@@ -461,8 +449,7 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
     } else await downloadLibraryAssets(selected)
   }
   function inspectAsset(asset: LibraryAsset) {
-    if (showSidePreview && !batchMode) setActiveAssetId(asset.id)
-    else setPreview(asset)
+    setPreview(asset)
   }
   function zoomAsset(asset: LibraryAsset) {
     setLightbox({ path: asset.contentPath, alt: assetTitle(asset), filename: assetFilename(asset) })
@@ -713,7 +700,7 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
           )}
         </div>
       </AssetLibraryActions>
-      <div className={`${layout.workspace} ${showSidePreview ? layout.split : ''}`}>
+      <div className={layout.workspace}>
         <section
           className={`${layout.panel} asset-manager-results`}
           aria-labelledby="asset-list-title"
@@ -964,7 +951,7 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
           <div
             ref={recordsRef}
             id="asset-records"
-            className={`asset-records ${layout.scroll} ${styles.records} ${view === 'tasks' && showSidePreview ? styles.taskRows : ''}`}
+            className={`asset-records ${layout.scroll} ${styles.records}`}
             role="region"
             aria-label={view === 'tasks' ? '创作记录内容' : '资产内容'}
             aria-busy={loading}
@@ -985,7 +972,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
               <AssetGrid
                 assets={assets}
                 selected={selected}
-                previewId={showSidePreview && !batchMode ? activeAsset?.id : undefined}
                 selectionMode={batchMode}
                 density={density}
                 busy={!!busy}
@@ -1002,8 +988,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
               <TaskGrid
                 tasks={tasks}
                 density={density}
-                activeId={activeTask?.id}
-                onSelect={showSidePreview ? (task) => setActiveTaskId(task.id) : undefined}
                 onDetails={(task) => setDetailTaskId(task.id)}
                 onDelete={(task) => setConfirm({ task })}
               />
@@ -1046,37 +1030,6 @@ export function AssetLibrary({ view }: { view: AssetContentView }) {
             )}
           </div>
         </section>
-        {showSidePreview &&
-          (view === 'tasks' ? (
-            <TaskPreviewPanel
-              task={activeTask}
-              onDetails={(task) => setDetailTaskId(task.id)}
-              onOpenResult={(path, title, index) =>
-                setLightbox({
-                  path,
-                  alt: `${title} · 生成结果 ${index}`,
-                  filename: `生成结果-${index}`,
-                })
-              }
-            />
-          ) : batchMode ? (
-            <BatchAssetPreview assets={selectedAssets} onPreview={setPreview} />
-          ) : (
-            <AssetPreviewPanel
-              asset={activeAsset}
-              title={view === 'uploads' ? '素材预览' : '作品预览'}
-              loading={loading}
-              busy={!!busy}
-              onPreview={setPreview}
-              onEdit={openEdit}
-              onCompare={compareAsset}
-              onZoom={zoomAsset}
-              onMove={moveAsset}
-              onFavorite={favoriteAsset}
-              onDownload={downloadAsset}
-              onTag={setTag}
-            />
-          ))}
       </div>
       {preview && (
         <AssetPreview

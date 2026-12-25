@@ -23,6 +23,7 @@ interface PromptEditorProps {
   placeholder: string
   enhance?: (value: string) => string | Promise<string>
   enhanceLabel?: string
+  enhanceTitle?: string
   enhanceDisabledReason?: string
   helper?: string
   maxLength?: number
@@ -34,17 +35,27 @@ interface PromptEditorProps {
   draftStatus?: DraftStatus
   draftError?: string
   onRetryDraft?: () => Promise<void>
+  onSubmit?: () => void
+  allowExpand?: boolean
+  enhanceIconOnly?: boolean
+  hideEnhanceFailure?: boolean
+  customHeight?: number | null
 }
 
 function usePromptHeight(
   ref: RefObject<HTMLTextAreaElement | null>,
   value: string,
   hidden: boolean,
+  customHeight?: number | null,
 ) {
   useLayoutEffect(() => {
     const node = ref.current
     if (!node || hidden) return
     const resize = () => {
+      if (customHeight != null) {
+        node.style.height = `${customHeight}px`
+        return
+      }
       const scrollTop = node.scrollTop
       node.style.height = 'auto'
       node.style.height = `${node.scrollHeight}px`
@@ -67,7 +78,7 @@ function usePromptHeight(
       observer?.disconnect()
       window.removeEventListener('resize', resize)
     }
-  }, [ref, value, hidden])
+  }, [ref, value, hidden, customHeight])
 }
 
 interface TextPosition {
@@ -187,6 +198,7 @@ export function PromptEditor({
   placeholder,
   enhance,
   enhanceLabel = 'AI 优化提示词',
+  enhanceTitle: customEnhanceTitle,
   enhanceDisabledReason,
   helper,
   maxLength = 10000,
@@ -197,6 +209,11 @@ export function PromptEditor({
   draftStatus,
   draftError,
   onRetryDraft,
+  onSubmit,
+  allowExpand = true,
+  enhanceIconOnly = false,
+  hideEnhanceFailure = false,
+  customHeight = null,
 }: PromptEditorProps) {
   const [expanded, setExpanded] = useState(false)
   const [isEnhancing, setIsEnhancing] = useState(false)
@@ -216,7 +233,7 @@ export function PromptEditor({
   const hintId = useId()
   const countId = useId()
   const textareaId = useId()
-  usePromptHeight(textareaRef, value, collapsed)
+  usePromptHeight(textareaRef, value, collapsed, customHeight)
 
   useEffect(() => {
     mounted.current = true
@@ -311,50 +328,74 @@ export function PromptEditor({
       {characterCount.toLocaleString('en-US')} / {maxLength.toLocaleString('en-US')}
     </span>
   )
-  const note = error || (blockedHint && enhanceDisabledReason)
-  const toolbar = (extraAction?: ReactNode) => (
-    <div className={styles.toolbar}>
-      <div className={styles.secondaryActions}>
-        {extraAction}
-        {actions}
+  const note = (hideEnhanceFailure ? '' : error) || (blockedHint && enhanceDisabledReason)
+  const displayNote =
+    typeof note === 'string' && error && note === error
+      ? note.replace(/[，,]?\s*请稍后重试$/, '')
+      : note
+  const enhanceTitle =
+    hideEnhanceFailure && error
+      ? error
+      : isEnhancing
+        ? '正在处理…'
+        : (customEnhanceTitle ?? helper ?? (enhanceIconOnly ? enhanceLabel : '用 AI 整理当前描述'))
+  const enhanceButton = enhance ? (
+    <button
+      className={`prompt-enhance ${styles.action}`}
+      type="button"
+      disabled={isEnhancing}
+      aria-label={enhanceIconOnly ? (isEnhancing ? '正在处理…' : enhanceLabel) : undefined}
+      aria-describedby={!hideEnhanceFailure && blocked && blockedHint ? hintId : undefined}
+      title={enhanceTitle}
+      onClick={() => void runEnhance()}
+    >
+      {isEnhancing ? (
+        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+      ) : (
+        <Sparkles size={14} aria-hidden="true" />
+      )}
+      {enhanceIconOnly ? (
+        <span className="sr-only">{isEnhancing ? '正在处理…' : enhanceLabel}</span>
+      ) : isEnhancing ? (
+        '正在处理…'
+      ) : (
+        enhanceLabel
+      )}
+    </button>
+  ) : null
+
+  const toolbar = (extraAction?: ReactNode, includeEnhance = true) => {
+    const hasSecondary = Boolean(extraAction || actions)
+    const hasPrimary = Boolean(previousValue !== null || (includeEnhance && enhanceButton))
+    if (!hasSecondary && !hasPrimary) return null
+    return (
+      <div className={styles.toolbar} data-slot="prompt-toolbar">
+        <div className={styles.secondaryActions}>
+          {extraAction}
+          {actions}
+        </div>
+        <div className={styles.primaryActions}>
+          {previousValue !== null && (
+            <button
+              className={`prompt-undo ${styles.action}`}
+              type="button"
+              onClick={undo}
+              title="恢复到改写前的描述"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              撤销
+            </button>
+          )}
+          {includeEnhance && enhanceButton}
+        </div>
       </div>
-      <div className={styles.primaryActions}>
-        {previousValue !== null && (
-          <button
-            className={`prompt-undo ${styles.action}`}
-            type="button"
-            onClick={undo}
-            title="恢复到改写前的描述"
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            撤销
-          </button>
-        )}
-        {enhance && (
-          <button
-            className={`prompt-enhance ${styles.action}`}
-            type="button"
-            disabled={isEnhancing}
-            aria-describedby={blocked && blockedHint ? hintId : undefined}
-            title={isEnhancing ? '正在处理…' : (helper ?? '用 AI 整理当前描述')}
-            onClick={() => void runEnhance()}
-          >
-            {isEnhancing ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles size={14} aria-hidden="true" />
-            )}
-            {isEnhancing ? '正在处理…' : enhanceLabel}
-          </button>
-        )}
-      </div>
-    </div>
-  )
+    )
+  }
   const feedback = note ? (
     <p id={hintId} className={`${styles.note} ${styles.error}`} role="alert">
       <AlertTriangle size={14} aria-hidden="true" />
-      {note}
-      {error && (
+      <span>{displayNote}</span>
+      {error && !hideEnhanceFailure && (
         <button
           className={`prompt-retry ${styles.action}`}
           type="button"
@@ -384,6 +425,16 @@ export function PromptEditor({
             ? '正在恢复草稿…'
             : '编辑内容实时同步到工作台'
 
+  const inlineComposing = useRef(false)
+  const handleShortcutKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!onSubmit) return
+    if (inlineComposing.current || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault()
+      onSubmit()
+    }
+  }
+
   return (
     <>
       <div
@@ -391,26 +442,32 @@ export function PromptEditor({
         aria-hidden={expanded || undefined}
         inert={expanded || undefined}
       >
-        <div className={styles.heading}>
-          <label htmlFor={textareaId} className={styles.label}>
+        <div className={styles.heading} data-slot="prompt-heading">
+          <label htmlFor={textareaId} className={styles.label} data-slot="prompt-label">
             {ariaLabel}
           </label>
           <div className={styles.meta}>
-            <span id={countId}>{count}</span>
-            <button
-              type="button"
-              className={styles.expand}
-              aria-label="大窗编辑"
-              aria-haspopup="dialog"
-              onClick={() => {
-                if (textareaRef.current) position.current = positionOf(textareaRef.current)
-                restoreFocus.current = true
-                setExpanded(true)
-              }}
-            >
-              <Maximize2 size={14} aria-hidden="true" />
-              大窗编辑
-            </button>
+            <span id={countId} data-slot="prompt-count">
+              {count}
+            </span>
+            {enhanceIconOnly && enhanceButton}
+            {allowExpand && (
+              <button
+                type="button"
+                className={styles.expand}
+                data-slot="prompt-expand"
+                aria-label="大窗编辑"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  if (textareaRef.current) position.current = positionOf(textareaRef.current)
+                  restoreFocus.current = true
+                  setExpanded(true)
+                }}
+              >
+                <Maximize2 size={14} aria-hidden="true" />
+                大窗编辑
+              </button>
+            )}
           </div>
         </div>
         <textarea
@@ -418,22 +475,30 @@ export function PromptEditor({
           ref={textareaRef}
           className={`prompt-input ${styles.input}`}
           data-prompt-scroll
+          data-custom-height={customHeight != null ? 'true' : undefined}
           aria-label={ariaLabel}
           aria-describedby={countId}
           aria-invalid={overLimit || undefined}
           placeholder={placeholder}
           value={value}
           readOnly={expanded}
+          onCompositionStart={() => {
+            inlineComposing.current = true
+          }}
+          onCompositionEnd={() => {
+            inlineComposing.current = false
+          }}
+          onKeyDown={handleShortcutKeyDown}
           onChange={(event) => edit(event.target.value)}
         />
         {!expanded && (
           <>
-            {toolbar(inlineAction)}
+            {toolbar(inlineAction, !enhanceIconOnly)}
             {feedback}
           </>
         )}
       </div>
-      {expanded && (
+      {allowExpand && expanded && (
         <PromptDialog
           title={ariaLabel}
           count={count}
@@ -447,6 +512,7 @@ export function PromptEditor({
               aria-invalid={overLimit || undefined}
               placeholder={placeholder}
               value={value}
+              onKeyDown={handleShortcutKeyDown}
               onChange={(event) => edit(event.target.value)}
             />
           }

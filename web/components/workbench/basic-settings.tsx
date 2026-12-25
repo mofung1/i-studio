@@ -1,7 +1,7 @@
 'use client'
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/select'
-import type { CommerceTaskType } from '@/lib/contracts'
+import type { CommerceTaskType, ImageBackground, ImageQuality, ImageTask } from '@/lib/contracts'
 import type { PublicImageModel } from '@/lib/generation-models'
 import { GenerationSettings } from './image-parameters'
 import { ProductPlatformSelector } from './product-platform-selector'
@@ -38,6 +38,12 @@ interface BasicSettingsProps {
   referenceStrength: ReferenceStrength
   onSetStyle: (style: GeneralStyle) => void
   onSetReferenceStrength: (strength: ReferenceStrength) => void
+  background?: ImageBackground
+  onSetBackground?: (background: ImageBackground) => void
+  imageTask?: ImageTask
+  onSetImageTask?: (task: ImageTask) => void
+  quality?: ImageQuality
+  onSetQuality?: (quality: ImageQuality) => void
 }
 
 export function BasicSettings({
@@ -64,6 +70,12 @@ export function BasicSettings({
   modelsLoading,
   modelsError,
   onReloadModels,
+  background = 'auto',
+  onSetBackground,
+  imageTask = 'generate',
+  onSetImageTask,
+  quality = 'auto',
+  onSetQuality,
 }: BasicSettingsProps) {
   const isGeneral = mode === 'general'
   const usesModules = task === 'product-main' || task === 'detail-page'
@@ -72,6 +84,14 @@ export function BasicSettings({
       ? '图种合计'
       : '智能选择'
     : '固定张数'
+  const capabilities = imageEndpoints.find((endpoint) => endpoint.id === endpointId)?.capabilities
+  const supportsBackground = Boolean(capabilities?.transparentBackground)
+  const supportsUpscale = Boolean(capabilities?.upscale)
+  const supportsQuality =
+    capabilities?.quality === 'low' ||
+    capabilities?.quality === 'medium' ||
+    capabilities?.quality === 'high'
+  const upscaling = imageTask === 'upscale'
 
   return (
     <GenerationSettings
@@ -86,6 +106,7 @@ export function BasicSettings({
       resolution={resolution}
       onSetAspectRatio={onSetAspectRatio}
       onSetResolution={onSetResolution}
+      compactPopover={isGeneral}
       quantity={
         isGeneral
           ? { value: expectedCount, onChange: onSetCount }
@@ -125,6 +146,70 @@ export function BasicSettings({
               </SelectContent>
             </Select>
           </label>
+          {supportsUpscale && (
+            <label className="settings-field">
+              <span>生成任务</span>
+              <Select
+                value={imageTask}
+                onValueChange={(value) => {
+                  const next = value as ImageTask
+                  onSetImageTask?.(next)
+                  if (next === 'upscale') {
+                    onSetBackground?.('auto')
+                    onSetQuality?.('auto')
+                    onSetCount(1)
+                  }
+                }}
+              >
+                <SelectTrigger aria-label="生成任务">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="generate">标准生成</SelectItem>
+                  <SelectItem value="upscale">高清放大</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          )}
+          {supportsBackground && (
+            <label className="settings-field">
+              <span>背景</span>
+              <Select
+                value={background}
+                disabled={upscaling}
+                onValueChange={(value) => onSetBackground?.(value as ImageBackground)}
+              >
+                <SelectTrigger aria-label="背景">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">默认</SelectItem>
+                  <SelectItem value="transparent">透明背景</SelectItem>
+                  <SelectItem value="opaque">不透明背景</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          )}
+          {supportsQuality && (
+            <label className="settings-field">
+              <span>画质档位</span>
+              <Select
+                value={quality}
+                disabled={upscaling}
+                onValueChange={(value) => onSetQuality?.(value as ImageQuality)}
+              >
+                <SelectTrigger aria-label="画质档位">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">默认</SelectItem>
+                  <SelectItem value="low">低</SelectItem>
+                  <SelectItem value="medium">中</SelectItem>
+                  <SelectItem value="high">高</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+          )}
         </>
       ) : (
         <>

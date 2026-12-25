@@ -22,11 +22,18 @@ import { modelCompatibilityIssue } from '@/lib/generation-models'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
-import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
+import type {
+  CommerceTaskType,
+  GenerationModel,
+  ImageBackground,
+  ImageQuality,
+  ImageTask,
+} from '@/lib/contracts'
 
 import { InfoDialog } from './info-dialog'
 import { useAccount } from './account-provider'
 import { CreatorSidebar } from './workbench/creator-sidebar'
+import { ChatImageWorkbench } from './workbench/chat-image-workbench'
 import { ClothingWorkbench } from './workbench/clothing-workbench'
 import { RegenerateDialog, type RegenerateRow } from './workbench/regenerate-dialog'
 import { ResultWorkspace } from './workbench/result-workspace'
@@ -88,6 +95,18 @@ export function Workbench(props: WorkbenchProps) {
       ? selectedRecipe
       : undefined
   const key = `${owner}:${creationDraftContext(tool, search.get('projectId') ?? '', recipe?.id)}`
+  if (props.initialMode === 'general') {
+    return (
+      <ChatImageWorkbench
+        key={key}
+        initialPrompt={props.initialPrompt}
+        initialModel={props.initialModel}
+        initialAspectRatio={props.initialAspectRatio}
+        initialResolution={props.initialResolution}
+        initialCount={props.initialCount}
+      />
+    )
+  }
   return props.initialMode === 'commerce' && props.initialTask === 'clothing-set' ? (
     <ClothingWorkbench
       key={key}
@@ -147,6 +166,9 @@ function StandardWorkbench({
   )
   const [recreateStrength, setRecreateStrength] = useState<'style' | 'high'>('style')
   const [enhancements, setEnhancements] = useState<string[]>([])
+  const [background, setBackground] = useState<ImageBackground>('auto')
+  const [imageTask, setImageTask] = useState<ImageTask>('generate')
+  const [quality, setQuality] = useState<ImageQuality>('auto')
   const [endpointId, setEndpointId] = useState('')
   const [panelOpen, setPanelOpen] = useState(Boolean(recipe))
   const generalLayout = useCreatorPreferences()
@@ -229,6 +251,9 @@ function StandardWorkbench({
     moduleCounts,
     recreateStrength,
     enhancements,
+    background,
+    imageTask,
+    quality,
     inspirationTemplate,
     setPrompt,
     setRequirements,
@@ -247,6 +272,9 @@ function StandardWorkbench({
     setModuleCounts,
     setRecreateStrength,
     setEnhancements,
+    setBackground,
+    setImageTask,
+    setQuality,
     setInspirationTemplate,
     setConfigCollapsed,
     setPanelOpen,
@@ -255,6 +283,8 @@ function StandardWorkbench({
     imageEndpoints,
     aiEnabled,
     promptEnhanceEnabled,
+    promptEnhanceCostMinor,
+    creditName,
     promptVision,
     modelsLoading,
     modelsError,
@@ -270,15 +300,6 @@ function StandardWorkbench({
   })
 
   const hasProductImage = productFiles.length > 0
-  const compatibilityIssue = modelCompatibilityIssue(
-    imageEndpoints.find((endpoint) => endpoint.id === endpointId),
-    {
-      aspectRatio,
-      resolution,
-      hasImages: mode === 'general' ? referenceFiles.length > 0 : productFiles.length > 0,
-      requiresImages: mode === 'commerce',
-    },
-  )
   useWorkbenchHandoff({
     ready: aiEnabled !== null && restoreHandoff,
     onHistory: (record, review) =>
@@ -327,6 +348,54 @@ function StandardWorkbench({
           : 1
         : 1
 
+  const selectedCapabilities = imageEndpoints.find(
+    (endpoint) => endpoint.id === endpointId,
+  )?.capabilities
+  const supportsBackground = Boolean(selectedCapabilities?.transparentBackground)
+  const supportsUpscale = Boolean(selectedCapabilities?.upscale)
+  const supportsQuality =
+    selectedCapabilities?.quality === 'low' ||
+    selectedCapabilities?.quality === 'medium' ||
+    selectedCapabilities?.quality === 'high'
+  useEffect(() => {
+    // Older APIs omit capabilities entirely and a failed catalog request leaves
+    // them unavailable; neither is evidence that a restored setting is invalid.
+    if (modelsLoading || !selectedCapabilities) return
+    if (background !== 'auto' && !supportsBackground) setBackground('auto')
+    if (imageTask !== 'generate' && !supportsUpscale) setImageTask('generate')
+    if (quality !== 'auto' && !supportsQuality) setQuality('auto')
+  }, [
+    background,
+    imageTask,
+    quality,
+    supportsBackground,
+    supportsUpscale,
+    supportsQuality,
+    modelsLoading,
+    selectedCapabilities,
+  ])
+  const imageCount =
+    mode === 'general'
+      ? referenceFiles.length
+      : task === 'viral-recreate'
+        ? productFiles.length + referenceFiles.length
+        : productFiles.length
+  const compatibilityIssue = modelCompatibilityIssue(
+    imageEndpoints.find((endpoint) => endpoint.id === endpointId),
+    {
+      aspectRatio,
+      resolution,
+      hasImages: imageCount > 0,
+      requiresImages: mode === 'commerce',
+      imageCount,
+      count: expectedCount,
+      background,
+      imageTask,
+      quality,
+      hasMask: false,
+    },
+  )
+
   const { collectionUndo, currentPreset, applyCollection, undoCollection, clearCollectionUndo } =
     usePersonalApplication({
       mode,
@@ -349,6 +418,9 @@ function StandardWorkbench({
       moduleCounts: activeModuleCounts,
       recreateStrength,
       enhancements,
+      background,
+      imageTask,
+      quality,
       prompt,
       requirements,
       setPrompt,
@@ -366,6 +438,9 @@ function StandardWorkbench({
       setModuleCounts,
       setRecreateStrength,
       setEnhancements,
+      setBackground,
+      setImageTask,
+      setQuality,
       setConfigCollapsed,
       setInspirationTemplate,
       draft,
@@ -393,6 +468,18 @@ function StandardWorkbench({
             label: '模型 / 比例 / 清晰度',
             value: `${optionLabel(modelOptions, model)} · ${aspectRatio} · ${resolution}`,
           },
+          ...(imageTask === 'upscale' ? [{ label: '生成任务', value: '高清放大' }] : []),
+          ...(background !== 'auto'
+            ? [{ label: '背景', value: background === 'transparent' ? '透明背景' : '不透明背景' }]
+            : []),
+          ...(quality !== 'auto'
+            ? [
+                {
+                  label: '画质档位',
+                  value: quality === 'low' ? '低' : quality === 'medium' ? '中' : '高',
+                },
+              ]
+            : []),
         ]
       : [
           { label: '任务类型', value: currentTask.title },
@@ -467,6 +554,9 @@ function StandardWorkbench({
     moduleCounts: activeModuleCounts,
     recreateStrength,
     enhancements,
+    background,
+    imageTask,
+    quality,
     submit,
     onLogin: () => void login(),
     onSubmitted: () => showMobileView('results', true),
@@ -532,6 +622,9 @@ function StandardWorkbench({
     setModuleCounts,
     setRecreateStrength,
     setEnhancements,
+    setBackground,
+    setImageTask,
+    setQuality,
     setInspirationTemplate,
     revealConfig,
     setNotice,
@@ -594,14 +687,18 @@ function StandardWorkbench({
 
   function applyCreationExample(example: CreationExample) {
     if (isGenerating || isSubmitting || (mode === 'general' ? prompt : requirements).trim()) return
-    if (mode === 'general') setPrompt(example.prompt)
-    else setRequirements(example.prompt)
+    if (mode === 'general') {
+      setPrompt(example.prompt)
+      setNotice(null)
+    } else {
+      setRequirements(example.prompt)
+      setNotice({
+        kind: 'success',
+        message: `已填入“${example.title}”，可编辑后确认参数与积分`,
+      })
+    }
     setConfigCollapsed(false)
     openConfiguration(true)
-    setNotice({
-      kind: 'success',
-      message: `已填入“${example.title}”，可编辑后确认参数与积分`,
-    })
     requestAnimationFrame(() =>
       document
         .querySelector<HTMLTextAreaElement>('.configuration-panel textarea.prompt-input')
@@ -702,8 +799,13 @@ function StandardWorkbench({
             aspectRatio={aspectRatio}
             resolution={resolution}
             expectedCount={expectedCount}
+            background={background}
+            imageTask={imageTask}
+            quality={quality}
             aiEnabled={aiEnabled}
             promptEnhanceEnabled={promptEnhanceEnabled}
+            promptEnhanceCostMinor={promptEnhanceCostMinor}
+            creditName={creditName}
             promptVision={promptVision}
             imageEndpoints={imageEndpoints}
             modelsLoading={modelsLoading}
@@ -747,6 +849,9 @@ function StandardWorkbench({
             onSetCount={setCount}
             onSetAspectRatio={setAspectRatio}
             onSetResolution={setResolution}
+            onSetBackground={setBackground}
+            onSetImageTask={setImageTask}
+            onSetQuality={setQuality}
             onCloseSheet={() => setPanelOpen(false)}
             onSubmit={() => createGenerationTask()}
             onConfirmCost={recipe ? createGenerationTask : undefined}
@@ -807,7 +912,7 @@ function StandardWorkbench({
       )}
 
       {detailsOpen && (
-        <InfoDialog title="当前创作参数" subtitle="提交生成时将使用这些设置" onClose={closeDetails}>
+        <InfoDialog title="当前创作参数" subtitle="提交生成时将使用这些设置" hideActions onClose={closeDetails}>
           <dl className="studio-parameter-details">
             {configRows.map((row) => (
               <div key={row.label}>

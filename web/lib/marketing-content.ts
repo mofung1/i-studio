@@ -47,11 +47,6 @@ export const homeExamples: MarketingExample[] = [
   visualExample(marketingAssets.future, 'art'),
 ]
 
-const referenceFaq: FaqItem = {
-  question: '可以使用自己的图片作为参考吗？',
-  answer:
-    '可以。通用生图支持选择本地图片或本人素材库中的图片，最多添加 6 张参考图。请使用自己有权处理的图片；参考效果取决于模型和描述。',
-}
 const creditFaq: FaqItem = {
   question: '生成图片需要消耗积分吗？',
   answer:
@@ -84,117 +79,6 @@ export const homeFaqs: FaqItem[] = [
 ]
 
 export const tools: ToolContent[] = [
-  {
-    slug: 'ai-image-generator',
-    name: 'AI 图片生成',
-    group: 'ai',
-    title: '在线 AI 图片生成器 - 文字与参考图生成图片',
-    description:
-      '使用 iStudio 在线 AI 图片生成器，从文字描述或自己的参考图片开始创作，选择风格、比例与清晰度，并管理生成作品。',
-    h1: '在线 AI 图片生成器',
-    intro:
-      '把脑海中的画面写下来。用文字确定主体与氛围，用参考图补充视觉方向，在同一个工作台完成生成、查看与再次创作。',
-    cta: '立即生成 AI 图片',
-    href: '/studio?mode=general',
-    highlights: [
-      {
-        title: '文字描述，形成画面',
-        text: '描述主体、环境、构图和光线。支持提示词编辑与 AI 帮写，可用能力取决于站点配置。',
-      },
-      {
-        title: '自己的图片，也能成为起点',
-        text: '从本地或本人素材库选择最多 6 张参考图，设置参考强度，让视觉方向更清晰。',
-      },
-      {
-        title: '按用途选择画幅',
-        text: '选择画面比例、风格以及模型支持的 1K、2K 或 4K 清晰度；一次可提交 1–4 张。',
-      },
-    ],
-    steps: [
-      { title: '描述你的想法', text: '在 AI 生图中输入主体、构图、场景和希望呈现的氛围。' },
-      { title: '补充参考与参数', text: '按需加入参考图片，选择已上架模型、图片比例、风格和张数。' },
-      {
-        title: '查看并继续创作',
-        text: '确认预计积分后生成；下载满意的图片，或载入历史参数进一步调整。',
-      },
-    ],
-    examples: [visualExample(marketingAssets.city, 'art'), homeExamples[0]!],
-    note: '风格与参考强度通过文字指令传递给模型；实际尺寸和参考效果取决于所选模型。页面图片由官方内置生图工具制作，标注为 AI 视觉概念示例，不代表 iStudio 内的实际任务。',
-    faqs: [
-      referenceFaq,
-      {
-        question: '能否选择不同风格和图片比例？',
-        answer:
-          '可以。工作台提供风格、比例、清晰度和张数设置；模型能力可能限制可用选项，实际输出以结果中的图片像素为准。',
-      },
-      creditFaq,
-      downloadFaq,
-    ],
-  },
-  {
-    slug: 'image-to-prompt',
-    name: '图片反推提示词',
-    group: 'ai',
-    title: '图片反推提示词工具 - AI 图片描述提取',
-    description:
-      '上传图片，用 iStudio 分析画面或提取视觉风格，获得可编辑的中英文提示词，复制、保存或带入 AI 生图工作台。',
-    h1: 'AI 图片反推提示词工具',
-    intro:
-      '看到喜欢的构图，却不知道如何描述？从一张图片提取主体、光影和风格线索，把视觉观察转成可以继续编辑的中英文提示词。',
-    cta: '开始图片反推',
-    href: '/studio?tool=image-to-prompt',
-    highlights: [
-      {
-        title: '还原画面，或只提取风格',
-        text: '选择两种分析方向：描述图片内容，或集中提炼光线、配色、材质和视觉风格。',
-      },
-      {
-        title: '中英文描述，可继续编辑',
-        text: '分析结果提供双语提示词。可以编辑、复制、保存到我的提示词，再补充自己的想法。',
-      },
-      {
-        title: '从分析自然进入创作',
-        text: '把描述追加或替换到生图输入框，可选择携带原图作为参考；分析任务切页后仍可恢复。',
-      },
-    ],
-    steps: [
-      {
-        title: '选择图片与分析方向',
-        text: '在图片反推中上传有权处理的图片，选择还原画面或只提取风格。',
-      },
-      {
-        title: '分析并检查描述',
-        text: '开始分析后等待结果，阅读中英文描述，修改不准确或不需要的细节。',
-      },
-      {
-        title: '复制、保存或应用',
-        text: '复制提示词、存入个人提示词库，或带入 AI 生图并按需附上原图参考。',
-      },
-    ],
-    examples: [visualExample(marketingAssets.stillLife, 'prompt')],
-    note: '图片反推需要管理员启用支持视觉识别的 Prompt 服务和对应分析模板。结果是对图片的分析，不能恢复原作者的原始提示词。',
-    faqs: [
-      {
-        question: '图片反推能找回原始提示词吗？',
-        answer:
-          '不能保证。工具分析可见画面并生成描述，适合学习构图、风格和组织提示词，不代表原作者实际使用的提示词。',
-      },
-      {
-        question: '支持中文和英文吗？',
-        answer: '现有反推流程提供中英文结果，可以分别编辑和复制，也可以保存到个人提示词。',
-      },
-      {
-        question: '为什么提示图片分析暂不可用？',
-        answer:
-          '图片反推依赖管理员配置的视觉识别服务及已启用的分析模板。服务未配置、缺少 Vision 能力或模板停用时，界面会提示当前原因。',
-      },
-      {
-        question: '离开页面会丢失分析吗？',
-        answer:
-          '分析在后台继续，切页或刷新可以恢复；可在图片反推中查看临时记录、取消任务或清除记录。临时记录会按照站点配置过期清理。',
-      },
-    ],
-  },
   {
     slug: 'ai-product-photo',
     name: 'AI 商品图制作',

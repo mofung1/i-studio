@@ -205,3 +205,43 @@ it('auto-regenerates after history config has committed to state', async () => {
   await act(async () => flow.requestAutoRegenerate())
   expect(options.submit).toHaveBeenCalledOnce()
 })
+
+it('includes explicit background, upscale and quality fields in general payloads', async () => {
+  const options = await render(
+    defaults({
+      mode: 'general',
+      prompt: '商品摄影',
+      referenceFiles: [image()],
+      referenceFileCount: 1,
+      background: 'transparent',
+      quality: 'high',
+      imageTask: 'generate',
+    }),
+  )
+  await act(async () => flow.createGenerationTask())
+  const payload = vi.mocked(options.submit).mock.calls[0]![0].buildPayload([], ['asset-reference'])
+  expect(payload).toMatchObject({
+    mode: 'general',
+    background: 'transparent',
+    quality: 'high',
+  })
+  expect(payload).not.toHaveProperty('imageTask')
+
+  const upscale = await render(
+    defaults({
+      mode: 'general',
+      prompt: '',
+      referenceFiles: [image()],
+      referenceFileCount: 1,
+      imageTask: 'upscale',
+      count: 1,
+    }),
+  )
+  await act(async () => flow.createGenerationTask())
+  const upscalePayload = vi
+    .mocked(upscale.submit)
+    .mock.calls[0]![0].buildPayload([], ['asset-reference'])
+  expect(upscalePayload).toMatchObject({ mode: 'general', imageTask: 'upscale', count: 1 })
+  expect(upscalePayload).not.toHaveProperty('background')
+  expect(upscalePayload).not.toHaveProperty('quality')
+})

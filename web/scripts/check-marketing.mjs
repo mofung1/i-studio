@@ -20,8 +20,6 @@ assert(
 )
 const paths = [
   '/',
-  '/tools/ai-image-generator',
-  '/tools/image-to-prompt',
   '/tools/ai-product-photo',
   '/tools/product-retouch',
   '/tools/ai-fashion-model',

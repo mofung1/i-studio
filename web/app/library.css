@@ -587,12 +587,12 @@
 }
 .asset-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 .asset-grid.is-compact {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
 }
 .asset-card {
   position: relative;
@@ -764,6 +764,7 @@
 }
 .asset-card-actions :is(button, a) {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 5px;
   min-height: 30px;
@@ -773,6 +774,7 @@
   color: var(--foreground-3);
   cursor: pointer;
   font-size: 12px;
+  white-space: nowrap;
 }
 .asset-card-actions > :first-child {
   margin-right: auto;
@@ -971,10 +973,10 @@
 }
 @media (min-width: 1600px) {
   .asset-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .asset-grid.is-compact {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @media (max-width: 1100px) {
@@ -1004,8 +1006,11 @@
     margin: 0;
     border: 0;
   }
-  .asset-grid.is-compact {
+  .asset-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .asset-grid.is-compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 700px) {
@@ -2196,6 +2201,7 @@
 }
 .asset-preview header .asset-preview-compare {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -2204,6 +2210,7 @@
   background: var(--control-bg);
   color: var(--foreground);
   font-size: 12px;
+  white-space: nowrap;
 }
 .asset-move-current {
   margin: 0 0 14px;

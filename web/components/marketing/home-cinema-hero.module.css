@@ -14,6 +14,13 @@
   overflow: hidden;
   background: var(--paper, #ffffff);
   isolation: isolate;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.stage[data-dragging='true'] {
+  cursor: grabbing;
 }
 
 /* Light mode: pure crisp white canvas without warm tint */
@@ -25,32 +32,15 @@
   background: transparent;
 }
 
-/* Opening calligraphic iStudio light-trace SVG overlay (shown only on first visit of the day) */
-.traceStage {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  will-change: opacity;
-}
-
-.traceSvg {
-  width: min(82vw, 680px);
-  height: auto;
-  overflow: visible;
-  transform: translateY(-28px);
-}
-
-/* 3D Planet Field (cards dynamically positioned via Fibonacci sphere projection) */
+/* 3D Planet Field (shared perspective stage for smooth 3D card orientation) */
 .planetField {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
 }
 
 .planetCard {
@@ -88,9 +78,14 @@
     0 22px 46px rgba(20, 20, 22, 0.12);
   transition:
     border-color 220ms ease,
-    box-shadow 260ms ease;
+    box-shadow 260ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+.planetCard:active .planetInner {
+  transform: scale(0.96);
 }
 
 .planetCard:hover .planetInner,

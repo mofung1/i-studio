@@ -101,7 +101,7 @@ func (s *Service) inspirationPrompts(w http.ResponseWriter, r *http.Request) {
 	}
 	offset := (page - 1) * pageSize
 	querySQL := "SELECT " + inspirationPromptColumns + " FROM inspiration_prompts " + where +
-		" ORDER BY sort_order ASC, id ASC LIMIT $" + strconv.Itoa(len(args)+1) + " OFFSET $" + strconv.Itoa(len(args)+2)
+		" ORDER BY created_at DESC, sort_order DESC, id DESC LIMIT $" + strconv.Itoa(len(args)+1) + " OFFSET $" + strconv.Itoa(len(args)+2)
 	rows, err := s.db.Query(querySQL, append(args, pageSize, offset)...)
 	if err != nil {
 		s.error(w, 500, "INSPIRATION_STORAGE_ERROR", "灵感库查询失败")

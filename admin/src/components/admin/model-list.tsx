@@ -11,14 +11,22 @@ import {
   type AdminTableToolbarProps,
 } from './data-table'
 import Link from '@/routing/link'
-import { CircleAlert, Pencil } from 'lucide-react'
+import { CircleAlert, Copy, Pencil } from 'lucide-react'
 import { AdminStatusBadge } from './status-badge'
 import { Badge } from './ui/badge'
+
+const qualityBadges: Record<string, string> = {
+  low: '低画质',
+  medium: '中画质',
+  high: '高画质',
+}
+
 export function AdminModelList({
   models,
   endpoints,
   unit,
   onEdit,
+  onDuplicate,
   loading = false,
   sorting,
   onSortingChange,
@@ -28,6 +36,7 @@ export function AdminModelList({
   endpoints: AIEndpoint[]
   unit: string
   onEdit: (model: Model) => void
+  onDuplicate?: (model: Model) => void
   loading?: boolean
 } & AdminSortProps &
   AdminTableToolbarProps) {
@@ -64,14 +73,16 @@ export function AdminModelList({
     {
       id: 'endpoint',
       header: '当前主渠道',
-      size: 250,
+      size: 260,
       cell: (model) => {
-        const endpoint = endpoints.find(
-          (item) => item.id === model.channels?.find((channel) => channel.isActive)?.endpointId,
-        )
+        const primary = model.channels?.find((channel) => channel.isActive)
+        const endpoint = endpoints.find((item) => item.id === primary?.endpointId)
         return (
           <div className="model-channel-table-cell">
-            <strong>{endpoint?.name ?? '未配置主渠道'}</strong>
+            <strong>
+              {endpoint?.name ?? '未配置主渠道'}
+              {primary?.upstreamModelId ? ` · ${primary.upstreamModelId}` : ''}
+            </strong>
             <span>
               {endpoint ? imageProtocolLabels[endpoint.protocol] : '编辑模型以选择渠道'}
               {model.channels?.length ? ` · 共 ${model.channels.length} 个绑定` : ''}
@@ -81,9 +92,37 @@ export function AdminModelList({
       },
     },
     {
+      id: 'capabilities',
+      header: '已开启能力',
+      size: 240,
+      cell: (model) => {
+        const caps = model.capabilities
+        const tags: string[] = []
+        if (caps?.referenceImages) tags.push('参考图')
+        if (caps?.maskEditing) tags.push('局部修改')
+        if (caps?.transparentBackground) tags.push('透明底')
+        if (caps?.upscale) tags.push('高清放大')
+        const qualityBadge = caps?.quality ? qualityBadges[caps.quality] : undefined
+        if (qualityBadge) tags.push(qualityBadge)
+        return (
+          <div className="flex flex-wrap gap-1">
+            {tags.length ? (
+              tags.map((tag) => (
+                <Badge key={tag} variant="outline">
+                  {tag}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-xs text-muted-foreground">基础文生图</span>
+            )}
+          </div>
+        )
+      },
+    },
+    {
       id: 'priceMinor',
       header: `单价 / 张（${unit}）`,
-      size: 170,
+      size: 160,
       align: 'right',
       sortable: true,
       cell: (model) => <span className="admin-cell-number">{formatCredits(model.priceMinor)}</span>,
@@ -91,13 +130,27 @@ export function AdminModelList({
     {
       id: 'actions',
       header: '操作',
-      size: 100,
+      size: onDuplicate ? 156 : 100,
       pin: 'right',
       cell: (model) => (
-        <Button size="sm" variant="ghost" disabled={loading} onClick={() => onEdit(model)}>
-          <Pencil data-icon="inline-start" />
-          编辑
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" disabled={loading} onClick={() => onEdit(model)}>
+            <Pencil data-icon="inline-start" />
+            编辑
+          </Button>
+          {onDuplicate && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={loading}
+              aria-label={`复制 ${model.name}`}
+              onClick={() => onDuplicate(model)}
+            >
+              <Copy data-icon="inline-start" />
+              复制
+            </Button>
+          )}
+        </div>
       ),
     },
   ]

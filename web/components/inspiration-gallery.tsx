@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Copy,
   Image as ImageIcon,
-  Maximize2,
   RefreshCw,
   Search,
   X,
@@ -34,7 +33,6 @@ import {
 } from '@/lib/inspiration-handoff'
 import { InfoDialog } from './info-dialog'
 import { LibrarySelect } from './library-controls'
-import { useLibraryPreview } from './assets/use-library-preview'
 import layout from './assets/library-layout.module.css'
 import { arrangeInspirationRows, inspirationRowGap } from './inspiration-rows'
 import { SavePersonalPrompt } from './save-personal-prompt'
@@ -240,9 +238,7 @@ export function InspirationGallery({
   onUsePrompt,
   pageActions,
 }: InspirationGalleryProps & { pageActions?: ReactNode }) {
-  const wideViewport = useLibraryPreview()
   const isPage = pageActions != null
-  const sidePreview = isPage && wideViewport
   const GalleryRoot = isPage ? 'main' : 'div'
   const {
     prompts,
@@ -267,12 +263,9 @@ export function InspirationGallery({
     reloadCategories,
   } = useInspirationPrompts()
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [activePromptId, setActivePromptId] = useState<string | null>(null)
   const [selectedPrompt, setSelectedPrompt] = useState<InspirationPrompt | null>(null)
   const [copyError, setCopyError] = useState<{ id: string; message: string } | null>(null)
-  const activePrompt = prompts.find((item) => item.id === activePromptId) ?? prompts[0]
   const resultsRef = useRef<HTMLDivElement>(null)
-  const sideDetailsRef = useRef<HTMLDivElement>(null)
   const [resultsWidth, setResultsWidth] = useState(0)
   const copiedTimer = useRef<number | undefined>(undefined)
   const active = useRef(true)
@@ -296,9 +289,6 @@ export function InspirationGallery({
     observer.observe(results)
     return () => observer.disconnect()
   }, [isPage])
-  useLayoutEffect(() => {
-    if (sideDetailsRef.current) sideDetailsRef.current.scrollTop = 0
-  }, [activePrompt?.id])
   useLayoutEffect(() => {
     if (isPage && resultsRef.current) resultsRef.current.scrollTop = 0
   }, [isPage, category, query])
@@ -328,27 +318,21 @@ export function InspirationGallery({
       if (!active.current) return
       setCopyError({ id: item.id, message: '浏览器未允许复制，可选中下方提示词后手动复制。' })
       if (showDetailsOnFailure) {
-        if (sidePreview) setActivePromptId(item.id)
-        else setSelectedPrompt((current) => current ?? item)
+        setSelectedPrompt((current) => current ?? item)
       }
     }
   }
   function inspect(item: InspirationPrompt) {
     setCopyError(null)
-    if (sidePreview) setActivePromptId(item.id)
-    else setSelectedPrompt(item)
+    setSelectedPrompt(item)
   }
-  function renderCopyButton(item: InspirationPrompt, concise = false) {
+  function renderCopyButton(item: InspirationPrompt) {
     const copied = copiedId === item.id
     const Icon = copied ? Check : Copy
     return (
-      <button
-        type="button"
-        className={concise ? styles.panelCopy : 'studio-secondary'}
-        onClick={() => void copyPrompt(item)}
-      >
+      <button type="button" className="studio-secondary" onClick={() => void copyPrompt(item)}>
         <Icon size={15} aria-hidden="true" />
-        {copied ? '已复制' : concise ? '复制' : '复制提示词'}
+        {copied ? '已复制' : '复制提示词'}
       </button>
     )
   }
@@ -359,7 +343,6 @@ export function InspirationGallery({
         item={item}
         copied={copiedId === item.id}
         showCategory={isPage}
-        selected={sidePreview ? activePrompt?.id === item.id : undefined}
         onInspect={inspect}
         onCopy={(prompt) => void copyPrompt(prompt, true)}
         onUsePrompt={onUsePrompt}
@@ -449,11 +432,7 @@ export function InspirationGallery({
         </div>
       )}
 
-      <div
-        className={
-          isPage ? `${layout.workspace}${sidePreview ? ` ${layout.split}` : ''}` : undefined
-        }
-      >
+      <div className={isPage ? layout.workspace : undefined}>
         <section
           className={isPage ? layout.panel : styles.results}
           aria-labelledby="inspiration-list-title"
@@ -509,7 +488,7 @@ export function InspirationGallery({
                     ? `没有匹配“${query}”的模板${category ? `，当前分类为“${category}”` : ''}。`
                     : category
                       ? `“${category}”分类暂无公开模板。`
-                      : '灵感库还没有公开模板。'}
+                      : '灵感创作还没有公开模板。'}
                 </p>
                 {hasFilters ? (
                   <button type="button" className={styles.stateAction} onClick={resetFilters}>
@@ -589,76 +568,6 @@ export function InspirationGallery({
             />
           )}
         </section>
-        {sidePreview && (
-          <aside className={layout.panel} aria-labelledby="inspiration-preview-title">
-            <div className={layout.panelHead}>
-              <h2 className={layout.heading} id="inspiration-preview-title">
-                <span className={layout.headingIcon}>
-                  <ImageIcon size={15} aria-hidden="true" />
-                </span>
-                灵感详情
-              </h2>
-              {activePrompt && (
-                <div className={layout.controls}>
-                  {activePrompt.category && (
-                    <span className={styles.panelCategory}>{activePrompt.category}</span>
-                  )}
-                  <button
-                    type="button"
-                    className="library-command"
-                    aria-label="打开完整灵感详情"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      setCopyError(null)
-                      setSelectedPrompt(activePrompt)
-                    }}
-                  >
-                    <Maximize2 size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
-            {activePrompt ? (
-              <>
-                <div
-                  ref={sideDetailsRef}
-                  className={`${layout.detail} ${layout.scroll} ${styles.panelDetail}`}
-                  role="region"
-                  aria-label="灵感提示词内容"
-                  tabIndex={0}
-                >
-                  <div className={styles.panelArtwork}>
-                    <InspirationImage key={activePrompt.id} item={activePrompt} />
-                  </div>
-                  <div>
-                    <h3 className={styles.panelTitle}>{activePrompt.title}</h3>
-                    {activePrompt.source && (
-                      <p className={styles.resultCount}>{activePrompt.source}</p>
-                    )}
-                  </div>
-                  <PromptDetail
-                    item={activePrompt}
-                    error={copyError?.id === activePrompt.id ? copyError.message : undefined}
-                    copyAction={renderCopyButton(activePrompt, true)}
-                  />
-                </div>
-                <div className={layout.actions}>
-                  <SavePersonalPrompt key={activePrompt.id} seed={promptSeed(activePrompt)} />
-                  <UseTemplate
-                    item={activePrompt}
-                    onUsePrompt={onUsePrompt}
-                    className={`studio-primary ${layout.primaryAction}`}
-                  />
-                </div>
-              </>
-            ) : (
-              <div className={layout.empty}>
-                <ImageIcon size={24} aria-hidden="true" />
-                <p>{isLoading ? '正在加载灵感…' : '暂无可预览的灵感'}</p>
-              </div>
-            )}
-          </aside>
-        )}
       </div>
 
       {selectedPrompt && (
@@ -671,7 +580,6 @@ export function InspirationGallery({
           footer={
             <DialogActions className={styles.detailActions}>
               {renderCopyButton(selectedPrompt)}
-              <SavePersonalPrompt seed={promptSeed(selectedPrompt)} />
               <UseTemplate
                 item={selectedPrompt}
                 className="studio-primary"

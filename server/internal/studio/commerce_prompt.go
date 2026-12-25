@@ -73,30 +73,39 @@ func commerceRetouchChanges(input map[string]any) string {
 // “按模块成套产出”和“只改原图的一处”混成同一种提示词。
 func commercePromptForInput(input map[string]any) string {
 	taskType := stringValue(input["taskType"], "")
-	parts := []string{commercePrimaryRequest(input, true)}
-	parts = append(parts, generationText(input, "image.commerce.common"))
-	parts = append(parts, commerceReferenceRoleLines(input)...)
-	switch taskType {
-	case "viral-recreate":
+	plan := promptPlan{maxRunes: promptModelProfileFor(input).MaxRunes}
+	plan.add("request", commercePrimaryRequest(input, true), 0, true)
+	plan.add("image.commerce.common", generationText(input, "image.commerce.common"), 0, true)
+	for _, line := range commerceReferenceRoleLines(input) {
+		plan.add("reference", line, 0, true)
+	}
+	if taskType == "viral-recreate" {
 		if stringValue(input["recreateStrength"], "style") == "high" {
-			parts = append(parts, generationText(input, "image.recreate.high"))
+			plan.add("recreate.rule", generationText(input, "image.recreate.high"), 0, true)
 		} else {
-			parts = append(parts, generationText(input, "image.recreate.style"))
+			plan.add("recreate.rule", generationText(input, "image.recreate.style"), 0, true)
+		}
+		if extracted := formatViralReferenceStructure(input); extracted != "" {
+			plan.add("viral.structure", extracted, 1, false)
 		}
 	}
 	if hint := stringValue(input["moduleHint"], ""); hint != "" {
-		parts = append(parts, "本张图片的生成方向："+hint)
+		plan.add("module.hint", "本张图片的生成方向："+hint, 1, false)
 	}
-	parts = append(parts, platformPromptText(input))
+	plan.add("platform", platformPromptText(input), 2, false)
 	if scene := stringValue(input["sceneDescription"], ""); scene != "" {
-		parts = append(parts, scene)
+		plan.add("scene", scene, 2, false)
 	}
-	parts = append(parts, stringsFromArray(input["sellingPoints"])...)
+	if points := stringsFromArray(input["sellingPoints"]); len(points) > 0 {
+		plan.add("sellingPoints", joinPromptParts(points, "；"), 2, false)
+	}
 	if text := stringValue(input["redoInstructions"], ""); text != "" {
-		parts = append(parts, "本次仅重做这一张，按本次调整要求修改指定细节："+text)
+		plan.add("redo", "本次仅重做这一张，按本次调整要求修改指定细节："+text, 1, false)
 	}
-	appendCommerceTextPolicy(&parts, input)
-	return joinPromptParts(parts, "。")
+	if key, text := commerceTextPolicy(input); text != "" {
+		plan.add(key, text, 0, true)
+	}
+	return plan.render()
 }
 
 func stringsFromArray(value any) []string {

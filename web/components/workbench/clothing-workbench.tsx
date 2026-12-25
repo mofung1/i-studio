@@ -739,29 +739,26 @@ export function ClothingWorkbench({
             hasDeliveredImages={Boolean(generationTask?.resultImages?.length)}
           >
             <div id="creation-settings-body" className="configuration-scroll" hidden={collapsed}>
-              <ClothingSettings
-                recipeTitle={recipe?.title}
-                value={settings}
-                onChange={change}
-                endpoints={endpoints}
-                modelsLoading={aiEnabled === null}
-                expectedCount={expectedCount}
-              />
-              <ModelCompatibilityNotice
-                model={selectedModel}
-                parameters={modelParameters}
-                onApply={change}
-              />
-              {!recipe && !canAnalyze && (
-                <p className="clothing-field-help">
-                  当前使用手动规划，可逐张编辑拍摄要求；配置支持识图的 Prompt 服务后可进行 AI 分析。
-                </p>
-              )}
+              <div className="composer-surface">
+                <ClothingSettings
+                  recipeTitle={recipe?.title}
+                  value={settings}
+                  onChange={change}
+                  endpoints={endpoints}
+                  modelsLoading={aiEnabled === null}
+                  expectedCount={expectedCount}
+                />
+                <ModelCompatibilityNotice
+                  model={selectedModel}
+                  parameters={modelParameters}
+                  onApply={change}
+                />
+              </div>
             </div>
             <GenerateBar
               modelId={settings.endpointId}
               title="服装组图"
-              buttonLabel="查看生成规划"
+              buttonLabel="立即生成"
               busyLabel={planning ? '正在分析服装…' : undefined}
               expectedCount={expectedCount}
               aspectRatio={settings.aspectRatio}
@@ -770,6 +767,8 @@ export function ClothingWorkbench({
               isSubmitting={isSubmitting || planning}
               isGenerating={isGenerating}
               aiEnabled={aiEnabled}
+              hideCost
+              hideMeta
               needsProductImage={!!recipe && !settings.garments.length}
               productImageLabel="服装原图"
               disabledReason={
@@ -854,18 +853,6 @@ export function ClothingWorkbench({
               )
             }}
             isRecipe={Boolean(recipe)}
-            onConfigure={
-              recipe
-                ? undefined
-                : () => {
-                    setCollapsed(false)
-                    if (creatorLayout.desktop) {
-                      document
-                        .getElementById('creation-settings')
-                        ?.scrollIntoView({ block: 'nearest' })
-                    } else showMobileView('create', true)
-                  }
-            }
           />
         </>
       ) : (

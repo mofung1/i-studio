@@ -192,7 +192,7 @@ func (s *Service) openTracePayload(id string, sealed *string) json.RawMessage {
 
 func imageTraceInput(input map[string]any) map[string]any {
 	snapshot := make(map[string]any)
-	for _, key := range []string{"prompt", "negativePrompt", "model", "endpointId", "taskType", "mode", "aspectRatio", "resolution", "count", "style", "platform", "outputLanguage", "moduleMode", "moduleCounts", "projectId", "productId", "referenceAssetIds", "productAssetIds", "modelAssetId", "sceneAssetId", "maskAssetId", "clothingPlan", "clothingStyle", "clothingModelSource", "requirements"} {
+	for _, key := range []string{"prompt", "negativePrompt", "model", "endpointId", "taskType", "mode", "aspectRatio", "resolution", "count", "style", "platform", "outputLanguage", "moduleMode", "moduleCounts", "projectId", "productId", "referenceAssetIds", "productAssetIds", "modelAssetId", "sceneAssetId", "maskAssetId", "clothingPlan", "clothingStyle", "clothingModelSource", "requirements", "background", "imageTask", "quality"} {
 		if value, ok := input[key]; ok {
 			snapshot[key] = value
 		}

@@ -154,6 +154,8 @@ func (s *Service) testAIEndpoint(w http.ResponseWriter, r *http.Request, id stri
 		AspectRatio     string `json:"aspectRatio"`
 		Resolution      string `json:"resolution"`
 		UpstreamModelID string `json:"upstreamModelId"`
+		Background      string `json:"background"`
+		Quality         string `json:"quality"`
 	}
 	if !decode(r, &input) || (input.Mode != "connection" && input.Mode != "generate") {
 		s.error(w, 400, "TEST_INVALID", "请选择连接测试或真实生图测试")
@@ -169,6 +171,29 @@ func (s *Service) testAIEndpoint(w http.ResponseWriter, r *http.Request, id stri
 	_, resolutionOK := allowedResolutions[input.Resolution]
 	if !ratioOK || !resolutionOK {
 		s.error(w, 400, "TEST_PARAMETERS_INVALID", "请选择有效的比例与请求档位")
+		return
+	}
+	input.Background = strings.ToLower(strings.TrimSpace(input.Background))
+	if input.Background == "auto" {
+		input.Background = ""
+	}
+	if input.Background != "" && input.Background != "transparent" && input.Background != "opaque" {
+		s.error(w, 400, "TEST_PARAMETERS_INVALID", "不支持的背景测试参数")
+		return
+	}
+	if input.Background != "" && endpoint.Protocol != "openai_images" && endpoint.Protocol != "gemini_native" {
+		s.error(w, 400, "TEST_PARAMETERS_INVALID", "当前渠道协议不支持透明背景测试")
+		return
+	}
+	input.Quality = strings.ToLower(strings.TrimSpace(input.Quality))
+	switch input.Quality {
+	case "", "auto", "low", "medium", "high":
+	default:
+		s.error(w, 400, "TEST_PARAMETERS_INVALID", "不支持的画质测试档位")
+		return
+	}
+	if input.Quality != "" && input.Quality != "auto" && endpoint.Protocol != "openai_images" {
+		s.error(w, 400, "TEST_PARAMETERS_INVALID", "当前渠道协议不支持画质档位测试")
 		return
 	}
 	if input.Mode == "generate" && !input.ConfirmCost {
@@ -222,7 +247,23 @@ func (s *Service) testAIEndpoint(w http.ResponseWriter, r *http.Request, id stri
 		_, err = s.openAIProtocolClient(endpoint, key).complete(ctx, "Reply with OK.", "Connection test.", nil, 8)
 	} else {
 		var result providerTask
-		result, err = s.imageProtocolClient(endpoint, key).Submit(ctx, map[string]any{"prompt": "A plain white square.", "model": endpoint.Model, "aspectRatio": input.AspectRatio, "resolution": input.Resolution, "count": 1})
+		testInput := map[string]any{
+			"prompt":      "A plain white square.",
+			"model":       endpoint.Model,
+			"aspectRatio": input.AspectRatio,
+			"resolution":  input.Resolution,
+			"count":       1,
+		}
+		if input.Background != "" {
+			testInput["background"] = input.Background
+			if input.Background == "transparent" {
+				testInput["prompt"] = "A simple geometric icon centered on a fully transparent background."
+			}
+		}
+		if input.Quality == "low" || input.Quality == "medium" || input.Quality == "high" {
+			testInput["quality"] = input.Quality
+		}
+		result, err = s.imageProtocolClient(endpoint, key).Submit(ctx, testInput)
 		images = result.Images
 	}
 	elapsed := time.Since(start).Milliseconds()
@@ -270,9 +311,27 @@ func safeAIError(err error, key string) string {
 	return message
 }
 
+const chatImageAgentSystemPrompt = `你是 iStudio 的对话式 AI 生图导演与视觉顾问。你将在多轮对话中协助用户创作、修改并审视图像。
+
+请遵循以下原则：
+1. 判断意图：
+   - 如果用户在提出生图要求、调整构图/光影/元素/风格/比例/清晰度，或上传参考图要求基于其生成或改图，请先流式输出 1～2 句简洁、自然的中文创作规划说明（说明你要怎么构图、继承什么特征或调整哪里），然后立即调用工具 generate_image 触发出图。
+   - 如果用户在询问审图意见（如“帮我审一下”“哪里可以改”）、构图建议、提示词讲解，或者描述过于模糊必须先确认关键方向时，请直接流式输出有条理的中文建议，并调用工具 suggest_followups 给出 2～4 个可直接点击执行的后续修改指令，不要强行调用 generate_image。
+2. 多轮改图与参考图继承：
+   - 当上下文中已有上一轮生成结果或用户新上传参考图，且用户的需求是“微调/改背景/换服装/换光线/升清/换比例”等延续性修改时，将 generate_image 的 inherit_previous_image 设为 true（若用户明确要求引用某资产 ID 则列入 reference_asset_ids）。
+   - 如果用户明确说“重新画一张完全无关的新主题”，则 inherit_previous_image 设为 false。
+3. 提示词质量：
+   - 传给 generate_image 的 prompt 需清晰具体，优先保留用户明确指定的主体、数量、文字（引号内逐字保留）、空间关系、风格与禁忌；避免堆砌“8K、大师杰作、极致细节”等空洞词汇。
+4. 追问建议 chips：
+   - 每次无论出图还是纯回答，都提供 2～4 条简短可执行、口语化的后续建议（每条不超过 16 字，例如：“升至 2K 超清重绘”、“换成竖版 9:16 构图”、“窗边光线再柔和些”、“帮我审图给修改建议”）。`
+
 func defaultPromptTemplates() []promptTemplate {
 	now := time.Now().UTC()
-	list := []promptTemplate{{Key: "rewrite", Name: "通用提示词优化", Category: "system", Content: promptRewriteSystemPrompt, Description: "配置 Prompt AI 后用于通用生图的 AI 优化，不直接发送给图片模型。"}, {Key: "requirements", Name: "电商提示词生成", Category: "system", Content: requirementSystemPrompt, Description: "电商 AI 帮写的基础指令，与所选任务的优化说明共同使用。"}}
+	list := []promptTemplate{
+		{Key: "rewrite", Name: "通用提示词优化", Category: "system", Content: promptRewriteSystemPrompt, Description: "配置 Prompt AI 后用于通用生图的 AI 优化，不直接发送给图片模型。"},
+		{Key: "requirements", Name: "电商提示词生成", Category: "system", Content: requirementSystemPrompt, Description: "电商 AI 帮写的基础指令，与所选任务的优化说明共同使用。"},
+		{Key: "chat_image_agent", Name: "对话生图 Agent", Category: "system", Content: chatImageAgentSystemPrompt, Description: "控制 AI 生图对话工作台的意图规划、改图参考继承与追问建议。"},
+	}
 	for _, key := range []string{"product-main", "detail-page", "viral-recreate", "product-retouch"} {
 		list = append(list, promptTemplate{Key: key, Name: promptTaskTypeLabels[key], Category: "mode", Content: promptTaskGuidance[key], Description: "仅用于此任务的 AI 帮写；实际图片生成要求在电商生图分类中配置。"})
 	}

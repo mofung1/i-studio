@@ -80,3 +80,26 @@ it('uses the customer session for product saves and adoption without crossing ad
   expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({ assetId: 'a-1' })
   expect(() => assertRequestScope('commerce/../admin/models')).toThrow()
 })
+
+it('restores 2:3 and extended generation settings from the product creation draft', () => {
+  localStorage.setItem(
+    productCreationDraftKey('alice', 'p-1'),
+    JSON.stringify({
+      aspectRatio: '2:3',
+      background: 'transparent',
+      imageTask: 'upscale',
+      quality: 'high',
+    }),
+  )
+  expect(restoreProductCreationDraft('alice', 'p-1')).toMatchObject({
+    aspectRatio: '2:3',
+    background: 'transparent',
+    imageTask: 'upscale',
+    quality: 'high',
+  })
+  expect(restoreProductCreationDraft('alice', 'p-2')).toMatchObject({
+    background: 'auto',
+    imageTask: 'generate',
+    quality: 'auto',
+  })
+})

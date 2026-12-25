@@ -99,6 +99,38 @@ func TestPersonalPromptsPrivateVersionAndRecovery(t *testing.T) {
 	}
 }
 
+func TestNormalizePresetPreservesExtendedGenerationFields(t *testing.T) {
+	normalized, err := normalizePreset(map[string]any{
+		"mode": "general", "model": "test-model", "aspectRatio": "1:1", "resolution": "2K", "count": float64(1),
+		"background": "transparent", "quality": "high",
+	})
+	if err != nil {
+		t.Fatalf("extended preset rejected: %v", err)
+	}
+	if normalized["background"] != "transparent" || normalized["quality"] != "high" {
+		t.Fatalf("extended fields lost: %+v", normalized)
+	}
+	upscale, err := normalizePreset(map[string]any{
+		"mode": "general", "model": "test-model", "aspectRatio": "1:1", "resolution": "2K", "count": float64(1),
+		"imageTask": "upscale",
+	})
+	if err != nil {
+		t.Fatalf("upscale preset rejected: %v", err)
+	}
+	if upscale["imageTask"] != "upscale" {
+		t.Fatalf("upscale field lost: %+v", upscale)
+	}
+	for _, config := range []map[string]any{
+		{"mode": "general", "model": "test-model", "aspectRatio": "1:1", "resolution": "2K", "count": float64(2), "imageTask": "upscale"},
+		{"mode": "general", "model": "test-model", "aspectRatio": "1:1", "resolution": "2K", "count": float64(1), "background": "ultra"},
+		{"mode": "general", "model": "test-model", "aspectRatio": "1:1", "resolution": "2K", "count": float64(1), "quality": "ultra"},
+	} {
+		if _, err := normalizePreset(config); err == nil {
+			t.Fatalf("invalid extended preset accepted: %+v", config)
+		}
+	}
+}
+
 func TestPersonalPresetValidationDoesNotRetainAssetsOrSecrets(t *testing.T) {
 	s := testLibraryServer(t)
 	for _, field := range []string{"apiKey", "referenceAssetIds", "projectId", "clothingPlan"} {

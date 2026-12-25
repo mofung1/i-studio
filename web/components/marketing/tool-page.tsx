@@ -2,15 +2,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { commerceComparisonExamples, commerceRecipeExamples } from '@/lib/commerce-recipe-examples'
-import { heroArtwork, marketingAssets, productComparison } from '@/lib/marketing-assets'
+import { productComparison } from '@/lib/marketing-assets'
 import { tools, type ToolContent } from '@/lib/marketing-content'
 import { FeatureImage } from './feature-image'
 import { BottomCta, Example, Faq, Steps } from './sections'
 import { ProductComparison } from './product-comparison'
 
 const toolArtwork: Partial<Record<string, { src: string; alt: string }>> = {
-  'ai-image-generator': heroArtwork,
-  'image-to-prompt': marketingAssets.perfume,
   'ai-product-photo': commerceRecipeExamples['product-main-trio'].outputs[1],
   'ai-fashion-model': commerceRecipeExamples['clothing-model-duo'].outputs[0],
 }
@@ -69,12 +67,8 @@ export function ToolPage({ tool }: { tool: ToolContent }) {
             <span>从这里了解</span>
           </h2>
           <div className="marketing-highlight-grid">
-            {tool.highlights.map((item, i) => (
-              <article
-                key={item.title}
-                id={tool.slug === 'ai-image-generator' && i === 1 ? 'reference' : undefined}
-                className="marketing-card"
-              >
+            {tool.highlights.map((item) => (
+              <article key={item.title} className="marketing-card">
                 <h3>{item.title}</h3>
                 <p>{item.text}</p>
               </article>

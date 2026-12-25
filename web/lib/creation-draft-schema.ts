@@ -37,6 +37,9 @@ export const standardCreationDraftSchema = z.object({
   moduleCounts: counts,
   recreateStrength: z.enum(['style', 'high']),
   enhancements: z.array(z.string().max(100)).max(20),
+  background: z.enum(['auto', 'transparent', 'opaque']).default('auto'),
+  imageTask: z.enum(['generate', 'upscale']).default('generate'),
+  quality: z.enum(['auto', 'low', 'medium', 'high']).default('auto'),
   inspirationTemplate: inspirationTemplateSchema.nullable().default(null),
 })
 export type StandardCreationDraft = z.infer<typeof standardCreationDraftSchema>

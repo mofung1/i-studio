@@ -188,7 +188,7 @@ function SubmissionList({ creditName }: { creditName: string }) {
         <div className={layout.controls}>
           <Link className="studio-secondary" href="/inspire">
             <BookOpen size={15} aria-hidden="true" />
-            返回灵感库
+            返回灵感创作
           </Link>
           <div className={layout.segments} role="group" aria-label="筛选投稿状态">
             {submissionStatuses.map(([value, label]) => (
@@ -285,7 +285,7 @@ function SubmissionList({ creditName }: { creditName: string }) {
           {!loading && !data?.submissions.length && !error && (
             <div className="library-empty-state">
               <strong>{status === 'all' ? '还没有投稿' : '没有这个状态的投稿'}</strong>
-              <p>分享一份提示词和效果封面，通过审核后会出现在灵感库中。</p>
+              <p>分享一份提示词和效果封面，通过审核后会出现在灵感创作中。</p>
             </div>
           )}
           <div className={styles.grid}>

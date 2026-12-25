@@ -27,10 +27,12 @@ interface TaskSnapshot {
 export function useCanvasImageGeneration({
   initialTaskId,
   onResult,
+  onFinished,
 }: {
   /** 节点上次保存的进行中任务；刷新后据此续接轮询。 */
   initialTaskId?: string | null
   onResult: (result: CanvasImageNodeResult) => void
+  onFinished?: (succeeded: boolean) => void
 }) {
   const [task, setTask] = useState<TaskSnapshot | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -40,6 +42,8 @@ export function useCanvasImageGeneration({
   const submittingRef = useRef(false)
   const resultRef = useRef(onResult)
   resultRef.current = onResult
+  const finishedRef = useRef(onFinished)
+  finishedRef.current = onFinished
 
   const isGenerating = Boolean(task && activeStatuses.has(task.status))
 
@@ -55,7 +59,10 @@ export function useCanvasImageGeneration({
       stopPolling()
       const load = async () => {
         const token = getAccessToken()
-        if (!token) return
+        if (!token) {
+          finishedRef.current?.(false)
+          return
+        }
         try {
           const response = await fetch(
             `${apiBaseUrl}/v1/generation/tasks/${encodeURIComponent(id)}`,
@@ -76,6 +83,7 @@ export function useCanvasImageGeneration({
               details: next.resultDetails,
               error: next.errorMessage,
             })
+            finishedRef.current?.(next.status === 'succeeded')
           } else {
             pollTimer.current = setTimeout(load, 3000)
           }
@@ -100,19 +108,25 @@ export function useCanvasImageGeneration({
 
   const generate = useCallback(
     async (input: GeneralGenerationInput) => {
-      if (submittingRef.current || isGenerating) return
+      if (submittingRef.current || isGenerating) {
+        finishedRef.current?.(false)
+        return
+      }
       const parsed = generalGenerationInputSchema.safeParse(input)
       if (!parsed.success) {
         setNotice(parsed.error.issues[0]?.message ?? '请完成节点配置')
+        finishedRef.current?.(false)
         return
       }
       if (!parsed.data.endpointId) {
         setNotice('请选择生图模型')
+        finishedRef.current?.(false)
         return
       }
       const token = getAccessToken()
       if (!token) {
         setNotice('登录状态已失效，请重新登录')
+        finishedRef.current?.(false)
         return
       }
 
@@ -137,6 +151,7 @@ export function useCanvasImageGeneration({
         })
         if (response.status === 401) {
           setNotice('登录状态已失效，请重新登录')
+          finishedRef.current?.(false)
           return
         }
         if (!response.ok) {
@@ -153,6 +168,7 @@ export function useCanvasImageGeneration({
             details: data.task.resultDetails,
             error: data.task.errorMessage,
           })
+          finishedRef.current?.(data.task.status === 'succeeded')
         } else {
           // 先回填进行中状态（含 taskId），刷新后能续接轮询。
           resultRef.current({ status: data.task.status, taskId: data.task.id, images: [] })
@@ -160,6 +176,7 @@ export function useCanvasImageGeneration({
         }
       } catch (error) {
         setNotice(error instanceof Error ? error.message : '任务创建失败，请稍后重试')
+        finishedRef.current?.(false)
       } finally {
         submittingRef.current = false
         setIsSubmitting(false)

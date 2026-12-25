@@ -342,6 +342,19 @@ func (q *taskQueue) generateClothingBatches(ctx context.Context, id string, inpu
 }
 
 func (q *taskQueue) generateLinearBatches(ctx context.Context, id string, input map[string]any, run *generationRun) ([]string, error) {
+	savedViral, hadViral := input["viralReferenceStructure"]
+	defer func() {
+		if hadViral {
+			input["viralReferenceStructure"] = savedViral
+		} else {
+			delete(input, "viralReferenceStructure")
+		}
+	}()
+	if viral := q.server.resolveViralReferenceStructure(ctx, id, input); viral != nil {
+		input["viralReferenceStructure"] = *viral
+	} else {
+		delete(input, "viralReferenceStructure")
+	}
 	remaining := intValue(input["count"], 1)
 	batchSize := imageRequestBatchSize
 	images := make([]string, 0, remaining)
@@ -364,14 +377,30 @@ func (q *taskQueue) generateLinearBatches(ctx context.Context, id string, input 
 // 返回值第二项为逐图模块归属，与图片列表按下标一一对应。
 func (q *taskQueue) generateModuleBatches(ctx context.Context, id string, input map[string]any, counts map[string]int, run *generationRun) ([]string, []string, error) {
 	batchSize := imageRequestBatchSize
-	savedHint := stringValue(input["moduleHint"], "")
+	savedHint, hadHint := input["moduleHint"]
 	savedModule, hadModule := input["generationModule"]
+	savedStyleLock, hadStyleLock := input["commerceStyleLock"]
+	savedShotPlan, hadShotPlan := input["commerceShotPlan"]
 	defer func() {
-		input["moduleHint"] = savedHint
+		if hadHint {
+			input["moduleHint"] = savedHint
+		} else {
+			delete(input, "moduleHint")
+		}
 		if hadModule {
 			input["generationModule"] = savedModule
 		} else {
 			delete(input, "generationModule")
+		}
+		if hadStyleLock {
+			input["commerceStyleLock"] = savedStyleLock
+		} else {
+			delete(input, "commerceStyleLock")
+		}
+		if hadShotPlan {
+			input["commerceShotPlan"] = savedShotPlan
+		} else {
+			delete(input, "commerceShotPlan")
 		}
 	}()
 
@@ -379,9 +408,11 @@ func (q *taskQueue) generateModuleBatches(ctx context.Context, id string, input 
 	if err != nil {
 		return nil, nil, err
 	}
+	groupPlan := q.server.resolveCommerceGroupPlan(ctx, id, input, modules, counts)
 
 	images := make([]string, 0)
 	attribution := make([]string, 0)
+	slotIndex := 0
 	for _, module := range modules {
 		remaining := counts[module]
 		for batch := 1; remaining > 0; batch++ {
@@ -390,12 +421,20 @@ func (q *taskQueue) generateModuleBatches(ctx context.Context, id string, input 
 			input["taskId"] = fmt.Sprintf("%s-%s-%d", id, module, batch)
 			input["generationModule"] = module
 			input["moduleHint"] = configuredModuleHint(input, stringValue(input["taskType"], ""), module)
+			if groupPlan != nil && slotIndex < len(groupPlan.Shots) {
+				input["commerceStyleLock"] = groupPlan.StyleLock
+				input["commerceShotPlan"] = groupPlan.Shots[slotIndex]
+			} else {
+				delete(input, "commerceStyleLock")
+				delete(input, "commerceShotPlan")
+			}
 			path, err := q.generateImage(ctx, id, input, len(images)+1, module, run, nil)
 			if err != nil {
 				return images, attribution, fmt.Errorf("模块 %s 第 %d 批生成失败：%w", moduleLabel(module), batch, err)
 			}
 			images = append(images, path)
 			attribution = append(attribution, module)
+			slotIndex++
 			remaining--
 		}
 	}

@@ -93,14 +93,39 @@ func parseChatImages(raw []byte, key string) (providerTask, error) {
 	return providerTask{Status: "success", Images: images}, nil
 }
 func validateImageProtocolParameters(protocol string, input map[string]any) error {
-	if (input["sourceMask"] != nil || stringValue(input["maskAssetId"], "") != "") && protocol != "openai_images" && protocol != "gemini_native" {
+	masked := input["sourceMask"] != nil || stringValue(input["maskAssetId"], "") != ""
+	if masked && protocol != "openai_images" && protocol != "gemini_native" {
 		return fmt.Errorf("当前渠道协议不支持遮罩编辑")
 	}
-	if strings.EqualFold(stringValue(input["background"], ""), "transparent") && protocol != "openai_images" && protocol != "gemini_native" {
-		return fmt.Errorf("当前渠道协议不支持透明背景")
+	background := normalizedChoice(input, "background")
+	if background != "" {
+		if _, ok := allowedBackgrounds[background]; !ok {
+			return fmt.Errorf("不支持的背景参数 %q", background)
+		}
+		if protocol != "openai_images" && protocol != "gemini_native" {
+			return fmt.Errorf("当前渠道协议不支持透明背景")
+		}
 	}
-	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") && protocol != "gemini_native" {
-		return fmt.Errorf("当前渠道协议不支持原生高清放大")
+	imageTask := normalizedChoice(input, "imageTask")
+	if imageTask != "" {
+		if _, ok := allowedImageTasks[imageTask]; !ok {
+			return fmt.Errorf("不支持的生成任务 %q", imageTask)
+		}
+		if protocol != "gemini_native" {
+			return fmt.Errorf("当前渠道协议不支持原生高清放大")
+		}
+		if err := validateUpscaleInput(input); err != nil {
+			return err
+		}
+	}
+	quality := normalizedChoice(input, "quality")
+	if quality != "" {
+		if _, ok := allowedQualities[quality]; !ok {
+			return fmt.Errorf("不支持的画质档位 %q", quality)
+		}
+		if protocol != "openai_images" {
+			return fmt.Errorf("当前渠道协议不支持画质档位")
+		}
 	}
 	switch protocol {
 	case "openai_images", "openai_chat", "gemini_native":
@@ -109,7 +134,7 @@ func validateImageProtocolParameters(protocol string, input map[string]any) erro
 	}
 	ratio := stringValue(input["aspectRatio"], "1:1")
 	resolution := stringValue(input["resolution"], "1K")
-	if _, ok := allowedRatios[ratio]; !ok && ratio != "2:3" {
+	if _, ok := allowedRatios[ratio]; !ok {
 		return fmt.Errorf("不支持的图片比例 %q", ratio)
 	}
 	if _, ok := allowedResolutions[resolution]; !ok && resolution != "auto" {
@@ -117,6 +142,11 @@ func validateImageProtocolParameters(protocol string, input map[string]any) erro
 	}
 	if protocol != "openai_images" && resolution == "auto" {
 		return fmt.Errorf("当前协议不支持自动分辨率")
+	}
+	// Gemini binary-mask editing is capped at 2K by the provider and returns
+	// HTTP 400 for larger imageSize values. Upscale separately after editing.
+	if protocol == "gemini_native" && masked && resolution == "4K" {
+		return fmt.Errorf("Gemini 局部修改最高支持 2K 分辨率，请先使用 2K 完成局部修改后再单独高清放大")
 	}
 	for _, image := range sourceImages(input) {
 		if extensionForMime(image["mime"]) == "" {

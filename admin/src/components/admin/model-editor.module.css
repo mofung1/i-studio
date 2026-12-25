@@ -98,6 +98,37 @@
   gap: 8px;
 }
 
+.presetNotice {
+  font-size: 0.8125rem;
+  color: var(--foreground);
+}
+
+.presetNotice a {
+  margin-left: 6px;
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.addChannelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.addChannelRow > :first-child {
+  flex: 1 1 240px;
+}
+
+.testExtraToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .qualityOptions {
   display: flex;
   flex-wrap: wrap;

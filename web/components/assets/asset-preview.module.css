@@ -27,13 +27,14 @@
   align-items: center;
   gap: 6px;
   min-height: 34px;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 7px;
   color: var(--foreground);
   background: var(--surface);
   font: inherit;
   font-size: var(--text-caption);
+  white-space: nowrap;
   cursor: pointer;
 }
 

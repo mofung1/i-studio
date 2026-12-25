@@ -147,9 +147,12 @@ const productCreationDraftSchema = z.object({
   purpose: z.enum(['main', 'scene', 'detail', 'selling-point']).default('main'),
   instructions: z.string().max(2000).default(''),
   modelId: z.string().default(''),
-  aspectRatio: z.enum(['1:1', '3:4', '4:3', '9:16', '16:9']).default('1:1'),
+  aspectRatio: z.enum(['1:1', '2:3', '3:4', '4:3', '9:16', '16:9']).default('1:1'),
   resolution: z.enum(['1K', '2K', '4K']).default('1K'),
   count: z.number().int().min(1).max(4).default(1),
+  background: z.enum(['auto', 'transparent', 'opaque']).default('auto'),
+  imageTask: z.enum(['generate', 'upscale']).default('generate'),
+  quality: z.enum(['auto', 'low', 'medium', 'high']).default('auto'),
 })
 export function productCreationDraftKey(owner: string, id: string) {
   return `istudio-product-creation:${encodeURIComponent(owner)}:${encodeURIComponent(id)}`

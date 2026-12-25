@@ -28,6 +28,9 @@ export interface HistoryTaskInput extends ImageRedoMetadata {
   aspectRatio?: string
   resolution?: string
   count?: number
+  background?: string
+  imageTask?: string
+  quality?: string
   productAssetIds?: string[]
   referenceAssetIds?: string[]
   clothingMode?: ClothingMode

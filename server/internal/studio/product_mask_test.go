@@ -173,7 +173,7 @@ func TestProductMaskProviderMultipartCarriesActualPNGAndOriginalDimensions(t *te
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"data":[{"b64_json":"` + base64.StdEncoding.EncodeToString(original) + `"}]}`))}, nil
 	})}
 	p := &imageProtocolTransport{baseURL: "https://fixture.invalid", apiKey: "fixture-key", model: "fixture-model", protocol: "openai_images", client: client}
-	_, err := p.Submit(context.Background(), map[string]any{"prompt": "change only selected area", "aspectRatio": "3:4", "resolution": "2K", "maskAssetId": "mask", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(original)}}, "sourceMask": map[string]string{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(mask)}})
+	_, err := p.Submit(context.Background(), map[string]any{"prompt": "change only selected area", "aspectRatio": "3:4", "resolution": "4K", "maskAssetId": "mask", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(original)}}, "sourceMask": map[string]string{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(mask)}})
 	if err != nil || calls != 1 {
 		t.Fatal("masked edit failed", err, calls)
 	}
@@ -198,6 +198,52 @@ func TestProductMaskRequiresVerifiedModelAndSupportedProtocol(t *testing.T) {
 		if err := validateImageProtocolParameters(protocol, input); err != nil {
 			t.Fatalf("%s rejected mask: %v", protocol, err)
 		}
+	}
+}
+
+func TestGeminiMaskEditRejects4KResolutionBeforeUpstream(t *testing.T) {
+	original := maskTestPNG(t, 4, 2, maskSolid(color.NRGBA{R: 255, A: 255}))
+	mask := maskTestPNG(t, 4, 2, func(x, y int) color.NRGBA {
+		if x < 2 {
+			return color.NRGBA{}
+		}
+		return color.NRGBA{A: 255}
+	})
+	baseInput := func(resolution string) map[string]any {
+		return map[string]any{"maskAssetId": "mask", "aspectRatio": "1:1", "resolution": resolution}
+	}
+	for name, input := range map[string]map[string]any{
+		"maskAssetId": baseInput("4K"),
+		"sourceMask":  {"sourceMask": map[string]string{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(mask)}, "aspectRatio": "1:1", "resolution": "4K"},
+	} {
+		if err := validateImageProtocolParameters("gemini_native", input); err == nil {
+			t.Fatalf("gemini_native accepted 4K %s edit", name)
+		}
+	}
+	for _, resolution := range []string{"1K", "2K"} {
+		if err := validateImageProtocolParameters("gemini_native", baseInput(resolution)); err != nil {
+			t.Fatalf("gemini_native rejected %s mask edit: %v", resolution, err)
+		}
+	}
+	if err := validateImageProtocolParameters("openai_images", baseInput("4K")); err != nil {
+		t.Fatalf("openai_images rejected 4K mask edit: %v", err)
+	}
+	calls := 0
+	client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		calls++
+		return jsonResponse(request, `{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"aW1hZ2U="}}]}}]}`), nil
+	})}
+	p := &imageProtocolTransport{baseURL: "https://provider.example", apiKey: "test-key", model: "gemini-nano-banana-3", protocol: "gemini_native", client: client}
+	_, err := p.Submit(context.Background(), map[string]any{
+		"prompt":       "change selected area",
+		"aspectRatio":  "1:1",
+		"resolution":   "4K",
+		"maskAssetId":  "mask",
+		"sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(original)}},
+		"sourceMask":   map[string]string{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(mask)},
+	})
+	if err == nil || calls != 0 {
+		t.Fatalf("gemini 4K mask edit reached upstream: err=%v calls=%d", err, calls)
 	}
 }
 
@@ -231,30 +277,63 @@ func TestProductMaskFieldsRequirePairedSingleImageEdit(t *testing.T) {
 func TestExtendedCapabilitiesValidateModelAndProtocol(t *testing.T) {
 	base := defaultModelCapabilities()
 	transparentInput := map[string]any{"background": "transparent", "aspectRatio": "1:1", "resolution": "2K"}
-	upscaleInput := map[string]any{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K"}
+	opaqueInput := map[string]any{"background": "opaque", "aspectRatio": "1:1", "resolution": "2K"}
+	upscaleInput := map[string]any{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}}
+	qualityInput := map[string]any{"quality": "high", "aspectRatio": "1:1", "resolution": "2K"}
 
 	if err := validateModelParameters(base, transparentInput); err == nil {
 		t.Fatal("model without transparentBackground accepted transparent request")
 	}
+	if err := validateModelParameters(base, opaqueInput); err == nil {
+		t.Fatal("model without transparentBackground accepted opaque request")
+	}
 	if err := validateModelParameters(base, upscaleInput); err == nil {
 		t.Fatal("model without upscale accepted upscale request")
+	}
+	if err := validateModelParameters(base, qualityInput); err == nil {
+		t.Fatal("model without quality accepted quality request")
 	}
 
 	base.TransparentBackground = true
 	base.Upscale = true
+	base.Quality = "high"
 	if err := validateModelParameters(base, transparentInput); err != nil {
 		t.Fatalf("model with transparentBackground rejected transparent request: %v", err)
 	}
+	if err := validateModelParameters(base, opaqueInput); err != nil {
+		t.Fatalf("model with transparentBackground rejected opaque request: %v", err)
+	}
 	if err := validateModelParameters(base, upscaleInput); err != nil {
 		t.Fatalf("model with upscale rejected upscale request: %v", err)
+	}
+	if err := validateModelParameters(base, qualityInput); err != nil {
+		t.Fatalf("model with quality rejected quality request: %v", err)
+	}
+	for name, input := range map[string]map[string]any{
+		"multiple outputs": {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "count": float64(2)},
+		"multiple images":  {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1", "asset-2"}},
+		"no image":         {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K"},
+		"mask":             {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "maskAssetId": "mask"},
+		"background":       {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "background": "transparent"},
+		"quality":          {"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "quality": "high"},
+	} {
+		if err := validateModelParameters(base, input); err == nil {
+			t.Fatalf("upscale accepted %s", name)
+		}
 	}
 
 	if err := validateImageProtocolParameters("openai_chat", transparentInput); err == nil {
 		t.Fatal("openai_chat accepted transparent background")
 	}
+	if err := validateImageProtocolParameters("openai_chat", opaqueInput); err == nil {
+		t.Fatal("openai_chat accepted opaque background")
+	}
 	for _, protocol := range []string{"openai_images", "gemini_native"} {
 		if err := validateImageProtocolParameters(protocol, transparentInput); err != nil {
 			t.Fatalf("%s rejected transparent background: %v", protocol, err)
+		}
+		if err := validateImageProtocolParameters(protocol, opaqueInput); err != nil {
+			t.Fatalf("%s rejected opaque background: %v", protocol, err)
 		}
 	}
 	for _, protocol := range []string{"openai_chat", "openai_images"} {
@@ -264,5 +343,148 @@ func TestExtendedCapabilitiesValidateModelAndProtocol(t *testing.T) {
 	}
 	if err := validateImageProtocolParameters("gemini_native", upscaleInput); err != nil {
 		t.Fatalf("gemini_native rejected upscale: %v", err)
+	}
+	if err := validateImageProtocolParameters("openai_chat", qualityInput); err == nil {
+		t.Fatal("openai_chat accepted quality")
+	}
+	if err := validateImageProtocolParameters("gemini_native", qualityInput); err == nil {
+		t.Fatal("gemini_native accepted quality")
+	}
+	if err := validateImageProtocolParameters("openai_images", qualityInput); err != nil {
+		t.Fatalf("openai_images rejected quality: %v", err)
+	}
+}
+
+func TestUpscaleGenerationInputValidation(t *testing.T) {
+	base := func() map[string]any {
+		return map[string]any{"mode": "general", "prompt": "enlarge", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "imageTask": "upscale"}
+	}
+	if err := validateGenerationInput(base()); err != nil {
+		t.Fatalf("valid upscale input rejected: %v", err)
+	}
+	noPrompt := base()
+	delete(noPrompt, "prompt")
+	if err := validateGenerationInput(noPrompt); err != nil {
+		t.Fatalf("upscale without prompt rejected: %v", err)
+	}
+	productPending := map[string]any{"mode": "general", "prompt": "enlarge", "aspectRatio": "1:1", "resolution": "2K", "productId": "product", "productVersion": float64(1), "productPurpose": "main", "productInstructions": "enlarge", "imageTask": "upscale"}
+	if err := validateGenerationInput(productPending); err != nil {
+		t.Fatalf("product upscale before hydration rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(map[string]any){
+		"count":      func(in map[string]any) { in["count"] = float64(2) },
+		"two images": func(in map[string]any) { in["referenceAssetIds"] = []any{"asset-1", "asset-2"} },
+		"no image":   func(in map[string]any) { in["referenceAssetIds"] = []any{} },
+		"mask":       func(in map[string]any) { in["maskAssetId"] = "mask" },
+		"parent":     func(in map[string]any) { in["parentAssetId"] = "parent" },
+		"background": func(in map[string]any) { in["background"] = "transparent" },
+		"quality":    func(in map[string]any) { in["quality"] = "high" },
+		"commerce mode": func(in map[string]any) {
+			in["mode"] = "commerce"
+			in["taskType"] = "product-retouch"
+			in["productAssetIds"] = []any{"asset-1"}
+		},
+		"invalid task":    func(in map[string]any) { in["imageTask"] = "resize" },
+		"invalid bg":      func(in map[string]any) { in["background"] = "green" },
+		"invalid qual":    func(in map[string]any) { in["quality"] = "ultra" },
+		"non-string bg":   func(in map[string]any) { in["background"] = true },
+		"non-string qual": func(in map[string]any) { in["quality"] = float64(2) },
+	} {
+		input := base()
+		mutate(input)
+		if err := validateGenerationInput(input); err == nil {
+			t.Fatalf("invalid upscale input accepted: %s", name)
+		}
+	}
+	normalized := map[string]any{"mode": "general", "prompt": "photo", "background": "AUTO", "imageTask": "generate", "quality": "auto"}
+	if err := validateGenerationInput(normalized); err != nil {
+		t.Fatalf("neutral capability values rejected: %v", err)
+	}
+	for _, key := range []string{"background", "imageTask", "quality"} {
+		if _, exists := normalized[key]; exists {
+			t.Fatalf("neutral %s was not removed: %#v", key, normalized)
+		}
+	}
+	upper := map[string]any{"mode": "general", "prompt": "photo", "background": "Transparent", "quality": "HIGH"}
+	if err := validateGenerationInput(upper); err != nil {
+		t.Fatalf("mixed-case capability values rejected: %v", err)
+	}
+	if upper["background"] != "transparent" || upper["quality"] != "high" {
+		t.Fatalf("capability values not normalized: %#v", upper)
+	}
+}
+
+func TestUpscaleRejectsClothingAssetsAndCountsMatchHydration(t *testing.T) {
+	caps := defaultModelCapabilities()
+	caps.Upscale = true
+	invalidInputs := []map[string]any{
+		{"mode": "general", "prompt": "enlarge", "imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "modelAssetId": "model"},
+		{"mode": "general", "prompt": "enlarge", "imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "sceneAssetId": "scene"},
+		{"mode": "general", "prompt": "enlarge", "imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "modelAssetId": "model"},
+		{"mode": "general", "prompt": "photo", "modelAssetId": "model"},
+		{"mode": "general", "prompt": "photo", "sceneAssetId": "scene"},
+		{"mode": "commerce", "taskType": "product-main", "productAssetIds": []any{"asset-1"}, "modelAssetId": "model"},
+		{"mode": "commerce", "taskType": "product-main", "productAssetIds": []any{"asset-1"}, "sceneAssetId": "scene"},
+	}
+	for _, input := range invalidInputs {
+		if err := validateGenerationInput(input); err == nil {
+			t.Fatalf("accepted clothing asset field outside clothing-set: %#v", input)
+		}
+	}
+	for _, input := range []map[string]any{
+		{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "modelAssetId": "model"},
+		{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "sceneAssetId": "scene"},
+		{"imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}, "modelAssetId": "model"},
+	} {
+		if err := validateModelParameters(caps, input); err == nil {
+			t.Fatalf("model parameters accepted upscale clothing asset: %#v", input)
+		}
+		if err := validateImageProtocolParameters("gemini_native", input); err == nil {
+			t.Fatalf("protocol parameters accepted upscale clothing asset: %#v", input)
+		}
+	}
+	valid := map[string]any{"mode": "general", "prompt": "enlarge", "imageTask": "upscale", "aspectRatio": "1:1", "resolution": "2K", "referenceAssetIds": []any{"asset-1"}}
+	if err := validateGenerationInput(valid); err != nil {
+		t.Fatalf("valid upscale rejected: %v", err)
+	}
+	if err := validateModelParameters(caps, valid); err != nil {
+		t.Fatalf("valid upscale model parameters rejected: %v", err)
+	}
+	if err := validateImageProtocolParameters("gemini_native", valid); err != nil {
+		t.Fatalf("valid upscale protocol parameters rejected: %v", err)
+	}
+	if count := inputImageCount(map[string]any{"taskType": "clothing-set", "modelAssetId": "model", "sceneAssetId": "scene"}); count != 2 {
+		t.Fatalf("clothing-set input image count = %d, want 2", count)
+	}
+	if count := inputImageCount(map[string]any{"modelAssetId": "model", "sceneAssetId": "scene"}); count != 0 {
+		t.Fatalf("general input image count = %d, want 0", count)
+	}
+	if hasInputImages(map[string]any{"modelAssetId": "model"}) {
+		t.Fatal("general input counted clothing assets as hydrated images")
+	}
+	if !hasInputImages(map[string]any{"taskType": "clothing-set", "modelAssetId": "model"}) {
+		t.Fatal("clothing input did not count model asset")
+	}
+}
+
+func TestFrozenModelParametersSnapshot(t *testing.T) {
+	caps := modelCapabilities{Quality: "high"}
+	params := frozenModelParameters(caps, map[string]any{"aspectRatio": "3:4", "resolution": "2K", "background": "Transparent", "quality": "low"}, 2)
+	if params["aspectRatio"] != "3:4" || params["resolution"] != "2K" || params["count"] != 2 || params["background"] != "transparent" || params["quality"] != "low" {
+		t.Fatalf("unexpected frozen params %#v", params)
+	}
+	if _, exists := params["imageTask"]; exists {
+		t.Fatalf("generate task leaked imageTask: %#v", params)
+	}
+	defaulted := frozenModelParameters(caps, map[string]any{"aspectRatio": "1:1", "resolution": "2K"}, 1)
+	if defaulted["quality"] != "high" {
+		t.Fatalf("model quality default not frozen: %#v", defaulted)
+	}
+	upscale := frozenModelParameters(caps, map[string]any{"aspectRatio": "1:1", "resolution": "4K", "imageTask": "upscale"}, 1)
+	if upscale["imageTask"] != "upscale" {
+		t.Fatalf("upscale task not frozen: %#v", upscale)
+	}
+	if _, exists := upscale["quality"]; exists {
+		t.Fatalf("quality leaked into upscale snapshot: %#v", upscale)
 	}
 }

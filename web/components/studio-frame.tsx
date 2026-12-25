@@ -56,8 +56,8 @@ export function useStudioChrome(chrome: StudioChrome) {
 const pages: Partial<Record<string, Pick<PageChrome, 'section' | 'title'>>> = {
   assets: { section: 'assets', title: '我的资产' },
   canvas: { section: 'canvas', title: '智能画布' },
-  inspire: { section: 'inspire', title: '灵感库' },
-  inspiration: { section: 'inspire', title: '灵感库' },
+  inspire: { section: 'inspire', title: '灵感创作' },
+  inspiration: { section: 'inspire', title: '灵感创作' },
   products: { section: 'products', title: '商品档案' },
   account: { section: 'settings', title: '个人中心' },
 }

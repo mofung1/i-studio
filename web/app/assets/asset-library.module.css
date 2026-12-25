@@ -180,15 +180,15 @@
 
 @media (min-width: 1160px) {
   .records :global(.asset-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .records :global(.asset-grid.is-compact) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .records :global(.asset-grid.is-compact .asset-cover) {
-    aspect-ratio: 8 / 9;
+    aspect-ratio: 1;
   }
 
   .records:not(.taskRows) :global(.asset-cover > img) {
@@ -239,6 +239,16 @@
   .taskRows :global(.asset-card-actions) {
     margin: 0;
     padding: 0 4px;
+  }
+}
+
+@media (min-width: 1560px) {
+  .records :global(.asset-grid) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .records :global(.asset-grid.is-compact) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 

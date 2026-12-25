@@ -123,3 +123,99 @@ describe('generation input contracts', () => {
     ).toBe(false)
   })
 })
+
+describe('extended generation capability contract', () => {
+  const upscaleBase = {
+    mode: 'general' as const,
+    prompt: '放大图片',
+    aspectRatio: '2:3' as const,
+    resolution: '2K' as const,
+    count: 1,
+    referenceAssetIds: ['asset-1'],
+    imageTask: 'upscale' as const,
+    background: 'auto' as const,
+    quality: 'auto' as const,
+  }
+
+  it('accepts 2:3 and preserves explicit background, task and quality fields', () => {
+    const result = generalGenerationInputSchema.parse({
+      mode: 'general',
+      prompt: '商品摄影',
+      aspectRatio: '2:3',
+      background: 'transparent',
+      quality: 'high',
+      imageTask: 'generate',
+    })
+    expect(result).toMatchObject({
+      aspectRatio: '2:3',
+      background: 'transparent',
+      quality: 'high',
+      imageTask: 'generate',
+    })
+  })
+
+  it('requires one input image, one output and no mask/background/quality for upscale', () => {
+    expect(generalGenerationInputSchema.safeParse(upscaleBase).success).toBe(true)
+    expect(generalGenerationInputSchema.safeParse({ ...upscaleBase, prompt: '' }).success).toBe(
+      true,
+    )
+    expect(
+      generalGenerationInputSchema.safeParse({
+        ...upscaleBase,
+        referenceAssetIds: [],
+        productId: 'product-1',
+        productVersion: 1,
+        productPurpose: 'main',
+      }).success,
+    ).toBe(true)
+    expect(
+      generalGenerationInputSchema.safeParse({ ...upscaleBase, imageTask: 'generate', prompt: '' })
+        .success,
+    ).toBe(false)
+    for (const patch of [
+      { count: 2 },
+      { referenceAssetIds: ['a', 'b'] },
+      { referenceAssetIds: [] },
+      { maskAssetId: 'mask', parentAssetId: 'parent' },
+      { background: 'transparent' },
+      { quality: 'high' },
+      { background: 'green' },
+      { quality: 'ultra' },
+      { imageTask: 'resize' },
+    ]) {
+      expect(generalGenerationInputSchema.safeParse({ ...upscaleBase, ...patch }).success).toBe(
+        false,
+      )
+    }
+    expect(
+      generationInputSchema.safeParse({
+        mode: 'commerce',
+        taskType: 'product-retouch',
+        productAssetIds: ['asset-1'],
+        imageTask: 'upscale',
+        count: 1,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('rejects clothing-only asset fields outside clothing-set tasks', () => {
+    for (const input of [
+      { ...upscaleBase, modelAssetId: 'model' },
+      { ...upscaleBase, sceneAssetId: 'scene' },
+      { mode: 'general', prompt: 'photo', modelAssetId: 'model' },
+      { mode: 'general', prompt: 'photo', sceneAssetId: 'scene' },
+      {
+        mode: 'commerce',
+        taskType: 'product-main',
+        productAssetIds: ['asset-1'],
+        modelAssetId: 'model',
+      },
+    ]) {
+      expect(generalGenerationInputSchema.safeParse(input).success).toBe(false)
+      expect(generationInputSchema.safeParse(input).success).toBe(false)
+    }
+    expect(
+      generalGenerationInputSchema.safeParse({ ...upscaleBase, modelAssetId: undefined }).success,
+    ).toBe(true)
+  })
+})

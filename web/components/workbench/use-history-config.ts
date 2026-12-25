@@ -5,7 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 
 import { deleteGenerationTask } from '@/lib/api'
 import type { CreationImage } from '@/lib/creation-images'
-import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
+import type {
+  CommerceTaskType,
+  GenerationModel,
+  ImageBackground,
+  ImageQuality,
+  ImageTask,
+} from '@/lib/contracts'
 import type { PublicImageModel } from '@/lib/generation-models'
 import { loadStoredImage } from '@/lib/library'
 
@@ -58,6 +64,9 @@ interface UseHistoryConfigOptions {
   setModuleCounts: (counts: Record<string, number>) => void
   setRecreateStrength: (strength: 'style' | 'high') => void
   setEnhancements: (enhancements: string[]) => void
+  setBackground: (background: ImageBackground) => void
+  setImageTask: (imageTask: ImageTask) => void
+  setQuality: (quality: ImageQuality) => void
   setInspirationTemplate: (template: null) => void
   revealConfig: (mode: WorkbenchMode) => void
   setNotice: (notice: GenerationNotice | null) => void
@@ -107,6 +116,9 @@ export function useHistoryConfig({
   setModuleCounts,
   setRecreateStrength,
   setEnhancements,
+  setBackground,
+  setImageTask,
+  setQuality,
   setInspirationTemplate,
   revealConfig,
   setNotice,
@@ -186,6 +198,17 @@ export function useHistoryConfig({
       setModuleCounts(input.moduleCounts ?? {})
       setRecreateStrength(input.recreateStrength === 'high' ? 'high' : 'style')
       setEnhancements(input.enhancements ?? [])
+      setBackground(
+        input.background === 'transparent' || input.background === 'opaque'
+          ? input.background
+          : 'auto',
+      )
+      setImageTask(input.imageTask === 'upscale' ? 'upscale' : 'generate')
+      setQuality(
+        input.quality === 'low' || input.quality === 'medium' || input.quality === 'high'
+          ? input.quality
+          : 'auto',
+      )
       setCount(Math.min(generalMaxCount, Math.max(1, Number(input.count) || 1)))
       const selectedEndpoint =
         imageEndpoints.find((endpoint) => endpoint.id === input.endpointId) ??

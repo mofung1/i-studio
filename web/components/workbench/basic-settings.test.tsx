@@ -239,3 +239,64 @@ it('uses the same model constraints for clothing without silently replacing rest
   await act(async () => document.querySelector<HTMLElement>('[role="option"]')!.click())
   expect(onChange).toHaveBeenCalledWith({ aspectRatio: '16:9' })
 })
+
+it('shows extended capability controls only for models that support them', async () => {
+  const models = [
+    {
+      id: 'a',
+      name: '模型 A',
+      model: 'A',
+      capabilities: {
+        referenceImages: true,
+        transparentBackground: true,
+        upscale: true,
+        quality: 'high' as const,
+        aspectRatios: ['1:1', '2:3'],
+        resolutions: ['2K'],
+      },
+    },
+  ]
+  await act(async () => root.render(<Harness models={models} />))
+  await act(async () => container.querySelector<HTMLElement>('details summary')!.click())
+  expect(container.querySelector('[aria-label="生成任务"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="背景"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="画质档位"]')).not.toBeNull()
+
+  await act(async () => root.render(<Harness models={[]} />))
+  expect(container.querySelector('[aria-label="生成任务"]')).toBeNull()
+  expect(container.querySelector('[aria-label="背景"]')).toBeNull()
+  expect(container.querySelector('[aria-label="画质档位"]')).toBeNull()
+
+  await act(async () =>
+    root.render(
+      <Harness
+        models={[
+          {
+            id: 'a',
+            name: '模型 A',
+            model: 'A',
+            capabilities: { referenceImages: true, aspectRatios: ['2:3'], resolutions: ['2K'] },
+          },
+        ]}
+      />,
+    ),
+  )
+  const ratio = container.querySelector<HTMLButtonElement>('[aria-label="尺寸比例"]')!
+  expect(ratio.textContent).toContain('1:1')
+  await act(async () =>
+    ratio.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    ),
+  )
+  expect(
+    [...document.querySelectorAll('[role="option"]')].map((element) => element.textContent),
+  ).toEqual(['2:3 竖图'])
+})
+
+it('shows concise target language label without parenthetical note', async () => {
+  const models = [{ id: 'a', name: '模型 A', model: 'A' }]
+  await act(async () => root.render(<Harness models={models} mode="commerce" />))
+  const langTrigger = container.querySelector<HTMLButtonElement>('[aria-label="目标语言"]')!
+  expect(langTrigger.textContent).toBe('不新增文字')
+  expect(langTrigger.textContent).not.toContain('保留包装文字')
+})

@@ -161,6 +161,60 @@ it('submits precise model pricing and clears the default flag when taking it off
   expect(container.querySelector('.settings-saved')).toBeNull()
 })
 
+it('duplicates a model with a disabled primary endpoint as a saveable draft', async () => {
+  const model = {
+    id: 'model-1',
+    name: '测试模型',
+    version: 1,
+    channels: [
+      { endpointId: 'endpoint-1', upstreamModelId: 'upstream', enabled: true, isActive: true },
+      { endpointId: 'endpoint-2', upstreamModelId: 'backup', enabled: true, isActive: false },
+    ],
+    capabilities: { referenceImages: true, aspectRatios: ['1:1'], resolutions: ['1K'] },
+    priceMinor: 125,
+    enabled: true,
+    isDefault: true,
+  }
+  const submissions: unknown[] = []
+  request.mockImplementation(async (path, method, body) => {
+    if (path.startsWith('models?')) return firstPage('models', [model])
+    if (path === 'ai-endpoints')
+      return {
+        endpoints: [
+          { id: 'endpoint-1', name: '停用通道', purpose: 'image', enabled: false },
+          { id: 'endpoint-2', name: '备用通道', purpose: 'image', enabled: true },
+        ],
+      }
+    if (path === 'models' && method === 'POST') {
+      submissions.push(body)
+      return { id: 'model-copy' }
+    }
+    throw new Error(`unexpected request: ${method} ${path}`)
+  })
+  await act(async () => root.render(<AdminDashboard view="models" />))
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0)
+  })
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="复制 测试模型"]')!.click(),
+  )
+  const editor = container.querySelector<HTMLElement>('[aria-label="编辑前台模型"]')!
+  expect(editor.querySelector<HTMLInputElement>('input[required]')?.value).toBe('测试模型（副本）')
+  await submit(editor.querySelector('form')!)
+  expect(submissions).toHaveLength(1)
+  expect(submissions[0]).toMatchObject({
+    id: '',
+    version: 0,
+    enabled: false,
+    isDefault: false,
+    channels: [
+      { endpointId: 'endpoint-1', enabled: true, isActive: false },
+      { endpointId: 'endpoint-2', enabled: true, isActive: false },
+    ],
+  })
+  expect(container.querySelector('[aria-label="编辑前台模型"]')).toBeNull()
+})
+
 it('keeps search focused while loading and ignores an older search response', async () => {
   const pending: Array<{ resolve: (value: unknown) => void; reject: (reason: Error) => void }> = []
   request.mockImplementation(

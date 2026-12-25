@@ -87,6 +87,9 @@ export function AiServiceList({
                           {endpoint.capabilities.vision ? '支持识图' : '仅文本'}
                         </AdminStatusBadge>
                       )}
+                      {!isImage && endpoint.capabilities.agent && (
+                        <AdminStatusBadge tone="success">Agent 对话</AdminStatusBadge>
+                      )}
                       <AdminStatusBadge tone={endpoint.enabled ? 'success' : 'neutral'}>
                         {endpoint.enabled ? '已启用' : '已停用'}
                       </AdminStatusBadge>

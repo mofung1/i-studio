@@ -166,12 +166,77 @@
   background: var(--control-hover);
 }
 
+.canvas-header-right {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.canvas-run-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.canvas-run-all-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.canvas-run-all-btn.is-running {
+  background: var(--danger);
+}
+
+.canvas-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.canvas-tool-icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.canvas-tool.is-active {
+  background: var(--foreground);
+  color: var(--surface);
+}
+
+.canvas-tool.is-active:hover:not(:disabled) {
+  background: var(--foreground);
+  color: var(--surface);
+}
+
+.canvas-wheel-mode-btn {
+  height: 42px;
+  padding: 0 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-caption);
+}
+
 .canvas-save-state {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 24px;
-  margin-inline-start: auto;
   padding: 0 8px;
   border-radius: 999px;
   background: var(--surface-subtle);
@@ -207,16 +272,23 @@
 .canvas-context-menu {
   position: fixed;
   z-index: 60;
-  min-width: 196px;
-  padding: 6px;
+  width: 236px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-md);
   animation: canvas-context-in 100ms ease;
+}
+
+.canvas-context-menu-title {
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 @keyframes canvas-context-in {
@@ -248,18 +320,40 @@
 
 .canvas-context-menu-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   width: 100%;
-  height: 34px;
-  padding: 0 10px;
+  padding: 7px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: var(--foreground-2);
   font-size: var(--text-small);
   text-align: left;
   cursor: pointer;
+}
+
+.canvas-context-menu-item > svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.canvas-context-menu-item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.canvas-context-menu-item-copy span {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.canvas-context-menu-item-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .canvas-context-menu-item:hover,
@@ -282,14 +376,41 @@
   min-height: 0;
   overflow: hidden;
   touch-action: none;
-  cursor: grab;
+  cursor: default;
   background-image: radial-gradient(var(--line-hover) 0.8px, transparent 1px);
   background-size: 20px 20px;
   background-position: 0 0;
 }
 
-.canvas-surface:active {
+.canvas-editor.is-hand-mode .canvas-surface {
+  cursor: grab;
+}
+
+.canvas-editor.is-hand-mode .canvas-surface:active {
   cursor: grabbing;
+}
+
+.canvas-surface.is-file-drop {
+  outline: 2px dashed var(--primary);
+  outline-offset: -8px;
+}
+
+.canvas-drop-overlay {
+  position: absolute;
+  inset: 16px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--foreground);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .canvas-world {
@@ -466,21 +587,97 @@
   min-width: 0;
 }
 
-.canvas-node-form:has(> .canvas-node-parameters) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+.canvas-node-form.is-drag-over {
+  border-radius: 10px;
+  outline: 2px dashed var(--primary);
+  outline-offset: 2px;
 }
 
-.canvas-node-form
-  > :is(
-    .canvas-node-results,
-    .canvas-node-parameters[open],
-    .canvas-node-error,
-    .canvas-node-status,
-    .canvas-node-placeholder
-  ) {
-  grid-column: 1 / -1;
+.canvas-node-stale-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: light-dark(#fff3e0, #3a2914);
+  color: light-dark(#b45309, #fbbf24);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.canvas-node-ref-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.canvas-node-at-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.canvas-node-at-chip {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--foreground-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.canvas-node-at-chip:hover {
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+
+.canvas-node-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.canvas-node-preset-chip {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.canvas-node-preset-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--foreground);
+}
+
+.canvas-node-param-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.canvas-node-param-grid > :first-child {
+  grid-column: 1 / span 2;
+}
+
+.canvas-node-ratio-trigger,
+.canvas-node-res-trigger,
+.canvas-node-style-trigger {
+  --select-control-height: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--text-caption);
+  min-width: 0;
+  width: 100%;
 }
 
 .canvas-node-parameters {
@@ -488,26 +685,195 @@
 }
 
 .canvas-node-parameters > summary {
-  padding: 5px;
+  padding: 4px 6px;
   width: fit-content;
   border-radius: 6px;
-  color: var(--foreground-2);
-  font-size: var(--text-caption);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .canvas-node-parameters > summary:hover {
+  color: var(--foreground);
   background: var(--control-hover);
 }
 
 .canvas-node-parameters > .canvas-node-form {
-  padding-top: 4px;
+  padding-top: 6px;
+}
+
+.canvas-node-chain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground-2);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.canvas-node-chain-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--foreground);
+  background: var(--control-hover);
+}
+
+.canvas-node-chain-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .canvas-node-run {
-  grid-column: 2;
-  justify-self: end;
+  flex: 1 1 auto;
+}
+
+/* 参考图独立节点 */
+.canvas-ref-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 118px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--foreground-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.canvas-ref-empty:hover:not(:disabled) {
+  border-color: var(--foreground);
+  background: var(--control-hover);
+}
+
+.canvas-ref-empty small {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.canvas-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.canvas-ref-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.canvas-ref-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-subtle);
+}
+
+.canvas-ref-preview-btn,
+.canvas-node-result-preview-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.canvas-ref-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.canvas-ref-grid.is-single .canvas-ref-image {
+  max-height: 220px;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+
+.canvas-ref-pin,
+.canvas-ref-remove {
+  position: absolute;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(17, 19, 24, 0.62);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.canvas-ref-pin {
+  left: 5px;
+}
+
+.canvas-ref-remove {
+  right: 5px;
+}
+
+.canvas-ref-pin.is-active {
+  opacity: 1;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.canvas-ref-card:hover .canvas-ref-pin,
+.canvas-ref-card:hover .canvas-ref-remove {
+  opacity: 1;
+}
+
+.canvas-ref-toolbar {
+  display: flex;
+  gap: 6px;
+}
+
+.canvas-node-mini-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--foreground-2);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.canvas-node-mini-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--foreground);
+  background: var(--control-hover);
+}
+
+.canvas-node-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .canvas-node-prompt {
@@ -637,6 +1003,33 @@
   user-select: text;
 }
 
+.canvas-node-text-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.canvas-node-copy-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.canvas-node-copy-text:hover {
+  color: var(--foreground);
+  border-color: var(--line-strong);
+}
+
 .canvas-node-text-result p {
   margin: 0;
   color: var(--foreground);
@@ -647,8 +1040,6 @@
 }
 
 .canvas-node-text-result small {
-  display: block;
-  margin-top: 6px;
   color: var(--muted);
   font-size: var(--text-caption);
 }
@@ -726,18 +1117,20 @@
 
 .canvas-node-result-actions button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   gap: 5px;
   min-width: 28px;
   min-height: 28px;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 7px;
   color: var(--foreground);
   background: var(--surface);
   cursor: pointer;
   font-size: var(--text-caption);
+  white-space: nowrap;
 }
 
 .canvas-node-result-actions button:hover:not(:disabled) {
@@ -790,7 +1183,7 @@
 
 .canvas-node-strength-trigger {
   flex: 0 0 auto;
-  width: 76px;
+  width: 92px;
 }
 
 /* 输入参考图：顶部小方块缩略图行 + 虚线上传块，与工作台素材选择一致。 */
@@ -933,7 +1326,7 @@
   cursor: pointer;
 }
 
-/* 连线中点标注数据流类型（文/图） */
+/* 连线中点标注数据流类型（文/图/图1） */
 .canvas-edge-label {
   pointer-events: none;
 }
@@ -948,6 +1341,31 @@
   fill: var(--foreground-2);
   font-size: 11px;
   font-weight: 600;
+}
+
+.canvas-edge-disconnect {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.canvas-edge-disconnect circle {
+  fill: var(--surface);
+  stroke: var(--danger);
+  stroke-width: 1.5;
+}
+
+.canvas-edge-disconnect path {
+  stroke: var(--danger);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.canvas-edge-disconnect:hover circle {
+  fill: var(--danger);
+}
+
+.canvas-edge-disconnect:hover path {
+  stroke: #fff;
 }
 
 /* 框选选框 */
@@ -1005,7 +1423,7 @@
   pointer-events: none;
 }
 
-/* 节点端口：输出（下方，可拖拽连线）/ 输入（上方，连线落点） */
+/* 节点端口：左入右出（横向流水线） */
 .canvas-port {
   position: absolute;
   z-index: 5;
@@ -1014,6 +1432,9 @@
   border-radius: 50%;
   background: var(--surface);
   border: 2px solid var(--foreground-2);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .canvas-port.is-output {
@@ -1022,15 +1443,21 @@
   cursor: crosshair;
 }
 
+.canvas-port.is-output:hover {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 4px var(--focus-soft);
+}
+
 .canvas-port.is-input {
   border-color: var(--muted);
   pointer-events: none;
 }
 
 .canvas-port.is-highlight {
+  transform: scale(1.25);
   border-color: var(--foreground);
   background: var(--foreground);
-  box-shadow: 0 0 0 4px var(--focus-soft);
+  box-shadow: 0 0 0 5px var(--focus-soft);
 }
 
 .canvas-error {
@@ -1038,9 +1465,12 @@
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);
-  z-index: 10;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  padding: 9px 12px;
+  padding: 8px 12px;
   color: var(--danger);
   background: var(--danger-soft);
   border: 1px solid var(--danger-line);
@@ -1048,34 +1478,111 @@
   font-size: var(--text-caption);
 }
 
-/* 空画布引导 */
-.canvas-empty {
+.canvas-error-close {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 空画布工作流模板冷启动 */
+.canvas-onboarding {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 1;
-  max-width: 320px;
-  padding: 20px 24px;
-  text-align: center;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px dashed var(--line-strong);
-  border-radius: 14px;
-  pointer-events: none;
+  z-index: 4;
+  width: min(680px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-md);
 }
 
-.canvas-empty-title {
+.canvas-onboarding-head {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.canvas-onboarding-head h2 {
   margin: 0 0 6px;
-  color: var(--foreground-2);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.canvas-onboarding-head p {
+  margin: 0;
+  color: var(--muted);
   font-size: var(--text-small);
+}
+
+.canvas-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.canvas-template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.canvas-template-card:hover {
+  border-color: var(--foreground);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.canvas-template-flow {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--foreground-2);
+  font-size: 11px;
   font-weight: 600;
 }
 
-.canvas-empty p {
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: 1.6;
+.canvas-template-card strong {
+  color: var(--foreground);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.canvas-template-card small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.canvas-onboarding-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+  .canvas-template-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* 画布列表 */

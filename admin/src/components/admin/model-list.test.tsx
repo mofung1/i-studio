@@ -73,3 +73,38 @@ it('directs an empty catalog to channel configuration only when a channel is mis
   expect(host.querySelector('.admin-data-empty')?.textContent).toContain('还没有前台模型')
   expect(host.querySelector('a')).toBeNull()
 })
+
+it('shows primary upstream model id, capability badges, and triggers duplicate', async () => {
+  const onDuplicate = vi.fn()
+  const richModel: AdminModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities,
+      maskEditing: true,
+      transparentBackground: true,
+      upscale: true,
+      quality: 'high',
+    },
+  }
+  await act(async () =>
+    root.render(
+      <AdminModelList
+        models={[richModel]}
+        endpoints={[endpoint]}
+        unit="积分"
+        onEdit={() => {}}
+        onDuplicate={onDuplicate}
+      />,
+    ),
+  )
+  const text = host.querySelector('tbody')?.textContent ?? ''
+  expect(text).toContain('演示渠道 · image-model')
+  expect(text).toContain('参考图')
+  expect(text).toContain('局部修改')
+  expect(text).toContain('透明底')
+  expect(text).toContain('高清放大')
+  expect(text).toContain('高画质')
+  const copyBtn = host.querySelector<HTMLButtonElement>('button[aria-label="复制 公开模型"]')!
+  await act(async () => copyBtn.click())
+  expect(onDuplicate).toHaveBeenCalledWith(richModel)
+})

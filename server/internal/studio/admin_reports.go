@@ -23,7 +23,7 @@ WITH report_day AS (
   SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,
          sum(-available_delta - held_delta) AS charged
   FROM credit_ledger CROSS JOIN report_day
-  WHERE kind = 'settlement'
+  WHERE kind IN ('settlement', 'prompt_enhance', 'prompt_enhance_refund')
     AND created_at >= ((today - 6)::timestamp AT TIME ZONE 'Asia/Shanghai')
     AND created_at < ((today + 1)::timestamp AT TIME ZONE 'Asia/Shanghai')
   GROUP BY 1

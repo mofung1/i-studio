@@ -30,10 +30,13 @@ func (s *Service) capabilities(w http.ResponseWriter, r *http.Request) {
 		s.error(w, 503, "SETTINGS_UNAVAILABLE", "网站配置暂时不可用")
 		return
 	}
-	payload := map[string]any{"aiEnabled": len(images) > 0, "imageEndpoints": images, "creditName": config.CreditName, "creditScale": creditScale, "promptEnhanceEnabled": s.ai != nil && s.ai.hasAny("prompt")}
+	payload := map[string]any{"aiEnabled": len(images) > 0, "imageEndpoints": images, "creditName": config.CreditName, "creditScale": creditScale, "promptEnhanceEnabled": s.ai != nil && s.ai.hasAny("prompt"), "promptEnhanceCostMinor": config.PromptEnhanceCostMinor, "agentEnabled": s.ai != nil && s.ai.hasAny("prompt")}
 	if s.ai != nil {
 		if endpoint, err := s.ai.resolve("prompt", "", ""); err == nil {
 			payload["promptVision"] = endpoint.Capabilities["vision"]
+		}
+		if agentEndpoint, err := s.ai.resolveAgentEndpoint(); err == nil {
+			payload["agentVision"] = agentEndpoint.Capabilities["vision"]
 		}
 	}
 	s.json(w, 200, payload)

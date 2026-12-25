@@ -9,14 +9,14 @@ import layout from '@/components/assets/library-layout.module.css'
 export async function generateMetadata() {
   const { name } = await getSiteBranding()
   return {
-    title: `灵感广场 | ${name}`,
+    title: `灵感创作 | ${name}`,
     description: '公开浏览创作灵感，搜索与复制提示词，带入 AI 图片创作工作台。',
   }
 }
 
 export default function InspirePage() {
   return (
-    <StudioShell section="inspire" title="灵感库" actions={false}>
+    <StudioShell section="inspire" title="灵感创作" actions={false}>
       <InspirationGallery
         pageActions={
           <div className={layout.controls}>

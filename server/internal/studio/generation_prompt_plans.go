@@ -42,6 +42,9 @@ func productMainPromptForInput(input map[string]any) string {
 			plan.add("module.product-main.white", configuredModuleHint(input, "product-main", "white"), 2, false)
 		}
 	}
+	if shotDirective := commerceShotDirective(input); shotDirective != "" {
+		plan.add("shot.plan", shotDirective, 1, false)
+	}
 	if scene := strings.TrimSpace(stringValue(input["sceneDescription"], "")); scene != "" {
 		plan.add("scene", "场景与背景："+scene, 1, false)
 	}
@@ -54,6 +57,9 @@ func productMainPromptForInput(input map[string]any) string {
 	}
 	if key, text := commerceTextPolicy(input); text != "" {
 		plan.add(key, text, 0, true)
+	}
+	if styleLock := formatCommerceStyleLock(input, stringValue(input["generationModule"], "")); styleLock != "" {
+		plan.add("style.lock", styleLock, 1, false)
 	}
 	plan.add("image.commerce.consistency", generationText(input, "image.commerce.consistency"), 3, false)
 	return plan.render()

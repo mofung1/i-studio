@@ -4,10 +4,9 @@ import Link from 'next/link'
 import { ArrowUpRight, Check, Copy, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { SavePersonalPrompt } from '@/components/save-personal-prompt'
 import { useDialogFocus } from '@/components/use-dialog-focus'
 import { copyText } from '@/lib/clipboard'
-import { type PlanetArtwork, promptSeed } from './home-cinema-hero-data'
+import { type PlanetArtwork } from './home-cinema-hero-data'
 import styles from './home-cinema-hero.module.css'
 
 export function HomeCinemaZoomModal({
@@ -98,9 +97,8 @@ export function HomeCinemaZoomModal({
               )}
               {copiedId === card.id ? '已复制提示词' : '复制提示词'}
             </button>
-            <SavePersonalPrompt seed={promptSeed(card)} />
             <Link href={card.href} className="studio-primary">
-              带入工作台去生图
+              去生图
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </div>

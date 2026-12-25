@@ -3,6 +3,9 @@ import { reverseStorageKey } from './prompt-reverse'
 import { libraryRequest } from './library'
 import {
   aspectRatioSchema,
+  imageBackgroundSchema,
+  imageQualitySchema,
+  imageTaskSchema,
   resolutionSchema,
   platformSchema,
   outputLanguageSchema,
@@ -19,6 +22,9 @@ const presetSchema = z.object({
   aspectRatio: aspectRatioSchema,
   resolution: resolutionSchema,
   count: z.number().int().min(1).max(16),
+  background: imageBackgroundSchema.optional(),
+  imageTask: imageTaskSchema.optional(),
+  quality: imageQualitySchema.optional(),
   style: z
     .enum(['unspecified', 'studio', 'minimal', 'fresh', 'technology', 'guochao', 'handdrawn'])
     .optional(),

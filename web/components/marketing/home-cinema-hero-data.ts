@@ -12,7 +12,6 @@ export const heroDockLinks = [
   { label: '产品精修', href: studioToolUrl('commerce', 'product-retouch') },
   { label: '服装组图', href: studioToolUrl('commerce', 'clothing-set') },
   { label: '作品画廊', href: '/inspiration' },
-  { label: '图片反推', href: '/tools/image-to-prompt' },
 ] as const
 
 export interface PlanetArtwork {
@@ -49,6 +48,16 @@ export interface SphereNode {
  * Fallback curated artworks used only if /v1/inspiration/prompts fails or returns empty.
  */
 export const fallbackArtworks: readonly PlanetArtwork[] = [
+  {
+    id: 'fallback-coastal-creator',
+    title: '地中海阳光灵感',
+    category: 'AI 生图',
+    source: '首页精选',
+    imageUrl: '/images/marketing/hero/coastal-creator-2x.webp',
+    prompt:
+      '午后阳光下的地中海沿海小镇，错落有致的粉彩房屋与鲜花街道，一只黄色小机器人骑着薄荷绿踏板车穿过海边小路，手作微缩 3D 质感，温暖明亮，不出现文字。',
+    href: '/studio?mode=general',
+  },
   {
     id: 'fallback-amber-perfume',
     title: '琥珀折射香水',
@@ -130,14 +139,135 @@ export const fallbackArtworks: readonly PlanetArtwork[] = [
     prompt: '深钴蓝厚底方瓶香水置于暖橙几何台座，镜面球形金属盖映出蓝天建筑倒影，玻璃折射清澈通透的高饱和视觉大片。',
     href: studioToolUrl('commerce', 'product-retouch'),
   },
+  {
+    id: 'fallback-flower-still-life',
+    title: '奶油花束静物',
+    category: 'AI 生图',
+    source: '首页精选',
+    imageUrl: '/images/marketing/sunny/gallery/flower-still-life.webp',
+    prompt: '晨光穿过亚麻纱窗洒在手工陶瓷花瓶与奶油色洋桔梗花束上，柔和胶片颗粒与法式静物光影质感。',
+    href: '/studio?mode=general',
+  },
+  {
+    id: 'fallback-little-art-shop',
+    title: '街头小画廊',
+    category: '插画艺术',
+    source: '首页精选',
+    imageUrl: '/images/marketing/sunny/gallery/little-art-shop.webp',
+    prompt: '南欧阳光街角的微型艺术画廊店铺，木质橱窗陈列着彩色画作与绿植盆栽，温暖手作微缩插画风。',
+    href: '/studio?mode=general',
+  },
+  {
+    id: 'fallback-coastal-detail',
+    title: '海岸微缩建筑',
+    category: '空间美学',
+    source: '首页精选',
+    imageUrl: '/images/marketing/gallery/coastal-detail-2x.webp',
+    prompt: '蔚蓝地中海沿岸粉彩阶梯小屋与九重葛花墙，午后明亮光线与细腻微缩建筑材质。',
+    href: '/studio?mode=general',
+  },
+  {
+    id: 'fallback-sunny-perfume',
+    title: '日光琥珀香氛',
+    category: '商品主图',
+    source: '首页精选',
+    imageUrl: '/images/marketing/sunny/commerce/perfume.webp',
+    prompt: '极简透明玻璃香水瓶置于温润浅米石材台面，细腻折射焦散光影与柔和阴影轮廓。',
+    href: studioToolUrl('commerce', 'product-main'),
+  },
 ] as const
 
 export const CARD_COUNT = 26
-export const INITIAL_EAGER_CARDS = 8
+export const CONCAVE_CARD_COUNT = 42
+export const INITIAL_EAGER_CARDS = 12
 export const API_PAGE_SIZE = 48
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const ASPECT_CYCLE = ['3 / 4', '4 / 5', '1 / 1', '5 / 4'] as const
-const SIZE_CYCLE = [1.14, 0.86, 1.0, 0.92, 1.18, 0.82, 1.06] as const
+const SIZE_CYCLE = [1.08, 0.92, 1.0, 0.95, 1.12, 0.88, 1.04] as const
+
+export const concaveNodes: readonly SphereNode[] = Array.from(
+  { length: CONCAVE_CARD_COUNT },
+  (_, i) => {
+    const uy = 1 - ((i + 0.5) / CONCAVE_CARD_COUNT) * 2
+    const radiusAtY = Math.sqrt(Math.max(0, 1 - uy * uy))
+    const phi = i * GOLDEN_ANGLE
+    return {
+      id: `concave-node-${i}`,
+      ux: Math.cos(phi) * radiusAtY,
+      uy,
+      uz: Math.sin(phi) * radiusAtY,
+      sizeScale: SIZE_CYCLE[i % SIZE_CYCLE.length]!,
+      aspect: ASPECT_CYCLE[i % ASPECT_CYCLE.length]!,
+      phase: i * 0.68,
+      hideOnMobile: i % 3 === 2,
+    }
+  },
+)
+
+const HERO_NOISE_PATTERNS = [
+  '图表',
+  '信息图',
+  '表格',
+  '导图',
+  '流程图',
+  '贴纸',
+  '表情',
+  'minecraft',
+  '皮肤',
+  '九宫格',
+  '四宫格',
+  '证件照',
+  '试卷',
+  '手写',
+  '草稿',
+  '排版',
+  '截图',
+  '直播',
+  '抖音',
+  '界面',
+  '交互',
+  '图标',
+  '网页',
+  '日历',
+  '列表',
+  '聊天',
+  'ui',
+  '线稿',
+  '简笔画',
+  '白底',
+  '杂谈',
+  '配信',
+  '攻略',
+  '副业',
+  '副業',
+  '教程',
+  '月30万',
+  '宣传',
+  '文字',
+  '字样',
+  '海报',
+  '漫画',
+  '头像',
+  'こんにちは',
+]
+
+/**
+ * Keep noisy multi-grid sticker sheets, UI screenshots, and dense text charts out of the
+ * primary 3D vault when rich visual photography, illustration, architecture, or commerce works are available.
+ */
+export function filterHeroArtworks(items: readonly PlanetArtwork[]): PlanetArtwork[] {
+  const clean: PlanetArtwork[] = []
+  const fallbackPool: PlanetArtwork[] = []
+  for (const item of items) {
+    const text = `${item.category} ${item.title} ${item.prompt}`.toLowerCase()
+    if (HERO_NOISE_PATTERNS.some((kw) => text.includes(kw))) {
+      fallbackPool.push(item)
+    } else {
+      clean.push(item)
+    }
+  }
+  return clean.length >= 12 ? clean : [...clean, ...fallbackPool]
+}
 
 // Fibonacci sphere nodes: evenly distributed around a 3D globe from pole to pole
 export const sphereNodes: readonly SphereNode[] = Array.from({ length: CARD_COUNT }, (_, i) => {
@@ -155,49 +285,6 @@ export const sphereNodes: readonly SphereNode[] = Array.from({ length: CARD_COUN
     hideOnMobile: i % 3 === 2,
   }
 })
-
-// Single continuous italic calligraphic path spelling "iStudio" on viewBox 0 0 640 180
-export const ISTUDIO_CALLIGRAPHY_PATH = [
-  // i
-  'M 38 106 C 48 96 58 84 64 78 C 58 96 50 118 52 124 C 54 130 68 126 84 114',
-  // S (capital italic S)
-  'C 114 90 156 62 164 46 C 170 34 140 30 120 40 C 102 50 100 66 116 76 C 134 86 158 94 154 112 C 150 130 120 136 98 126 C 88 121 92 110 106 112 C 128 115 162 118 184 106',
-  // t
-  'C 198 96 212 62 222 40 C 214 68 202 106 202 122 C 202 132 220 128 240 112',
-  // u
-  'C 250 104 258 90 264 80 C 258 98 252 118 256 125 C 260 132 280 124 298 102 C 304 94 308 86 312 80 C 306 98 300 118 304 125 C 308 132 324 126 340 112',
-  // d
-  'C 350 102 366 82 384 82 C 394 82 396 90 392 98 C 384 114 366 130 354 126 C 344 122 346 102 362 90 C 378 78 398 86 404 94 C 412 76 422 50 428 36 C 420 64 406 108 406 123 C 406 132 422 128 438 112',
-  // i
-  'C 448 102 456 90 462 80 C 456 98 448 118 450 124 C 452 130 468 128 486 114',
-  // o + graceful finishing sweep
-  'C 502 102 522 80 546 80 C 568 80 576 96 566 114 C 556 130 532 134 516 124 C 502 114 508 94 526 84 C 546 74 574 82 598 76',
-].join(' ')
-
-const INTRO_SEEN_STORAGE_KEY = 'istudio:home-intro-date'
-
-function getLocalDateKey(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-export function shouldSkipIntroToday(): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('intro') === '1') return false
-    const today = getLocalDateKey()
-    const seen = window.localStorage.getItem(INTRO_SEEN_STORAGE_KEY)
-    if (seen === today) return true
-    window.localStorage.setItem(INTRO_SEEN_STORAGE_KEY, today)
-    return false
-  } catch {
-    return false
-  }
-}
 
 function resolveImageUrl(imageUrl: string): string {
   return imageUrl.startsWith('/') ? `${apiBaseUrl}${imageUrl}` : imageUrl

@@ -27,6 +27,9 @@ interface GenerateBarProps {
   disabledReason?: string
   needsProductImage?: boolean
   productImageLabel?: string
+  hideCost?: boolean
+  hideMeta?: boolean
+  iconOnlySubmit?: boolean
 }
 
 /** 固定在创作区底部的生成区，不随参数滚动消失。 */
@@ -48,6 +51,9 @@ export function GenerateBar({
   disabledReason,
   needsProductImage,
   productImageLabel = '商品原图',
+  hideCost = false,
+  hideMeta = false,
+  iconOnlySubmit = false,
 }: GenerateBarProps) {
   const noticeId = useId()
   const visibleNotice: GenerationNotice | null = disabledReason
@@ -55,10 +61,12 @@ export function GenerateBar({
     : notice
   const cost = useGenerationCost(modelId, expectedCount)
   const missingImageHint = needsProductImage ? `请先选择${productImageLabel}` : undefined
-  const submitLabel = onConfirmCost
-    ? (missingImageHint ??
-      (cost.quote ? `确认生成 ${cost.quote.quantity} 张` : '确认积分并生成套图'))
-    : (buttonLabel ?? `生成${title}`)
+  const submitLabel =
+    buttonLabel ??
+    (onConfirmCost
+      ? (missingImageHint ??
+        (cost.quote ? `确认生成 ${cost.quote.quantity} 张` : '确认积分并生成套图'))
+      : `生成${title}`)
   const label = isSubmitting
     ? (busyLabel ?? '正在提交…')
     : isGenerating
@@ -73,25 +81,27 @@ export function GenerateBar({
     ? '当前任务生成中，完成后可以继续提交新任务'
     : aiEnabled === null
       ? '正在检查 AI 服务可用性，请稍候'
-      : disabledReason || missingImageHint
+      : disabledReason || missingImageHint || (onConfirmCost ? undefined : '快捷键 Cmd/Ctrl + Enter')
 
   return (
     <footer className="configuration-footer generate-bar">
-      <div className="generate-meta">
-        <span>
-          {expectedCount > 0 ? (
-            <>
-              预计产出 <strong>{expectedCount}</strong> 张
-            </>
-          ) : (
-            '请先选择图片模块'
-          )}
-        </span>
-        <span className="dot" aria-hidden="true" />
-        <span>
-          {aspectRatio} · {resolution}
-        </span>
-      </div>
+      {!hideMeta && (
+        <div className="generate-meta">
+          <span>
+            {expectedCount > 0 ? (
+              <>
+                预计产出 <strong>{expectedCount}</strong> 张
+              </>
+            ) : (
+              '请先选择图片模块'
+            )}
+          </span>
+          <span className="dot" aria-hidden="true" />
+          <span>
+            {aspectRatio} · {resolution}
+          </span>
+        </div>
+      )}
       <GenerationFooter
         cost={cost}
         label={label}
@@ -100,6 +110,8 @@ export function GenerateBar({
         title={hint}
         describedBy={visibleNotice ? noticeId : undefined}
         creditHelp={creditHelp}
+        hideCost={hideCost}
+        iconOnlySubmit={iconOnlySubmit}
         onSubmit={() => {
           if (!onConfirmCost) onSubmit()
           else if (cost.quote) onConfirmCost(cost.quote)

@@ -85,7 +85,6 @@ interface ResultWorkspaceProps {
   onRegenerate: () => void
   onRedoImage?: SubmitImageRedo
   isRecipe?: boolean
-  onConfigure?: () => void
   starter?: ReactNode
 }
 
@@ -154,7 +153,6 @@ export const ResultWorkspace = memo(function ResultWorkspace({
   onRegenerate,
   onRedoImage,
   isRecipe,
-  onConfigure,
   starter,
 }: ResultWorkspaceProps) {
   const currentTask = taskMeta[task]
@@ -804,11 +802,6 @@ export const ResultWorkspace = memo(function ResultWorkspace({
                   alt="暂无生成结果，黑白抽象画幅空态插画"
                   draggable={false}
                 />
-              )}
-              {onConfigure && !failedRedo && (
-                <button type="button" className="studio-secondary" onClick={onConfigure}>
-                  上传服装，开始规划
-                </button>
               )}
             </div>
           )}

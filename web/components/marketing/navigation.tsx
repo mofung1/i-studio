@@ -83,16 +83,13 @@ export function MarketingNavigation() {
       <Link href="/studio?mode=commerce&task=product-main" onClick={() => setOpen(false)}>
         电商工具
       </Link>
-      <Link href="/tools/image-to-prompt" onClick={() => setOpen(false)}>
-        图片反推
-      </Link>
     </>
   )
 
   const toolLinks = (
     <>
-      <Link href="/tools/ai-image-generator" onClick={() => setOpen(false)}>
-        AI 工具
+      <Link href="/studio?mode=general" onClick={() => setOpen(false)}>
+        AI 生图
       </Link>
       <Link href="/tools/ai-product-photo" onClick={() => setOpen(false)}>
         电商工具
@@ -197,7 +194,7 @@ export function MarketingNavigation() {
             >
               {toolLinks}
               <Link className="marketing-nav-mobile" href="/inspiration">
-                灵感库
+                灵感创作
               </Link>
               {!account.authenticated && !onLoginPage && (
                 <Link className="marketing-nav-mobile" href={loginUrl}>
@@ -210,7 +207,7 @@ export function MarketingNavigation() {
             </div>
           </div>
           <Link className="marketing-header-link marketing-header-inspiration" href="/inspiration">
-            <BookOpen size={16} aria-hidden="true" /> 灵感库
+            <BookOpen size={16} aria-hidden="true" /> 灵感创作
           </Link>
           <ThemeToggle />
           {!account.authenticated &&

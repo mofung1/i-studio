@@ -121,6 +121,18 @@ func (s Handlers) registerPromptRoutes(api *gin.RouterGroup) {
 	registerMethods(personal, "/prompts/:id", s.PersonalPromptByID, "GET", "PUT", "PATCH", "DELETE")
 	personal.GET("/prompts/:id/versions", gin.WrapF(s.PersonalPromptByID))
 	personal.POST("/prompts/:id/restore", gin.WrapF(s.PersonalPromptByID))
+
+	chat := api.Group("/chat")
+	registerMethods(chat, "/sessions", s.ChatSessions, "GET", "POST")
+	session := func(c *gin.Context) {
+		s.ChatSessionByID(c.Writer, c.Request, c.Param("id"), "")
+	}
+	chat.GET("/sessions/:id", session)
+	chat.PATCH("/sessions/:id", session)
+	chat.DELETE("/sessions/:id", session)
+	chat.POST("/sessions/:id/messages", func(c *gin.Context) {
+		s.ChatSessionByID(c.Writer, c.Request, c.Param("id"), "messages")
+	})
 }
 
 func (s Handlers) registerSettingsRoutes(api *gin.RouterGroup) {

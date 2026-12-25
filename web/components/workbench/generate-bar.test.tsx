@@ -79,3 +79,56 @@ it('keeps the empty product selection disabled without masking submission errors
     vi.unstubAllGlobals()
   }
 })
+
+it('omits the shortcut attribute on the generate button and accepts hideCost', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () =>
+      root.render(
+        <GenerateBar
+          title="图片"
+          expectedCount={1}
+          aspectRatio="1:1"
+          resolution="2K"
+          notice={null}
+          isSubmitting={false}
+          isGenerating={false}
+          aiEnabled={true}
+          hideCost={true}
+          hideMeta={true}
+          onSubmit={vi.fn()}
+        />,
+      ),
+    )
+    const button = container.querySelector<HTMLButtonElement>('.generate-button')!
+    expect(button.hasAttribute('data-shortcut')).toBe(false)
+    expect(container.querySelector('.generate-meta')).toBeNull()
+
+    await act(async () =>
+      root.render(
+        <GenerateBar
+          title="商品主图"
+          buttonLabel="立即生成"
+          expectedCount={3}
+          aspectRatio="1:1"
+          resolution="2K"
+          notice={null}
+          isSubmitting={false}
+          isGenerating={false}
+          aiEnabled={true}
+          hideCost={true}
+          onConfirmCost={vi.fn()}
+          onSubmit={vi.fn()}
+        />,
+      ),
+    )
+    expect(container.querySelector<HTMLButtonElement>('.generate-button')?.textContent).toContain(
+      '立即生成',
+    )
+  } finally {
+    await act(async () => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})

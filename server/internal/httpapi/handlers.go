@@ -43,6 +43,8 @@ type Handlers struct {
 	AssetThumbnail                 func(http.ResponseWriter, *http.Request)
 	Assets                         func(http.ResponseWriter, *http.Request)
 	Capabilities                   func(http.ResponseWriter, *http.Request)
+	ChatSessions                   func(http.ResponseWriter, *http.Request)
+	ChatSessionByID                func(http.ResponseWriter, *http.Request, string, string)
 	ClothingPlanHandler            func(http.ResponseWriter, *http.Request)
 	FormatPrompt                   func(http.ResponseWriter, *http.Request)
 	GenerationQuote                func(http.ResponseWriter, *http.Request)

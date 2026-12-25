@@ -1,11 +1,14 @@
 package studio
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"image/color"
+	"image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -255,5 +258,239 @@ func TestReadGeneratedDataImage(t *testing.T) {
 	data, mime, err := readGeneratedImage(http.DefaultClient, source)
 	if err != nil || len(data) == 0 || mime != "image/png" {
 		t.Fatalf("readGeneratedImage() = %q, %q, %v", data, mime, err)
+	}
+}
+
+func TestGeminiMaskConvertsAlphaToBinaryPNG(t *testing.T) {
+	original := maskTestPNG(t, 4, 2, maskSolid(color.NRGBA{R: 255, A: 255}))
+	mask := maskTestPNG(t, 4, 2, func(x, y int) color.NRGBA {
+		if x < 2 {
+			return color.NRGBA{} // selected: transparent
+		}
+		return color.NRGBA{R: 255, G: 255, B: 255, A: 255} // unselected: opaque white
+	})
+	client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(request.URL.Path, "/v1beta/models/gemini-nano-banana-3:generateContent") {
+			t.Fatalf("unexpected path %s", request.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		contents := body["contents"].([]any)
+		parts := contents[0].(map[string]any)["parts"].([]any)
+		if len(parts) != 3 {
+			t.Fatalf("expected text + base image + mask parts, got %d: %#v", len(parts), parts)
+		}
+		base := parts[1].(map[string]any)
+		if base["imageMetadata"].(map[string]any)["referenceType"] != "BASE_IMAGE" {
+			t.Fatalf("base image metadata missing: %#v", base)
+		}
+		maskPart := parts[2].(map[string]any)
+		if maskPart["imageMetadata"].(map[string]any)["referenceType"] != "MASK" {
+			t.Fatalf("mask metadata missing: %#v", maskPart)
+		}
+		inline := maskPart["inlineData"].(map[string]any)
+		if inline["mimeType"] != "image/png" {
+			t.Fatalf("mask MIME = %#v", inline["mimeType"])
+		}
+		encoded := inline["data"].(string)
+		if encoded == base64.StdEncoding.EncodeToString(mask) {
+			t.Fatal("Gemini mask must be converted, not forwarded verbatim")
+		}
+		converted, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := png.Decode(bytes.NewReader(converted))
+		if err != nil {
+			t.Fatalf("converted mask is not PNG: %v", err)
+		}
+		if decoded.Bounds().Dx() != 4 || decoded.Bounds().Dy() != 2 {
+			t.Fatalf("converted mask bounds = %v", decoded.Bounds())
+		}
+		for y := 0; y < 2; y++ {
+			for x := 0; x < 4; x++ {
+				r, g, b, a := decoded.At(x, y).RGBA()
+				if a != 65535 {
+					t.Fatalf("mask pixel (%d,%d) is not opaque: alpha=%d", x, y, a)
+				}
+				if x < 2 {
+					if r != 65535 || g != 65535 || b != 65535 {
+						t.Fatalf("selected pixel (%d,%d) = %d,%d,%d, want opaque white", x, y, r, g, b)
+					}
+				} else if r != 0 || g != 0 || b != 0 {
+					t.Fatalf("unselected pixel (%d,%d) = %d,%d,%d, want opaque black", x, y, r, g, b)
+				}
+			}
+		}
+		return jsonResponse(request, `{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"aW1hZ2U="}}]}}]}`), nil
+	})}
+	p := &imageProtocolTransport{baseURL: "https://provider.example", apiKey: "test-key", model: "gemini-nano-banana-3", protocol: "gemini_native", client: client}
+	_, err := p.Submit(context.Background(), map[string]any{
+		"prompt":       "change selected area",
+		"aspectRatio":  "1:1",
+		"resolution":   "2K",
+		"maskAssetId":  "mask",
+		"sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(original)}},
+		"sourceMask":   map[string]string{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(mask)},
+	})
+	if err != nil {
+		t.Fatalf("Submit() error = %v", err)
+	}
+}
+
+func TestGeminiUpscaleRequestContract(t *testing.T) {
+	source := maskTestPNG(t, 3, 2, maskSolid(color.NRGBA{R: 10, G: 20, B: 30, A: 255}))
+	calls := 0
+	client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		contents := body["contents"].([]any)
+		if len(contents) != 1 {
+			t.Fatalf("unexpected contents %#v", contents)
+		}
+		parts := contents[0].(map[string]any)["parts"].([]any)
+		if len(parts) != 1 {
+			t.Fatalf("upscale must be image-only, got parts %#v", parts)
+		}
+		part := parts[0].(map[string]any)
+		if _, isText := part["text"]; isText {
+			t.Fatalf("upscale must not send prompt text: %#v", part)
+		}
+		if _, hasMeta := part["imageMetadata"]; hasMeta {
+			t.Fatalf("upscale image must not carry mask metadata: %#v", part)
+		}
+		inline := part["inlineData"].(map[string]any)
+		if inline["mimeType"] != "image/png" || inline["data"] != base64.StdEncoding.EncodeToString(source) {
+			t.Fatalf("unexpected upscale input image %#v", inline)
+		}
+		generationConfig := body["generationConfig"].(map[string]any)
+		modalities := generationConfig["responseModalities"].([]any)
+		if len(modalities) != 1 || modalities[0] != "IMAGE" {
+			t.Fatalf("unexpected responseModalities %#v", modalities)
+		}
+		imageConfig := generationConfig["imageConfig"].(map[string]any)
+		if imageConfig["task"] != "UPSCALE" || imageConfig["imageSize"] != "4K" {
+			t.Fatalf("unexpected imageConfig %#v", imageConfig)
+		}
+		if _, exists := imageConfig["aspectRatio"]; exists {
+			t.Fatalf("upscale must not send aspectRatio: %#v", imageConfig)
+		}
+		if _, exists := imageConfig["background"]; exists {
+			t.Fatalf("upscale must not send background: %#v", imageConfig)
+		}
+		if _, exists := generationConfig["candidateCount"]; exists {
+			t.Fatalf("upscale must not send candidateCount: %#v", generationConfig)
+		}
+		return jsonResponse(request, `{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"aW1hZ2U="}}]}}]}`), nil
+	})}
+	p := &imageProtocolTransport{baseURL: "https://provider.example", apiKey: "test-key", model: "gemini-nano-banana-3", protocol: "gemini_native", client: client}
+	input := map[string]any{
+		"prompt":       "ignored prompt",
+		"aspectRatio":  "16:9",
+		"resolution":   "4K",
+		"count":        1,
+		"imageTask":    "upscale",
+		"sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}},
+	}
+	if _, err := p.Submit(context.Background(), input); err != nil {
+		t.Fatalf("Submit() error = %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("expected 1 provider call, got %d", calls)
+	}
+
+	invalid := []map[string]any{
+		{"imageTask": "upscale", "resolution": "4K"},
+		{"imageTask": "upscale", "resolution": "4K", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}, {"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}}},
+		{"imageTask": "upscale", "resolution": "4K", "count": 2, "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}}},
+		{"imageTask": "upscale", "resolution": "4K", "background": "transparent", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}}},
+		{"imageTask": "upscale", "resolution": "auto", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}}},
+		{"imageTask": "upscale", "resolution": "4K", "maskAssetId": "mask", "sourceImages": []map[string]string{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString(source)}}},
+	}
+	for i, item := range invalid {
+		if _, err := p.Submit(context.Background(), item); err == nil {
+			t.Fatalf("invalid upscale request %d accepted", i)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("invalid upscale requests reached provider: calls=%d", calls)
+	}
+}
+
+func TestGeminiBackgroundUppercaseEnum(t *testing.T) {
+	for inputBackground, want := range map[string]string{"transparent": "TRANSPARENT", "opaque": "OPAQUE", "": "", "auto": ""} {
+		client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			var body map[string]any
+			if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+				t.Fatalf("decode request: %v", err)
+			}
+			imageConfig := body["generationConfig"].(map[string]any)["imageConfig"].(map[string]any)
+			got, exists := imageConfig["background"]
+			if want == "" {
+				if exists {
+					t.Fatalf("background %q unexpectedly sent: %#v", inputBackground, got)
+				}
+			} else if got != want {
+				t.Fatalf("background %q sent as %#v, want %q", inputBackground, got, want)
+			}
+			return jsonResponse(request, `{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"image/png","data":"aW1hZ2U="}}]}}]}`), nil
+		})}
+		p := &imageProtocolTransport{baseURL: "https://provider.example", apiKey: "test-key", model: "gemini-nano-banana-3", protocol: "gemini_native", client: client}
+		input := map[string]any{"prompt": "photo", "aspectRatio": "1:1", "resolution": "2K"}
+		if inputBackground != "" {
+			input["background"] = inputBackground
+		}
+		if _, err := p.Submit(context.Background(), input); err != nil {
+			t.Fatalf("Submit(%q) error = %v", inputBackground, err)
+		}
+	}
+}
+
+func TestOpenAIQualityAndBackgroundForwarding(t *testing.T) {
+	client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path != "/v1/images/generations" {
+			t.Fatalf("unexpected path %s", request.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		if body["quality"] != "high" {
+			t.Fatalf("quality not forwarded: %#v", body)
+		}
+		if body["background"] != "opaque" {
+			t.Fatalf("opaque background not forwarded: %#v", body)
+		}
+		if _, exists := body["output_format"]; exists {
+			t.Fatalf("opaque background must not force output_format: %#v", body)
+		}
+		return jsonResponse(request, `{"data":[{"b64_json":"aW1hZ2U="}]}`), nil
+	})}
+	p := &imageProtocolTransport{baseURL: "https://provider.example", apiKey: "test-key", model: "gpt-image-2", protocol: "openai_images", client: client}
+	if _, err := p.Submit(context.Background(), map[string]any{"prompt": "photo", "aspectRatio": "1:1", "resolution": "2K", "quality": "high", "background": "opaque"}); err != nil {
+		t.Fatalf("Submit() error = %v", err)
+	}
+
+	transparentClient := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path != "/v1/images/generations" {
+			t.Fatalf("unexpected path %s", request.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		if body["background"] != "transparent" || body["output_format"] != "png" {
+			t.Fatalf("transparent background not forwarded with png: %#v", body)
+		}
+		return jsonResponse(request, `{"data":[{"b64_json":"aW1hZ2U="}]}`), nil
+	})}
+	p.client = transparentClient
+	if _, err := p.Submit(context.Background(), map[string]any{"prompt": "photo", "aspectRatio": "1:1", "resolution": "2K", "background": "transparent"}); err != nil {
+		t.Fatalf("Submit() transparent error = %v", err)
 	}
 }

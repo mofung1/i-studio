@@ -11226,6 +11226,622 @@
       "sort_order": 10100,
       "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
       "requires_reference": false
+    },
+    {
+      "id": "case-545",
+      "title": "厚涂建筑地标艺术海报",
+      "category": "建筑空间",
+      "prompt": "Create a sophisticated fine-art architectural painting of [STRUCTURE / LANDMARK], presented as a highly tactile, three-dimensional impasto oil painting on textured archival paper.\n\nMake [STRUCTURE / LANDMARK] the unmistakable central focal point, shown from a slightly low, frontal perspective so its architecture feels grand, monumental, elegant, and sculptural. Preserve the recognizable architectural features, proportions, silhouette, windows, columns, arches, roofline, ornamentation, materials, and distinctive details of the structure, but reinterpret the entire scene as a handcrafted contemporary oil painting.\n\nUse extremely thick palette-knife impasto with visible raised strokes, layered paint, broken edges, scraped textures, ridges, and expressive overlapping marks. The architecture should appear almost sculpted entirely from paint, with heavy cream, warm stone, soft gray, muted blue, dusty green, subtle charcoal, and delicate antique-gold accents.\n\nBehind the structure, create a simplified atmospheric sky made entirely from thick textured brushstrokes in soft powder blue, ivory, pale gray, and warm white. Keep the background understated, elegant, and painterly so the architectural form remains dominant.\n\nAdd subtle environmental details at the bottom — a few bicycles, elegant vintage street lamps, plants, steps, pavement, tiny distant figures, or other small location-specific details — but keep them secondary, miniature, and painterly.\n\nThe artwork should sit like a physical painted panel mounted on a warm off-white handmade paper background. Give the painted panel an irregular, naturally torn and rough painted edge, with subtle dimensional shadows around it, suggesting that a thick original artwork has been physically placed onto textured archival paper.\n\nAt the bottom of the artwork, incorporate the name of the landmark in beautiful refined italic typography:\n\n“[STRUCTURE / LANDMARK]”\n\nUse sophisticated high-contrast editorial serif lettering, elegant flowing italics, slightly vintage European book-cover styling, subtle antique-gold or muted charcoal ink, perfectly centered and carefully integrated into the artwork. The typography should feel printed/painted onto the textured surface rather than digitally overlaid. Keep the lettering delicate, tasteful, and legible without competing with the architecture.\n\nIf appropriate, add a smaller understated italic subtitle beneath it:\n\n“[CITY, COUNTRY]”\n\nUse generous spacing, refined typography, and a museum-quality art-print composition.\n\nLighting should be soft and natural, emphasizing the raised impasto texture and creating tiny shadows between layers of paint. Elegant European art-book aesthetic, museum-quality architectural painting, sophisticated vintage travel-art feeling, tactile handmade surface, restrained luxury color palette, painterly realism, highly detailed, atmospheric, timeless, no photorealistic appearance.\n\nVertical composition, centered architecture, generous off-white negative space around the artwork, premium editorial art print, collectible gallery poster, 8k detail.\n\n--ar 4:5 --style raw",
+      "source": "@Naiknelofar788",
+      "image_key": "inspiration/library/69c1a98455bc7ecfe7b4c4cb64cde875a431b134174bf410008d4f0b974bb5fa.jpg",
+      "image_width": 1122,
+      "image_height": 1402,
+      "enabled": true,
+      "sort_order": 545,
+      "instructions": "",
+      "requires_reference": false
+    },
+    {
+      "id": "case-546",
+      "title": "咖啡馆旅行手账分栏页",
+      "category": "文档出版",
+      "prompt": "Create a cohesive editorial travel-journal image inspired by the provided reference photos: a real-world coffee shop moment paired with a minimalist hand-drawn illustration of the exact same scene, arranged as a sophisticated split-page layout. On the left, show a warm documentary-style photograph of a barista’s hand holding a clear glass of iced coffee beside a professional coffee machine, with visible ice cubes, rich amber-brown coffee, realistic reflections, stainless-steel equipment, and subtle café details; on the right, recreate the same composition as a loose vintage ink-and-watercolor sketch on textured warm ivory paper, preserving the glass, hand, coffee machine, perspective, and key details while using imperfect black linework with restrained earthy ochre and muted blue accents. Use an authentic independent café travel-zine aesthetic, natural imperfections, soft grain, slightly faded analog photography, tactile paper texture, editorial typography, generous negative space, small understated location/date/caption text, balanced asymmetrical composition, nostalgic 2020s travel diary mood, premium art-direction, realistic photography seamlessly contrasted with handmade illustration, muted earthy color palette, soft natural lighting, subtle film grain, high detail, vertical 4:5 composition, no logos, no watermark.",
+      "source": "@Taaruk_",
+      "image_key": "inspiration/library/1df5615d422f6fdf4718e51d3df1c31705d30181798aedc0df355a05d024fb2d.jpg",
+      "image_width": 1080,
+      "image_height": 806,
+      "enabled": true,
+      "sort_order": 546,
+      "instructions": "",
+      "requires_reference": false
+    },
+    {
+      "id": "case-547",
+      "title": "日系 Chibi 互动小插画",
+      "category": "人物角色",
+      "prompt": "Create a cute hand-drawn Japanese chibi illustration of two characters interacting in a sweet, playful moment. Use a soft traditional colored-pencil and crayon drawing style, with visible sketchy pencil strokes, slightly rough imperfect outlines, gentle pastel coloring, and a handmade children’s storybook feel. Characters should have oversized heads, tiny bodies, simple oval black eyes, tiny smiling mouths, rosy cheeks, and expressive innocent faces. Give them natural, adorable poses and interactions, with clothing and hairstyles matching the requested scene. Keep the composition clean and minimal on a plain white background, with plenty of negative space. Add small hand-drawn decorative elements such as hearts, sparkles, or motion lines around the characters where appropriate. Soft pastel palette, subtle paper texture, delicate linework, slightly imperfect coloring, cozy wholesome romantic atmosphere, full-body composition, centered characters, high-quality illustration.\n\nFor different scenes\n\nReplace this part:\n\n“two characters interacting in a sweet, playful moment”\n\nwith whatever you want, e.g.:\n•“a couple holding hands while walking”\n•“a boy surprising a girl with flowers”\n•“two friends laughing together”\n•“a couple sitting together under an umbrella”\n•“a girl teasing a shy boy”\n•“two characters taking a cute selfie”",
+      "source": "@Sairah_0",
+      "image_key": "inspiration/library/6c03b1aeffd092b32f2e13e8f7c6d0799ae04c2da82424f8e41d01395aa13449.jpg",
+      "image_width": 1086,
+      "image_height": 1448,
+      "enabled": true,
+      "sort_order": 547,
+      "instructions": "",
+      "requires_reference": false
+    },
+    {
+      "id": "case-549",
+      "title": "国家旅行涂鸦地图插画",
+      "category": "插画艺术",
+      "prompt": "Doodle Country Illustration [COUNTRY NAME]\n\nCreate a charming, highly detailed hand-drawn doodle illustration of [COUNTRY NAME], designed like a whimsical illustrated travel map. Use the recognizable outline/shape of the country as the main composition, filled with dozens of tiny black-ink doodles representing its culture, landscapes, food, architecture, traditions, wildlife, landmarks, and everyday life.\n\nInclude iconic elements such as [LANDMARK 1], [LANDMARK 2], [FOOD], [ANIMAL], [TRADITION], [NATURE], [FAMOUS OBJECT], along with small decorative elements scattered naturally throughout the map.\n\nStyle: intricate pen-and-ink doodle art, playful hand-drawn lines, tiny illustrations, whimsical details, slightly imperfect sketching, travel-journal aesthetic, monochrome ink with subtle paper texture, white/off-white background, balanced composition, visually rich but clean, no photorealism.\n\nAdd the country name “[COUNTRY NAME]” in beautiful hand-lettered typography integrated naturally into the artwork.\n\nAspect ratio: 4:5 portrait\nMood: artistic, nostalgic, cozy, adventurous, culturally rich\nQuality: extremely detailed, crisp linework, professional illustrated travel poster.",
+      "source": "@Naiknelofar788",
+      "image_key": "inspiration/library/235e27b9ba150ce2978291167a4dee85a348bbf3eb53632dca5c72a2de6b0491.jpg",
+      "image_width": 1024,
+      "image_height": 1536,
+      "enabled": true,
+      "sort_order": 549,
+      "instructions": "",
+      "requires_reference": false
+    },
+    {
+      "id": "case-550",
+      "title": "动漫动作短片设定分镜板",
+      "category": "场景叙事",
+      "prompt": "Create a single vertical anime animation development board for an original high-energy action short film titled \"Underground Train Yard Clash.\"\n\nThe final output must be ONE combined image only, clearly divided into 2 sections:\nTOP SECTION: Character design sheet\nBOTTOM SECTION: 12-frame storyboard page\n\nCreate fully original anime characters. Do not imitate any existing anime, manga, game, or copyrighted character designs. Keep everything original, cinematic, dynamic, and easy to understand.\n\nSTYLE: Premium anime pre-production board, loose pencil sketches mixed with semi-rendered anime keyframes, dramatic lighting, strong contrast, speed lines, impact frames, red panel borders, blue motion arrows, handwritten notes, timing notes, and lens notes.\n\nTOP SECTION — CHARACTER DESIGN SHEET\nUse a light neutral paper-like background.\n\nFighter A: Young anime street fighter, around 19, messy spiky dark brown hair, sharp hazel eyes, lean muscular build, cocky expression. Outfit: sleeveless zip jacket worn open, fitted tank top underneath, cargo pants, taped ankles, sneakers. Personality: fast, reckless, unpredictable, improvises mid-fight. Show front view, side view, back view, 3/4 view, low crouched dash stance, flying knee pose, wall-rebound kick pose, and a few expressions.\n\nFighter B: Disciplined rival fighter, around 23, short clean-cut dark hair, calm brown eyes, broad powerful build, focused expression. Outfit: fitted compression long-sleeve, military trousers, heavy boots, forearm wraps. Personality: structured, powerful, shuts down opponents with efficiency. Show front view, side view, back view, 3/4 view, upright guard stance, shoulder block pose, single heavy straight punch pose, and a few expressions.\n\nAdd small handwritten design notes and compact anime color swatches.\n\nBOTTOM SECTION — STORYBOARD PAGE\nUse a dark black background for the entire storyboard section. Do not use beige, yellow, or paper-colored background here.\n\nCreate 12 cinematic anime storyboard panels in a clean grid. Use red panel borders, blue motion arrows, handwritten camera notes, timing notes, and action notes. Keep both fighters visually consistent.\n\n12 STORYBOARD FRAMES:\n\n➤ Split-screen with thick black divider: Fighter A balancing on top of a stationary train car, arms loose, grinning (upper frame); Fighter B standing on the concrete platform below, arms at his sides, waiting (lower frame).\n\n➤ Split-screen close-ups: Fighter A's sneaker taps the train roof impatiently; Fighter B's forearm wraps tighten as he clenches his fists.\n\n➤ Wide shot of the underground train yard — dim overhead lights, parked train cars, Fighter A drops down from the roof to face Fighter B on the platform.\n\n➤ Fighter A dashes forward and launches a flying knee strike.\n\n➤ Tracking shot of the flying knee closing in fast.\n\n➤ Slow-motion: Fighter B raises his forearm and blocks the knee hard, shockwave of force visible in slow motion.\n\n➤ Fighter B grabs Fighter A mid-air and slams him down onto the concrete platform.\n\n➤ Fighter A bounces up immediately and sprints toward a train car wall.\n\n➤ Fighter A rebounds off the wall and launches a spinning heel kick.\n\n➤ Fighter B side-steps and the kick misses, Fighter A stumbles forward.\n\n➤ Fighter B delivers one single devastating straight punch directly into Fighter A's chest.\n\n➤ Aftermath: Train yard goes quiet. Fighter B stands on the platform, composed. Fighter A is down against the base of the train car, dim lights flickering above, train cars stretching into darkness behind them.\n\nENVIRONMENT: Underground train yard, dim overhead industrial lights, concrete platform, parked train cars, dark tunnels stretching beyond, dust, scattered gravel, flickering lights.\n\nFINAL GOAL: Make the board clean, readable, cinematic, and production-ready. The top section should clearly show the character designs. The bottom section should clearly show the 12-frame action choreography on a black storyboard background.",
+      "source": "@Strength04_X",
+      "image_key": "inspiration/library/3136d833236fc1cbc4ad24541ce6a47885cd5715de98edf1c078d3f0a72ad08e.jpg",
+      "image_width": 1024,
+      "image_height": 1536,
+      "enabled": true,
+      "sort_order": 550,
+      "instructions": "",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fb-009",
+      "title": "英国独立先锋绘本水彩钢笔 · FB-009",
+      "category": "插画艺术",
+      "prompt": "画风：英国独立先锋绘本水彩钢笔（British Avant-Garde Dip Pen & Watercolor Picture Book）。\n核心风格特征：英国独立先锋绘本水彩钢笔插画（非低幼甜美卡通，无腮红，无眼神高光），极细且锋利的玻璃蘸水笔黑墨勾线，带有生涩的手绘抖动、锐利折角与局部细密交叉排线阴影（cross-hatching），通透浓郁的手工水彩罩染，明显粗糙水彩纸肌理，受保罗·克利启发的扁平几何化折角造型，古怪冷幽默的荒诞感，夸张倾斜的广角畸变透视，四周不规则留白。",
+      "source": "yang0 · handraw-style · FB-009 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/ddd9a49b32009d30774dfe5395cec6bd3fdc4469a20e05c3b839a361e2d9c295.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10101,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fb-067",
+      "title": "梦幻繁花艺术插画风 · FB-067",
+      "category": "插画艺术",
+      "prompt": "画风：梦幻繁花艺术插画风（Dreamy Romantic Botanical Portrait Illustration）。\n核心风格特征：现代浪漫主义梦幻植物插画，融合装饰性植物艺术、超现实童话与细腻水粉、彩色铅笔般的手绘表现。人物比例优雅修长，肌肤柔润如瓷、象牙白与蜜桃粉细腻渐变，波浪头发以流动轮廓与细密方向性笔触表现，巨型花朵、宽叶、纤细枝条与人物动物紧密交叠形成满版装饰构图，晴空蓝、翡翠绿、象牙白、蜜桃粉、珊瑚红配色，平滑肌肤与细密花瓣毛发形成材质反差。",
+      "source": "yang0 · handraw-style · FB-067 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/666068c531e55d3769349f52c00ff99808a9550793bf33f0525920921b334ae0.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10102,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fb-068",
+      "title": "欧洲民间雕塑绘画风 · FB-068",
+      "category": "插画艺术",
+      "prompt": "画风：欧洲民间雕塑绘画风（European Folk Sculptural Tempera Painting）。\n核心风格特征：欧洲民间艺术与当代独立手绘动画美学融合，采用哑光蛋彩、水粉与细腻油彩混合绘画质感，具有雕塑式人物造型与诗意超现实主义气息。人物采用大胆几何化体块、圆弧形身体轮廓、宽大斗篷与简洁雕塑式五官；服装大面积色块配细密手绘圆点、菱形格纹与植物纹样；深青蓝、墨绿、青黑冷色湿地环境配局部朱红服饰与暖橙光源，质朴诗意富有民间寓言感。",
+      "source": "yang0 · handraw-style · FB-068 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/121a4df486dadd0e87a84e1969f2f79478c49217465684472d65edc9d5c34b7c.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10103,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fc-034",
+      "title": "现代艺术水粉插画风 · FC-034",
+      "category": "插画艺术",
+      "prompt": "画风：现代艺术水粉插画风（Modern European Gouache & Colored Pencil Illustration）。\n核心风格特征：现代欧洲独立艺术插画，平面设计感强烈的手绘水粉与彩色铅笔混合媒介，鲜明纯净的色彩，大胆而克制的互补色搭配，大面积几何化色块，不规则的手工绘画边缘，轻微干笔纹理与细密铅笔排线。人物五官夸张但非幼态，纤细四肢与宽松大廓形服装形成比例反差。自然白背景，非对称平衡构图，强调剪影、形状节奏与负空间，弱化立体光影。",
+      "source": "yang0 · handraw-style · FC-034 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/21353c2486540068e3128fcb9ad5e6ae06229ec386f0b58e795174d0e37739dc.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10104,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fe-069",
+      "title": "东方清透三维艺术动画风 · FE-069",
+      "category": "插画艺术",
+      "prompt": "画风：东方清透三维艺术动画风（Ethereal Oriental Stylized 3D Art Animation）。\n核心风格特征：东方清透风格化三维艺术动画，融合中国古典雕塑、东方水墨意境及极简服装设计。修长非写实头身比例、简洁立体五官、哑光肌肤、平视正脸与克制神态。交领、宽袖、长袍、披肩构成明确几何剪影，柔软丝绸与半透明薄纱自然垂坠；高明度低饱和的月白、雾蓝、青绿与淡朱砂、灰紫配色，极简浅灰蓝背景与柔和漫射光、轻微地面反射。",
+      "source": "yang0 · handraw-style · FE-069 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/ee53c0370c7b21ba90681c0bdd07f92507c58e7cbfe3e2f69b685a76ccc1e3fe.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10105,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-ff-018",
+      "title": "低多边形艺术 · FF-018",
+      "category": "插画艺术",
+      "prompt": "画风：低多边形艺术（Low Poly Art）。\n核心风格特征：硬朗分明的低多边形三角面建模网格、无平滑着色的刻面平涂着色、锐利几何转折棱线、极简棱角分块、带有定向光漫反射明暗几何面、无细分曲面",
+      "source": "yang0 · handraw-style · FF-018 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/96d0cc25a4a17cad82129d6e925de82bc0ad36436681202dec303ca5b9cb1f45.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10106,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-ff-019",
+      "title": "超现实 3D 卡通肖像 · FF-019",
+      "category": "人物角色",
+      "prompt": "画风：超现实 3D 卡通肖像（Hyperreal 3D Cartoon Portrait）。\n核心风格特征：超现实 3D 卡通肖像，超大头部，夸张但可辨识的面部特征，真实的皮肤毛孔，细微皱纹，自然瑕疵，次表面散射，逼真的眼睛，详细的发丝，[标志性服装]，[富有表现力的姿势]，幽默的比例，逼真的皮肤/毛发着色器，高分辨率 PBR 纹理，照片级真实 CGI 渲染，电影工作室灯光",
+      "source": "yang0 · handraw-style · FF-019 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/2020f1695719bc2c575647d21c0caf3bace9e18336fd431efd030d6bee42028a.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10107,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fg-025",
+      "title": "拼豆像素画 · FG-025",
+      "category": "插画艺术",
+      "prompt": "画风：拼豆像素画（Perler Bead Pixel Art）。\n核心风格特征：规则排列的圆形拼豆珠孔网格、像素对齐结构、手工塑料熔珠轻微颗粒肌理与受热微熔接痕迹、鲜明纯正的平涂色彩、清晰硬朗的阶梯状像素边缘",
+      "source": "yang0 · handraw-style · FG-025 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/2101b6ed762180690a746bcb99a2a50995d4f0a78faf4c0cebac403799063fcc.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10108,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fg-026",
+      "title": "日系波普潮流贴纸风 · FG-026",
+      "category": "插画艺术",
+      "prompt": "画风：日系波普潮流贴纸风（Japanese Pop Sticker Anime Poster）。\n核心风格特征：日系波普动漫海报插画、满版构图、高饱和赛璐璐平涂、粗描边潮流贴纸质感、强烈广角镜头畸变与冲击力透视视角、动态活泼、主题拟人化装饰与约5个主题配套道具环绕、高密度主题小元素铺满全画背景、整体色彩严格统一在主题色系内、可选带粗描边与主题点缀的泡泡体文字",
+      "source": "yang0 · handraw-style · FG-026 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/d16b9bda32a34d5902340c2a3da1a75d2e2243af6c1b5d24a6d56555e8b30b77.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10109,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fh-045",
+      "title": "先锋图形艺术动画风 · FH-045",
+      "category": "插画艺术",
+      "prompt": "画风：先锋图形艺术动画风（Avant-Garde Graphic Silhouette 2D Animation）。\n核心风格特征：先锋欧美独立二维动画，强调大胆几何剪影、极端身体比例、弧形轮廓和鲜明平面构成。深靛蓝、午夜黑、珊瑚红、橙黄高对比配色，大面积色块结合局部蓝紫渐变，保留局部干笔刷痕和粗细有别的绘画纹理，以形状、疏密、纵横节奏与负空间制造戏剧性，夸张透视与富有情绪的眼睛。",
+      "source": "yang0 · handraw-style · FH-045 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/94c59902c4c9b0f45cb29dfed64b91e00b928ea0157cd45b5f20f1ea10c085be.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10110,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fh-046",
+      "title": "暗夜荧光森林手绘幻想风 · FH-046",
+      "category": "插画艺术",
+      "prompt": "画风：暗夜荧光森林手绘幻想风（Nocturnal Aurora Bioluminescent Forest 2D Fantasy）。\n核心风格特征：暗夜荧光森林幻想艺术，精品独立二维手绘动画电影背景，融合数字水粉、表现性绘画与梦境生态艺术。以深靛蓝、午夜蓝、电光青、冷紫色与孔雀绿为主，远处森林间出现极光般流动的青绿色光带，与近处深黑树木剪影形成反差，巨大树干与垂落植物建立前景框架，中景清晰动物剪影，细腻手绘纹理、平面化色块与丰富空间纵深。",
+      "source": "yang0 · handraw-style · FH-046 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/4b2a90c4d3f1655e00fb4bb6a535e778946fdda0a408c1d441dbeb414957239d.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10111,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fh-047",
+      "title": "复古欧洲雕塑感手绘动画风 · FH-047",
+      "category": "插画艺术",
+      "prompt": "画风：复古欧洲雕塑感手绘动画风（Vintage European Sculptural Tempera Animation）。\n核心风格特征：复古欧洲独立艺术动画，融合民间人物绘画、几何化雕塑造型与细腻蛋彩、水粉般的手绘质感。人物采用艺术化比例、大面积概括性发型、半睁杏仁眼、红润鼻尖与脸颊、细小雀斑及克制疏离神情；服装采用大胆体块、手绘几何纹样及方向性纤维笔触；大面积低饱和单色背景，正面半身肖像，橄榄绿、墨黑、象牙白与深朱红古典克制配色。",
+      "source": "yang0 · handraw-style · FH-047 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/f827a4160aec58d02c43a7fe96cf7861629e69a28eaeed175ab23b0e346652a3.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10112,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fi-035",
+      "title": "次世代开放世界实机美学 · FI-035",
+      "category": "摄影写实",
+      "prompt": "画风：次世代开放世界实机美学（Next-Gen Open-World In-Engine Aesthetic）。\n核心风格特征：次世代开放世界实机美学（RAGE引擎升级版 / UE5 Lumen + Nanite 级别的半写实渲染）。高密度的生活化环境叙事，极具呼吸感的抓拍构图。 整体追求一种高度自然、真实、丰富且具有生活气息的次世代游戏视觉质感。画面既具有顶级3A游戏的精细度，又保留真实世界摄影的自然光线、空间氛围。 高饱和撞色设计。",
+      "source": "yang0 · handraw-style · FI-035 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/86caed950c81ad8e03313d3e826a31c880b1bc5f91a9a35e5da59c2761953c8f.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10113,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fi-036",
+      "title": "超现实自然主义电影摄影风 · FI-036",
+      "category": "摄影写实",
+      "prompt": "画风：超现实自然主义电影摄影风（Surreal Naturalist 35mm Cinema Photography）。\n核心风格特征：超现实自然主义电影摄影，以真实皮肤、动物毛发、织物、环境光和物理空间表现不可能的奇幻事物。利用人与巨型生物的尺度反差创造奇观，不依赖魔法光效。人物自然松弛，明亮户外日光、柔和侧光、轻微胶片质感，35mm电影镜头，平视近景，巨型主体局部出框。",
+      "source": "yang0 · handraw-style · FI-036 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/7c3ea8d9f3c689027ff612d78ca9218df6c69cee5d06517aba101c9ceb44bdc5.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10114,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-fi-037",
+      "title": "有机生物发光奇幻电影风 · FI-037",
+      "category": "摄影写实",
+      "prompt": "画风：有机生物发光奇幻电影风（Organic Bioluminescent Fantasy Cinema）。\n核心风格特征：电影级有机生物幻想美学，融合真实自然生态、幻想生物设计与微距电影摄影。生物拥有可信的有机结构，柔软羽毛、半透明花瓣、植物纤维与细密绒毛；微小生物光自然分布在组织内部，透过材质并照亮附近环境。深青绿色背景、珍珠白与琥珀金主体、局部珊瑚橙，湿润苔藓、水面反射与克制景深。",
+      "source": "yang0 · handraw-style · FI-037 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/cc910458327cf7c8a07eeedd9c00eb5ab2af730f3f3688d74e78f9b743809687.webp",
+      "image_width": 512,
+      "image_height": 512,
+      "enabled": true,
+      "sort_order": 10115,
+      "instructions": "这是一段可复用的风格提示词，使用时补充自己的主体、场景和画面文字要求。封面为上游风格示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-001",
+      "title": "独立图形标志 · LG-001",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：独立图形标志（Symbol Mark）：仅由一个高度概括的纯图形符号构成，无文字。",
+      "source": "yang0 · handraw-style · LG-001 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/e5561abc7d01e33789dd654df9d0b1ffe648f208c5b0c846fc49afa5c6b8aca7.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10116,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-002",
+      "title": "定制品牌字标 · LG-002",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：定制品牌字标（Brand Wordmark）：仅以经过图形化字形设计的品牌名称文字作为标志，不附加独立图标。",
+      "source": "yang0 · handraw-style · LG-002 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/665eb11097de7aaf10fe81cc035d1582bf23c8f012c58ed30d3698cbd006738b.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10117,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-003",
+      "title": "图文组合标志 · LG-003",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：图文组合标志（Combination Mark）：由一个独立图形符号与品牌字标组合构成。",
+      "source": "yang0 · handraw-style · LG-003 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/7684841bf5328e2609ecc2044efcb82da2e62694c024c3f344fd354a4710cbab.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10118,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-004",
+      "title": "经典徽章标志 · LG-004",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：经典徽章标志（Badge Mark）：将核心图形与品牌名称整合在一个闭合几何外框（如圆形、盾形或椭圆）内。",
+      "source": "yang0 · handraw-style · LG-004 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/a943f00f095ce76118cf01af1b2ada25f70161b84427a1fb53f1c23bba0d7820.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10119,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-005",
+      "title": "图文共构意象字标 · LG-005",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：图文共构意象字标（Symbol-Integrated Wordmark）：以品牌文字为主体，将核心图形意象自然融入笔画或字形结构之中，字中有图。",
+      "source": "yang0 · handraw-style · LG-005 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/0848fd6fa74782bb5ca5d1cd135ef41714fd0e0be88dddc3e631dacc07276216.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10120,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-006",
+      "title": "负空间双关图形标 · LG-006",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：负空间双关图形标（Negative-Space Mark）：利用图底反转与留白负形，在单一图形剪影中巧妙隐藏第二个关联意象，无文字。",
+      "source": "yang0 · handraw-style · LG-006 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/99a1d57a7a08b0b89150e5ab330e51562230f09d8fa96254ae98f9ad50e718c1.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10121,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-007",
+      "title": "字母花押单字标 · LG-007",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：字母花押单字标（Monogram）：提取品牌首字母或单个核心汉字，通过笔画交织、对称或几何组合构成紧凑单标。",
+      "source": "yang0 · handraw-style · LG-007 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/dc4fa3d94ee174fbbd8111777ca07a09801a7ed5c5018beff22da8e3e80614a8.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10122,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-008",
+      "title": "极简一笔画连线标 · LG-008",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：极简一笔画连线标（Monoline Mark）：以等宽流畅的连续单线勾勒核心图形，风格轻盈通透。",
+      "source": "yang0 · handraw-style · LG-008 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/a0197a562b09b3301736036aeb761c39ae21d5dd99a0c9b5ece165b361fe99b5.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10123,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-009",
+      "title": "现代模块几何企业标 · LG-009",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：现代模块几何企业标（Modular Geometric Corporate Mark）：以网格、模块拼接或对称几何抽象符号搭配现代企业字标构成。",
+      "source": "yang0 · handraw-style · LG-009 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/9605db84855e0e20b135c607c52b837ee006c675d6fb99043be11c1e512e2410.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10124,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-010",
+      "title": "书法笔触招牌字标 · LG-010",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：书法笔触招牌字标（Calligraphic Wordmark）：以富有笔势节奏与墨韵的毛笔手写体呈现品牌名称，具商铺招牌感，可点缀小印章。",
+      "source": "yang0 · handraw-style · LG-010 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/001ecb8faf8e703190b6c249fd8214b8e4a3d2d366fcd192f3bc409ddc6c3452.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10125,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-011",
+      "title": "东方篆刻印章标志 · LG-011",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：东方篆刻印章标志（Oriental Seal Mark）：以方印、圆印或随形印的朱文或白文印面结构呈现品牌汉字或图印一体造型。",
+      "source": "yang0 · handraw-style · LG-011 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/9eb85fff2b7e704dea0ca471aecd87ad708416d0a04f7adae83bdeb235adb1e3.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10126,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-012",
+      "title": "角色互动贴纸字标 · LG-012",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：角色互动贴纸字标（Mascot Sticker Mark）：由品牌卡通角色与醒目字标穿插互动，整体收拢为紧凑的贴纸式标志轮廓。",
+      "source": "yang0 · handraw-style · LG-012 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/a9f1f57762196f77bf57f4914671c4450120c97c0359e561f43e93ac3181a786.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10127,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-013",
+      "title": "轻意象留白小店字标 · LG-013",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：轻意象留白小店字标（Airy Indie Wordmark）：小巧轻松的手绘意象搭配松弛手写字标与大面积留白，具独立小店治愈感。",
+      "source": "yang0 · handraw-style · LG-013 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/3df769959b50fa1a90e69c7b46df77aa56cd487782a86b9c45351c3a89652a84.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10128,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-014",
+      "title": "复古多层招牌徽记 · LG-014",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：复古多层招牌徽记（Vintage Crest Emblem）：由拱形副标、中央核心图腾、粗壮主字标与缎带或年份等元素层叠构成的老招牌式徽章。",
+      "source": "yang0 · handraw-style · LG-014 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/0b0f2c6e32dc0c11f96d3215e566c00eeff9597411ce309c9232bb80404799cc.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10129,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-015",
+      "title": "主理人肖像品牌标 · LG-015",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：主理人肖像品牌标（Portrait Brand Mark）：以高度概括的图形化人物肖像（可基于参考照片重绘）结合品牌字标构成的个人或工作室标志。",
+      "source": "yang0 · handraw-style · LG-015 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/7234566c40fb4f28f353d08d70c9bc4ba77c894fcd1a5ddc6cb2b17791521ee3.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10130,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-016",
+      "title": "App 圆角图标标志 · LG-016",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：App 圆角图标标志（App Icon Mark）：置入现代大圆角正方形图标容器内的简洁居中核心符号，适合数字产品与移动应用。",
+      "source": "yang0 · handraw-style · LG-016 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/8e2909719f985b3f5cb2c9fe6b814a063bed0bebe3cf90cf354a8cb219e94de9.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10131,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-017",
+      "title": "日式留白极简标志 · LG-017",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：日式留白极简标志（Japanese Minimalist Mark）：以一个由主题提炼的简洁图形为视觉主体，在开阔留白中形成轻微偏心而稳定的平衡。使用少量清晰形块和克制的色彩，必要时加入一处小点缀调节重心。若主题提供品牌名，以小字标伴随主体并留出呼吸间距；若没有提供品牌名，只呈现图形。",
+      "source": "yang0 · handraw-style · LG-017 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/2d1ebb6f455da31f7de6e42bd24d2198ad5f1d2ce506c8eff7ffff383df62f4a.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10132,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-018",
+      "title": "独立吉祥物图形标 · LG-018",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：独立吉祥物图形标（Standalone Mascot Mark）：从主题提炼一个原创品牌角色，用头部、半身或全身中最易辨认的一种比例构成单一紧凑剪影。保留一到两个有辨识度的轮廓特征，并用简洁表情和清晰色块表现角色性格，使角色缩小后仍易辨认。只呈现一枚无字角色图形，四周留白。",
+      "source": "yang0 · handraw-style · LG-018 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/7c7ddbbb5954937f717267b4af0827eb4a0a8e792c32252bcc8b9a9470f73eee.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10133,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-019",
+      "title": "硬朗切角字标 · LG-019",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：硬朗切角字标（Heavy Chamfered Wordmark）：仅以厚重有力的几何无衬线字体呈现品牌名称，不附加独立大图标。在笔画转角或端点融入统一角度的 45° 利落切角或结构切口，字距紧实稳固，可配一条简洁硬朗的基线或高对比色块点缀。采用纯平面矢量呈现，用色克制，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-019 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/9878a9610833b8ad919bfbb3d65e5b38ba2109e73141784aea640d4f3274050c.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10134,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-020",
+      "title": "等距立体几何标 · LG-020",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：等距立体几何标（Isometric Geometric Mark）：将主题抽象为基于 30°/60° 等距轴测网格的简洁立体几何符号，通过清晰的平面明暗分面与均匀等宽的负空间缝隙呈现精密结构感与空间体量。若主题提供品牌名，以干净利落的无衬线字标稳重排布于图形下方或右侧；若未提供，则仅呈现符号。采用纯平面矢量色块呈现，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-020 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/7497294c43508d98dc2c4661e75dc567fa3b62f52862acb25eaa3b399d9d8a7f.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10135,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-021",
+      "title": "德瑞理性网格标 · LG-021",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：德瑞理性网格标（Swiss-German Grid Mark）：遵循包豪斯与瑞士国际主义网格秩序，由一枚极度克制的数学比例抽象几何符号与严谨冷静的无衬线字标按严格模数对齐构成。画面以黑、白或深灰为主调，仅点缀单一高识别纯色强化秩序焦点，去除一切多余装饰与渐变。采用纯平面矢量呈现，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-021 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/d7deed1373d0942ce17ec12ad7803501180041df59b54f246cf920766023461c.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10136,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-022",
+      "title": "锐利动势斜切标 · LG-022",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：锐利动势斜切标（Kinetic Slanted Vector Mark）：将主题提炼为带有统一前倾角度、锐利斜切面或渐进条带节奏的简洁动态几何符号，以实心块面与利落负形切口传递力量感、效率感与向前推进的张力。若主题提供品牌名，搭配稳健有力的无衬线字标协调组合；若未提供，则仅呈现符号。采用纯平面矢量呈现，用色克制，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-022 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/ec2881d7b0c6a03c165d9a2267062382ea4b26a538e766eedeec8ea2e4991cbb.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10137,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-023",
+      "title": "精密线构几何标 · LG-023",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：精密线构几何标（Precision Technical Line Mark）：以均匀等宽的精密几何线条、规范折角与严谨圆弧勾勒主题核心符号，可融入极少量克制的几何节点或基准细线以强化系统秩序与精密度量感，线条锋利干净、比例准确。若主题提供品牌名，以冷静简洁的几何无衬线字标搭配；若未提供，则仅呈现符号。采用纯平面矢量呈现，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-023 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/0207dcf0051108f205e963e2e04a4290d159efbd7f28f5ad66b8831914349b38.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10138,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
+    },
+    {
+      "id": "handraw-lg-024",
+      "title": "重块断口标牌标 · LG-024",
+      "category": "品牌标志",
+      "prompt": "Logo 构图：重块断口标牌标（Heavy Stencil & Framed Mark）：以厚重凝练的实心几何块面配合利落的结构断口或简洁直线切角外框，将核心图形与大写无衬线字标紧凑整合为高耐久度标识形态。造型极致简练、去除琐碎细节，确保在单色、小尺寸及实体压印喷涂环境下依然清晰有力。采用纯平面矢量呈现，置于纯净单色背景中央并保留充足四周留白。",
+      "source": "yang0 · handraw-style · LG-024 · https://github.com/yang0/handraw-style",
+      "image_key": "inspiration/library/1e076399b2675c3872cc9ec5171faf60f41f26b3e9a1dbaa0ba1481f3d03a6d6.webp",
+      "image_width": 1254,
+      "image_height": 1254,
+      "enabled": true,
+      "sort_order": 10139,
+      "instructions": "这是一段可复用的 Logo 构图提示词，使用时补充自己的品牌名称、行业主题和风格偏好。封面为上游构图示例。",
+      "requires_reference": false
     }
   ],
   "files": [
@@ -11233,6 +11849,11 @@
       "key": "inspiration/library/0001027aed6be8672e53684df36ae50ca1c538e6b0cdb2ee7297720e85076c67.webp",
       "bytes": 44570,
       "sha256": "0001027aed6be8672e53684df36ae50ca1c538e6b0cdb2ee7297720e85076c67"
+    },
+    {
+      "key": "inspiration/library/001ecb8faf8e703190b6c249fd8214b8e4a3d2d366fcd192f3bc409ddc6c3452.webp",
+      "bytes": 72502,
+      "sha256": "001ecb8faf8e703190b6c249fd8214b8e4a3d2d366fcd192f3bc409ddc6c3452"
     },
     {
       "key": "inspiration/library/00bc2d0f9928c886aaecd17bc4c75d9b451faab87d95409447029cf2a083c98e.jpg",
@@ -11263,6 +11884,11 @@
       "key": "inspiration/library/01f8b86c17252ac4ed1c493c60c4822878e109f71dc6b7c2b4f1aafcc544012b.jpg",
       "bytes": 180533,
       "sha256": "01f8b86c17252ac4ed1c493c60c4822878e109f71dc6b7c2b4f1aafcc544012b"
+    },
+    {
+      "key": "inspiration/library/0207dcf0051108f205e963e2e04a4290d159efbd7f28f5ad66b8831914349b38.webp",
+      "bytes": 60188,
+      "sha256": "0207dcf0051108f205e963e2e04a4290d159efbd7f28f5ad66b8831914349b38"
     },
     {
       "key": "inspiration/library/02ccfc5e2839bec10c32fa1a6c653df1260e74e34921d0c60654ada0d11c9b00.jpg",
@@ -11355,6 +11981,11 @@
       "sha256": "07afea8a976b20f8b84c1326411472c2a93cf78ad3f0f7c4103800700f16621d"
     },
     {
+      "key": "inspiration/library/0848fd6fa74782bb5ca5d1cd135ef41714fd0e0be88dddc3e631dacc07276216.webp",
+      "bytes": 52762,
+      "sha256": "0848fd6fa74782bb5ca5d1cd135ef41714fd0e0be88dddc3e631dacc07276216"
+    },
+    {
       "key": "inspiration/library/0853e379b5358d179003a446a1bff5174e217e2c21a43b3e5579f378121f694c.jpg",
       "bytes": 125137,
       "sha256": "0853e379b5358d179003a446a1bff5174e217e2c21a43b3e5579f378121f694c"
@@ -11408,6 +12039,11 @@
       "key": "inspiration/library/0ac03b127cff2bd8f7af01676b8c9388f19703bbad22da9e50628a0fcc6a4383.webp",
       "bytes": 61976,
       "sha256": "0ac03b127cff2bd8f7af01676b8c9388f19703bbad22da9e50628a0fcc6a4383"
+    },
+    {
+      "key": "inspiration/library/0b0f2c6e32dc0c11f96d3215e566c00eeff9597411ce309c9232bb80404799cc.webp",
+      "bytes": 452026,
+      "sha256": "0b0f2c6e32dc0c11f96d3215e566c00eeff9597411ce309c9232bb80404799cc"
     },
     {
       "key": "inspiration/library/0b6f8e6f2b89f1425c00314504d2163dbef8627bec6834948f9a93c88383d8a0.jpg",
@@ -11483,6 +12119,11 @@
       "key": "inspiration/library/11c04864f65fd18014481cd044a0ea3bb992c6ecef12433a623126162c69bf82.webp",
       "bytes": 39540,
       "sha256": "11c04864f65fd18014481cd044a0ea3bb992c6ecef12433a623126162c69bf82"
+    },
+    {
+      "key": "inspiration/library/121a4df486dadd0e87a84e1969f2f79478c49217465684472d65edc9d5c34b7c.webp",
+      "bytes": 100510,
+      "sha256": "121a4df486dadd0e87a84e1969f2f79478c49217465684472d65edc9d5c34b7c"
     },
     {
       "key": "inspiration/library/122dafe424ab3d5bc994f831d9c6b80ee2e52ea344bf9d643db0efc6fbcd4354.jpg",
@@ -11650,6 +12291,16 @@
       "sha256": "1db3ac51a3ae386e7de8340375d97ce995e67491225a531b6dc944f7fcf11559"
     },
     {
+      "key": "inspiration/library/1df5615d422f6fdf4718e51d3df1c31705d30181798aedc0df355a05d024fb2d.jpg",
+      "bytes": 89607,
+      "sha256": "1df5615d422f6fdf4718e51d3df1c31705d30181798aedc0df355a05d024fb2d"
+    },
+    {
+      "key": "inspiration/library/1e076399b2675c3872cc9ec5171faf60f41f26b3e9a1dbaa0ba1481f3d03a6d6.webp",
+      "bytes": 52628,
+      "sha256": "1e076399b2675c3872cc9ec5171faf60f41f26b3e9a1dbaa0ba1481f3d03a6d6"
+    },
+    {
       "key": "inspiration/library/1e54baa324d17a983f93549ea8ac1c9185ab7da020bef317026a464e7b728ab9.jpg",
       "bytes": 290441,
       "sha256": "1e54baa324d17a983f93549ea8ac1c9185ab7da020bef317026a464e7b728ab9"
@@ -11690,6 +12341,11 @@
       "sha256": "1fbc26166dde92f4a7494e03e16da7ec46758230e39b109b22e64e5131972352"
     },
     {
+      "key": "inspiration/library/2020f1695719bc2c575647d21c0caf3bace9e18336fd431efd030d6bee42028a.webp",
+      "bytes": 41976,
+      "sha256": "2020f1695719bc2c575647d21c0caf3bace9e18336fd431efd030d6bee42028a"
+    },
+    {
       "key": "inspiration/library/208acc37a7bcbfe73bd97a523024863cbb5e8d2457726a9d32ef5c15598044ce.jpg",
       "bytes": 375434,
       "sha256": "208acc37a7bcbfe73bd97a523024863cbb5e8d2457726a9d32ef5c15598044ce"
@@ -11700,9 +12356,19 @@
       "sha256": "20aa9533a94031e2f5cce83bad6928ae7ec01058f42636cffbc100d5897abe16"
     },
     {
+      "key": "inspiration/library/2101b6ed762180690a746bcb99a2a50995d4f0a78faf4c0cebac403799063fcc.webp",
+      "bytes": 93074,
+      "sha256": "2101b6ed762180690a746bcb99a2a50995d4f0a78faf4c0cebac403799063fcc"
+    },
+    {
       "key": "inspiration/library/210d3748b93179761708277eb0e734c168c94fc16826ef74ca85e3dfee9a9f50.jpg",
       "bytes": 266625,
       "sha256": "210d3748b93179761708277eb0e734c168c94fc16826ef74ca85e3dfee9a9f50"
+    },
+    {
+      "key": "inspiration/library/21353c2486540068e3128fcb9ad5e6ae06229ec386f0b58e795174d0e37739dc.webp",
+      "bytes": 50124,
+      "sha256": "21353c2486540068e3128fcb9ad5e6ae06229ec386f0b58e795174d0e37739dc"
     },
     {
       "key": "inspiration/library/21c21e0c02822cfd499befd24bb303d15a06b807c58d1408162bc2959fd86ed3.jpg",
@@ -11728,6 +12394,11 @@
       "key": "inspiration/library/22d5c7f414a40d6175ebdcdaef2a4082cbd57eaf66605a2b25a4d2d92c794d6e.jpg",
       "bytes": 362686,
       "sha256": "22d5c7f414a40d6175ebdcdaef2a4082cbd57eaf66605a2b25a4d2d92c794d6e"
+    },
+    {
+      "key": "inspiration/library/235e27b9ba150ce2978291167a4dee85a348bbf3eb53632dca5c72a2de6b0491.jpg",
+      "bytes": 534042,
+      "sha256": "235e27b9ba150ce2978291167a4dee85a348bbf3eb53632dca5c72a2de6b0491"
     },
     {
       "key": "inspiration/library/23a3311a9613cb37113de3c7738736d026999a35a1cefc626dc652b516def737.jpg",
@@ -11860,6 +12531,11 @@
       "sha256": "2d075243d660416c0b45dae18c9a00eaa546dea0d0300689f0c79e2922cd9a58"
     },
     {
+      "key": "inspiration/library/2d1ebb6f455da31f7de6e42bd24d2198ad5f1d2ce506c8eff7ffff383df62f4a.webp",
+      "bytes": 49824,
+      "sha256": "2d1ebb6f455da31f7de6e42bd24d2198ad5f1d2ce506c8eff7ffff383df62f4a"
+    },
+    {
       "key": "inspiration/library/2d812f8fce5e705728e3f8bdbb0a44ca2f1efa102a292b2f43b51614d783d030.jpg",
       "bytes": 113861,
       "sha256": "2d812f8fce5e705728e3f8bdbb0a44ca2f1efa102a292b2f43b51614d783d030"
@@ -11948,6 +12624,11 @@
       "key": "inspiration/library/30aa8696001823fd7a36fc0d6e72547dd44792fdb994ff77bd7836b87867f710.jpg",
       "bytes": 329590,
       "sha256": "30aa8696001823fd7a36fc0d6e72547dd44792fdb994ff77bd7836b87867f710"
+    },
+    {
+      "key": "inspiration/library/3136d833236fc1cbc4ad24541ce6a47885cd5715de98edf1c078d3f0a72ad08e.jpg",
+      "bytes": 411876,
+      "sha256": "3136d833236fc1cbc4ad24541ce6a47885cd5715de98edf1c078d3f0a72ad08e"
     },
     {
       "key": "inspiration/library/31621e1dcbb287c2e48749c049a9037793a4a6548a579d5cb76c17e5108d4568.jpg",
@@ -12135,6 +12816,11 @@
       "sha256": "3d5b9cf3d8d61052778e888adc1e4c316c6015f21479f389225043933838cedb"
     },
     {
+      "key": "inspiration/library/3df769959b50fa1a90e69c7b46df77aa56cd487782a86b9c45351c3a89652a84.webp",
+      "bytes": 68452,
+      "sha256": "3df769959b50fa1a90e69c7b46df77aa56cd487782a86b9c45351c3a89652a84"
+    },
+    {
       "key": "inspiration/library/3e873d0fa3068f3e9912bd77b7b28dd957c5490018c37773983a47816a34e561.jpg",
       "bytes": 322765,
       "sha256": "3e873d0fa3068f3e9912bd77b7b28dd957c5490018c37773983a47816a34e561"
@@ -12303,6 +12989,11 @@
       "key": "inspiration/library/4a68acebb989eda76e9fb8dc52e84cd0af3988446b99218753047b9105082714.webp",
       "bytes": 17310,
       "sha256": "4a68acebb989eda76e9fb8dc52e84cd0af3988446b99218753047b9105082714"
+    },
+    {
+      "key": "inspiration/library/4b2a90c4d3f1655e00fb4bb6a535e778946fdda0a408c1d441dbeb414957239d.webp",
+      "bytes": 111328,
+      "sha256": "4b2a90c4d3f1655e00fb4bb6a535e778946fdda0a408c1d441dbeb414957239d"
     },
     {
       "key": "inspiration/library/4b3d2eb1c1784eb2624fdedd3777bac7f8a29b4c519ccac3475b6f00fa083115.jpg",
@@ -12750,6 +13441,16 @@
       "sha256": "661dd6148441b5e8cf16c2d549bdcb99e37bee448751ef29b8c7187c736dd507"
     },
     {
+      "key": "inspiration/library/665eb11097de7aaf10fe81cc035d1582bf23c8f012c58ed30d3698cbd006738b.webp",
+      "bytes": 41294,
+      "sha256": "665eb11097de7aaf10fe81cc035d1582bf23c8f012c58ed30d3698cbd006738b"
+    },
+    {
+      "key": "inspiration/library/666068c531e55d3769349f52c00ff99808a9550793bf33f0525920921b334ae0.webp",
+      "bytes": 105420,
+      "sha256": "666068c531e55d3769349f52c00ff99808a9550793bf33f0525920921b334ae0"
+    },
+    {
       "key": "inspiration/library/66ba7fbb193802736159eae88e979fa4ba87a86aae6d831957d2f5e3820d4193.jpg",
       "bytes": 85408,
       "sha256": "66ba7fbb193802736159eae88e979fa4ba87a86aae6d831957d2f5e3820d4193"
@@ -12795,6 +13496,11 @@
       "sha256": "69286fd9ebf676114e28caac9a56465d55a36a0a6131a46711ab5e4019ee6cc9"
     },
     {
+      "key": "inspiration/library/69c1a98455bc7ecfe7b4c4cb64cde875a431b134174bf410008d4f0b974bb5fa.jpg",
+      "bytes": 499306,
+      "sha256": "69c1a98455bc7ecfe7b4c4cb64cde875a431b134174bf410008d4f0b974bb5fa"
+    },
+    {
       "key": "inspiration/library/6a09781954d8031352db523b449120bf1f36958977dc539db933b6da6035ef24.jpg",
       "bytes": 360154,
       "sha256": "6a09781954d8031352db523b449120bf1f36958977dc539db933b6da6035ef24"
@@ -12823,6 +13529,11 @@
       "key": "inspiration/library/6be62c21bf4f1855550cd7a2fdf40de8e07b81e615abf68a429c90f4d820173a.jpg",
       "bytes": 110882,
       "sha256": "6be62c21bf4f1855550cd7a2fdf40de8e07b81e615abf68a429c90f4d820173a"
+    },
+    {
+      "key": "inspiration/library/6c03b1aeffd092b32f2e13e8f7c6d0799ae04c2da82424f8e41d01395aa13449.jpg",
+      "bytes": 159711,
+      "sha256": "6c03b1aeffd092b32f2e13e8f7c6d0799ae04c2da82424f8e41d01395aa13449"
     },
     {
       "key": "inspiration/library/6cf7e77367cede7ca9d3d615fc7365c284b1dd09f170081cf16b3dd61576bf56.jpg",
@@ -12930,6 +13641,11 @@
       "sha256": "71e028a31fb63e624cb680ebcefa0a4a99b2dbe7c329e86c7a199213d72c77ea"
     },
     {
+      "key": "inspiration/library/7234566c40fb4f28f353d08d70c9bc4ba77c894fcd1a5ddc6cb2b17791521ee3.webp",
+      "bytes": 131302,
+      "sha256": "7234566c40fb4f28f353d08d70c9bc4ba77c894fcd1a5ddc6cb2b17791521ee3"
+    },
+    {
       "key": "inspiration/library/7298bd89630a492bb3143d0aef018d54eba7e80c4e463a2d08be558bc709f2bd.jpg",
       "bytes": 145003,
       "sha256": "7298bd89630a492bb3143d0aef018d54eba7e80c4e463a2d08be558bc709f2bd"
@@ -12980,6 +13696,11 @@
       "sha256": "748f3854ab3e5d319e9f85df4a7834b63811b143c6badc60db58b2ebfcb52873"
     },
     {
+      "key": "inspiration/library/7497294c43508d98dc2c4661e75dc567fa3b62f52862acb25eaa3b399d9d8a7f.webp",
+      "bytes": 43486,
+      "sha256": "7497294c43508d98dc2c4661e75dc567fa3b62f52862acb25eaa3b399d9d8a7f"
+    },
+    {
       "key": "inspiration/library/74a3faf113a74b613ed710caa011cd29f99258c17a109eb9943bc896703a2e39.webp",
       "bytes": 23684,
       "sha256": "74a3faf113a74b613ed710caa011cd29f99258c17a109eb9943bc896703a2e39"
@@ -13008,6 +13729,11 @@
       "key": "inspiration/library/757410dfe7288ce10ec13135e6c3990684d11ff3146144cdfea85364ab196e12.jpg",
       "bytes": 93726,
       "sha256": "757410dfe7288ce10ec13135e6c3990684d11ff3146144cdfea85364ab196e12"
+    },
+    {
+      "key": "inspiration/library/7684841bf5328e2609ecc2044efcb82da2e62694c024c3f344fd354a4710cbab.webp",
+      "bytes": 53444,
+      "sha256": "7684841bf5328e2609ecc2044efcb82da2e62694c024c3f344fd354a4710cbab"
     },
     {
       "key": "inspiration/library/76a0e9280c6d7abb11e1bd8067f52843f036d918770aa009b5d8065166ad3c3a.jpg",
@@ -13108,6 +13834,16 @@
       "key": "inspiration/library/7c32eb5f21ea74153a9130d3ebcf6235f4c056a0815c726ff60e0f07310cd32d.jpg",
       "bytes": 363982,
       "sha256": "7c32eb5f21ea74153a9130d3ebcf6235f4c056a0815c726ff60e0f07310cd32d"
+    },
+    {
+      "key": "inspiration/library/7c3ea8d9f3c689027ff612d78ca9218df6c69cee5d06517aba101c9ceb44bdc5.webp",
+      "bytes": 76828,
+      "sha256": "7c3ea8d9f3c689027ff612d78ca9218df6c69cee5d06517aba101c9ceb44bdc5"
+    },
+    {
+      "key": "inspiration/library/7c7ddbbb5954937f717267b4af0827eb4a0a8e792c32252bcc8b9a9470f73eee.webp",
+      "bytes": 97660,
+      "sha256": "7c7ddbbb5954937f717267b4af0827eb4a0a8e792c32252bcc8b9a9470f73eee"
     },
     {
       "key": "inspiration/library/7c87bab9c9fa8527be63b469e99a66a788acb9ecf53422939eeb2a7decf0810f.jpg",
@@ -13310,6 +14046,11 @@
       "sha256": "86ba02fb0f2568a69fc062578db7c5e8dc8a95f53694d66e1e5df072e38a092d"
     },
     {
+      "key": "inspiration/library/86caed950c81ad8e03313d3e826a31c880b1bc5f91a9a35e5da59c2761953c8f.webp",
+      "bytes": 76570,
+      "sha256": "86caed950c81ad8e03313d3e826a31c880b1bc5f91a9a35e5da59c2761953c8f"
+    },
+    {
       "key": "inspiration/library/8721fe5bf029d2ab5d02e2408c37f58cdd4e60421812bb04c5368cc3d0c84721.jpg",
       "bytes": 324416,
       "sha256": "8721fe5bf029d2ab5d02e2408c37f58cdd4e60421812bb04c5368cc3d0c84721"
@@ -13378,6 +14119,11 @@
       "key": "inspiration/library/8daebb3786f06c1251749f76e3fae43c948a7341cbcf9dfd9d7f0ce0f48457a8.jpg",
       "bytes": 133968,
       "sha256": "8daebb3786f06c1251749f76e3fae43c948a7341cbcf9dfd9d7f0ce0f48457a8"
+    },
+    {
+      "key": "inspiration/library/8e2909719f985b3f5cb2c9fe6b814a063bed0bebe3cf90cf354a8cb219e94de9.webp",
+      "bytes": 46110,
+      "sha256": "8e2909719f985b3f5cb2c9fe6b814a063bed0bebe3cf90cf354a8cb219e94de9"
     },
     {
       "key": "inspiration/library/8e53d7f91b44cad49a2ab136f59acc4b49d744e2c911c7a00ce9db62f96219c7.jpg",
@@ -13495,6 +14241,11 @@
       "sha256": "94759b2e0ef6e05f9329e98ea36443cd9993de1727bee190dd12ff653a574fea"
     },
     {
+      "key": "inspiration/library/94c59902c4c9b0f45cb29dfed64b91e00b928ea0157cd45b5f20f1ea10c085be.webp",
+      "bytes": 67178,
+      "sha256": "94c59902c4c9b0f45cb29dfed64b91e00b928ea0157cd45b5f20f1ea10c085be"
+    },
+    {
       "key": "inspiration/library/9506b8933b2f47db5e376dbfb6a7aca29e20e627b44af26f2c8bc2baf18fe02e.jpg",
       "bytes": 842760,
       "sha256": "9506b8933b2f47db5e376dbfb6a7aca29e20e627b44af26f2c8bc2baf18fe02e"
@@ -13520,9 +14271,19 @@
       "sha256": "95f134925463e83ac3554df6a992e704f67185ba9de85b6d70e4c86c7bc9b902"
     },
     {
+      "key": "inspiration/library/9605db84855e0e20b135c607c52b837ee006c675d6fb99043be11c1e512e2410.webp",
+      "bytes": 51216,
+      "sha256": "9605db84855e0e20b135c607c52b837ee006c675d6fb99043be11c1e512e2410"
+    },
+    {
       "key": "inspiration/library/9653cb68ee9bf0601969abca465dc2aac8480cb7f96ecdc7c275e0b9dbbe1c00.jpg",
       "bytes": 169503,
       "sha256": "9653cb68ee9bf0601969abca465dc2aac8480cb7f96ecdc7c275e0b9dbbe1c00"
+    },
+    {
+      "key": "inspiration/library/96d0cc25a4a17cad82129d6e925de82bc0ad36436681202dec303ca5b9cb1f45.webp",
+      "bytes": 16986,
+      "sha256": "96d0cc25a4a17cad82129d6e925de82bc0ad36436681202dec303ca5b9cb1f45"
     },
     {
       "key": "inspiration/library/9723e2f8be141421202d24d8c000047073678e73bdac8aa59dff9e0964f48d89.jpg",
@@ -13555,6 +14316,11 @@
       "sha256": "9874e063aebbce357776a1adebba1a3c2071e007051174c36be593d2d1599e84"
     },
     {
+      "key": "inspiration/library/9878a9610833b8ad919bfbb3d65e5b38ba2109e73141784aea640d4f3274050c.webp",
+      "bytes": 37214,
+      "sha256": "9878a9610833b8ad919bfbb3d65e5b38ba2109e73141784aea640d4f3274050c"
+    },
+    {
       "key": "inspiration/library/98e2b80fb7eaa6e82a16da72a11b14302ffed6a7133e694db827b17f47475433.jpg",
       "bytes": 304743,
       "sha256": "98e2b80fb7eaa6e82a16da72a11b14302ffed6a7133e694db827b17f47475433"
@@ -13563,6 +14329,11 @@
       "key": "inspiration/library/9968f5a5d3f772ce1211f4a8bf6632bfa6b2402a016379063642704aa9e4aa39.jpg",
       "bytes": 64706,
       "sha256": "9968f5a5d3f772ce1211f4a8bf6632bfa6b2402a016379063642704aa9e4aa39"
+    },
+    {
+      "key": "inspiration/library/99a1d57a7a08b0b89150e5ab330e51562230f09d8fa96254ae98f9ad50e718c1.webp",
+      "bytes": 46670,
+      "sha256": "99a1d57a7a08b0b89150e5ab330e51562230f09d8fa96254ae98f9ad50e718c1"
     },
     {
       "key": "inspiration/library/9a3c70f2c300e457d372d81ce445a0129966b152b00f52130d4a34ca04441637.jpg",
@@ -13615,6 +14386,11 @@
       "sha256": "9e219df63d882dfacdb4a3c962310754e17942f901814ccd465cb0762eb1b81a"
     },
     {
+      "key": "inspiration/library/9eb85fff2b7e704dea0ca471aecd87ad708416d0a04f7adae83bdeb235adb1e3.webp",
+      "bytes": 110050,
+      "sha256": "9eb85fff2b7e704dea0ca471aecd87ad708416d0a04f7adae83bdeb235adb1e3"
+    },
+    {
       "key": "inspiration/library/9f364db079d7fbf6854f003853e5ef9803f8c8ecb8f992675e2a4936a5cc82e0.jpg",
       "bytes": 135927,
       "sha256": "9f364db079d7fbf6854f003853e5ef9803f8c8ecb8f992675e2a4936a5cc82e0"
@@ -13643,6 +14419,11 @@
       "key": "inspiration/library/a00da2e3de91c41b8126ad2ecb4bf27ddc80cf4cf326798fe8259749029cf3ff.jpg",
       "bytes": 125295,
       "sha256": "a00da2e3de91c41b8126ad2ecb4bf27ddc80cf4cf326798fe8259749029cf3ff"
+    },
+    {
+      "key": "inspiration/library/a0197a562b09b3301736036aeb761c39ae21d5dd99a0c9b5ece165b361fe99b5.webp",
+      "bytes": 35762,
+      "sha256": "a0197a562b09b3301736036aeb761c39ae21d5dd99a0c9b5ece165b361fe99b5"
     },
     {
       "key": "inspiration/library/a01aed9f03391c00af888746742ff666cabb5f9b14c3c8d63e214297e8b25eb2.jpg",
@@ -13813,6 +14594,16 @@
       "key": "inspiration/library/a928c566b3a85d40267cc19f70db492f0d2da1bce56c93d4311718789775a79f.webp",
       "bytes": 56834,
       "sha256": "a928c566b3a85d40267cc19f70db492f0d2da1bce56c93d4311718789775a79f"
+    },
+    {
+      "key": "inspiration/library/a943f00f095ce76118cf01af1b2ada25f70161b84427a1fb53f1c23bba0d7820.webp",
+      "bytes": 114242,
+      "sha256": "a943f00f095ce76118cf01af1b2ada25f70161b84427a1fb53f1c23bba0d7820"
+    },
+    {
+      "key": "inspiration/library/a9f1f57762196f77bf57f4914671c4450120c97c0359e561f43e93ac3181a786.webp",
+      "bytes": 166778,
+      "sha256": "a9f1f57762196f77bf57f4914671c4450120c97c0359e561f43e93ac3181a786"
     },
     {
       "key": "inspiration/library/a9fbef77478680ca3997fa0e80c96c792a4e1162bef89f74e581ed6565922a56.jpg",
@@ -14405,6 +15196,11 @@
       "sha256": "cc7dfdc9ac55979419b02b1184565da981466fadbe7af34d278d4bece1974b25"
     },
     {
+      "key": "inspiration/library/cc910458327cf7c8a07eeedd9c00eb5ab2af730f3f3688d74e78f9b743809687.webp",
+      "bytes": 120174,
+      "sha256": "cc910458327cf7c8a07eeedd9c00eb5ab2af730f3f3688d74e78f9b743809687"
+    },
+    {
       "key": "inspiration/library/ccc5e3a4cef1fb9f71dd2f5df02d1c74f5e50b6ff59c0727487a5738feced3fe.jpg",
       "bytes": 276039,
       "sha256": "ccc5e3a4cef1fb9f71dd2f5df02d1c74f5e50b6ff59c0727487a5738feced3fe"
@@ -14483,6 +15279,11 @@
       "key": "inspiration/library/d0e47196f79af0cab2d9c96c9495b87788d39285582a383ac7a9861c7c053d37.jpg",
       "bytes": 176071,
       "sha256": "d0e47196f79af0cab2d9c96c9495b87788d39285582a383ac7a9861c7c053d37"
+    },
+    {
+      "key": "inspiration/library/d16b9bda32a34d5902340c2a3da1a75d2e2243af6c1b5d24a6d56555e8b30b77.webp",
+      "bytes": 128836,
+      "sha256": "d16b9bda32a34d5902340c2a3da1a75d2e2243af6c1b5d24a6d56555e8b30b77"
     },
     {
       "key": "inspiration/library/d1c3bfaa2c895fc3631a2bf4dfb397a5493a3f70c31bd8d78af9e1a40af00aec.jpg",
@@ -14575,6 +15376,11 @@
       "sha256": "d7732a04512174ca4ffeccf061b758cb63a99cd87b396b4d336113192d1c499e"
     },
     {
+      "key": "inspiration/library/d7deed1373d0942ce17ec12ad7803501180041df59b54f246cf920766023461c.webp",
+      "bytes": 33502,
+      "sha256": "d7deed1373d0942ce17ec12ad7803501180041df59b54f246cf920766023461c"
+    },
+    {
       "key": "inspiration/library/d8cb0013f67f46b51507fc8134f8e5718b5c6efc2ff14a63d03bf9bf70daa4ab.jpg",
       "bytes": 156724,
       "sha256": "d8cb0013f67f46b51507fc8134f8e5718b5c6efc2ff14a63d03bf9bf70daa4ab"
@@ -14665,6 +15471,11 @@
       "sha256": "dbf0b18b7d6d57ae6ea6ed7a37705ae17c58948b663c35baa19d4915caa4dba7"
     },
     {
+      "key": "inspiration/library/dc4fa3d94ee174fbbd8111777ca07a09801a7ed5c5018beff22da8e3e80614a8.webp",
+      "bytes": 45084,
+      "sha256": "dc4fa3d94ee174fbbd8111777ca07a09801a7ed5c5018beff22da8e3e80614a8"
+    },
+    {
       "key": "inspiration/library/dc5487f4fc7f40e1cb9c25f7eb9464afe3c6851b0d1875bacb7cdc9f0e4e5cfb.jpg",
       "bytes": 131380,
       "sha256": "dc5487f4fc7f40e1cb9c25f7eb9464afe3c6851b0d1875bacb7cdc9f0e4e5cfb"
@@ -14713,6 +15524,11 @@
       "key": "inspiration/library/dd76af06f12d2ab4d7dffacf84cfa2bfc19452a06592856c19664af624d9b4c0.jpg",
       "bytes": 332799,
       "sha256": "dd76af06f12d2ab4d7dffacf84cfa2bfc19452a06592856c19664af624d9b4c0"
+    },
+    {
+      "key": "inspiration/library/ddd9a49b32009d30774dfe5395cec6bd3fdc4469a20e05c3b839a361e2d9c295.webp",
+      "bytes": 115018,
+      "sha256": "ddd9a49b32009d30774dfe5395cec6bd3fdc4469a20e05c3b839a361e2d9c295"
     },
     {
       "key": "inspiration/library/de139221ecbacc2dde11925958c9f56657f909470a2d4f8f3b413c42b698639d.jpg",
@@ -14825,6 +15641,11 @@
       "sha256": "e4c7b2b461413b69a9c71fd7b0497eecaf8e29e817d9f6c0f81ca9aebd2e2ab3"
     },
     {
+      "key": "inspiration/library/e5561abc7d01e33789dd654df9d0b1ffe648f208c5b0c846fc49afa5c6b8aca7.webp",
+      "bytes": 50360,
+      "sha256": "e5561abc7d01e33789dd654df9d0b1ffe648f208c5b0c846fc49afa5c6b8aca7"
+    },
+    {
       "key": "inspiration/library/e5a3e9c254f741bfa20f93309e6e9e5e7f0c203cc27ce02d578d0452f3bbe786.jpg",
       "bytes": 98413,
       "sha256": "e5a3e9c254f741bfa20f93309e6e9e5e7f0c203cc27ce02d578d0452f3bbe786"
@@ -14905,6 +15726,11 @@
       "sha256": "ebabe7bffee87868be343c5dba2e356b12906b8da8aaa14487b457541777b7ff"
     },
     {
+      "key": "inspiration/library/ec2881d7b0c6a03c165d9a2267062382ea4b26a538e766eedeec8ea2e4991cbb.webp",
+      "bytes": 51994,
+      "sha256": "ec2881d7b0c6a03c165d9a2267062382ea4b26a538e766eedeec8ea2e4991cbb"
+    },
+    {
       "key": "inspiration/library/ec2d01ae2588494fdf360405b7824f4e26555ece778f651dc03966f8b3ee5000.webp",
       "bytes": 25998,
       "sha256": "ec2d01ae2588494fdf360405b7824f4e26555ece778f651dc03966f8b3ee5000"
@@ -14928,6 +15754,11 @@
       "key": "inspiration/library/ee31a0e9330520562798f10007b76c8429bf0c1430dc9aa5b9f58c988bda7bc0.jpg",
       "bytes": 164928,
       "sha256": "ee31a0e9330520562798f10007b76c8429bf0c1430dc9aa5b9f58c988bda7bc0"
+    },
+    {
+      "key": "inspiration/library/ee53c0370c7b21ba90681c0bdd07f92507c58e7cbfe3e2f69b685a76ccc1e3fe.webp",
+      "bytes": 50956,
+      "sha256": "ee53c0370c7b21ba90681c0bdd07f92507c58e7cbfe3e2f69b685a76ccc1e3fe"
     },
     {
       "key": "inspiration/library/ee648715bf191ce52a751171335e375ebc8c35325daa1918dbed6665a7283d42.webp",
@@ -15068,6 +15899,11 @@
       "key": "inspiration/library/f690823cac904c5564a598184e24891cd658e553561b60dfa20f03317360fba1.jpg",
       "bytes": 131153,
       "sha256": "f690823cac904c5564a598184e24891cd658e553561b60dfa20f03317360fba1"
+    },
+    {
+      "key": "inspiration/library/f827a4160aec58d02c43a7fe96cf7861629e69a28eaeed175ab23b0e346652a3.webp",
+      "bytes": 77424,
+      "sha256": "f827a4160aec58d02c43a7fe96cf7861629e69a28eaeed175ab23b0e346652a3"
     },
     {
       "key": "inspiration/library/f890c3e2ecbcfa381de2cd77f181b38e61300f6a65d9dd682933345b3fb55baf.webp",

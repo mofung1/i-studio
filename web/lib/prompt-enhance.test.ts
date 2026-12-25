@@ -72,3 +72,19 @@ it('explains malformed AI responses instead of exposing a JSON parser error', as
     'AI 返回的内容格式异常',
   )
 })
+
+it('refreshes account balance after a successful prompt optimization', async () => {
+  const onRefresh = vi.fn()
+  window.addEventListener('istudio-account-refresh', onRefresh)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ text: '优化后文案', chargedMinor: 100, availableMinor: 900 })),
+    ),
+  )
+  const result = await enhancePrompt({ target: 'prompt', text: '产品摄影' })
+  window.removeEventListener('istudio-account-refresh', onRefresh)
+  expect(result.chargedMinor).toBe(100)
+  expect(result.availableMinor).toBe(900)
+  expect(onRefresh).toHaveBeenCalledTimes(1)
+})

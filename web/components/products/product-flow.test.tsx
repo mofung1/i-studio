@@ -3,7 +3,12 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ProductCreation } from './product-creation'
-import { productFields, type CommerceProduct, type ProductVersion } from '@/lib/products'
+import {
+  productFields,
+  productCreationDraftKey,
+  type CommerceProduct,
+  type ProductVersion,
+} from '@/lib/products'
 import type { PublicImageModel } from '@/lib/generation-models'
 
 vi.mock('@/components/account-provider', () => ({
@@ -99,6 +104,10 @@ function Harness({ maskEditing = true }: { maskEditing?: boolean }) {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  })
   localStorage.clear()
   sessionStorage.clear()
   localStorage.setItem('istudio-access-token', 'customer-session')
@@ -204,6 +213,7 @@ afterEach(async () => {
   container.remove()
   localStorage.clear()
   sessionStorage.clear()
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -335,4 +345,388 @@ it('blocks generation with unsaved product edits and only opens mask editing for
   expect(button('局部修改').disabled).toBe(true)
   expect(container.textContent).toContain('档案有未保存的修改')
   expect(submissions).toHaveLength(0)
+})
+
+it('offers extended capability controls for capable models and submits selected background and quality', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      transparentBackground: true,
+      upscale: true,
+      quality: 'high',
+      aspectRatios: ['1:1', '2:3', '3:4'],
+    },
+  }
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={{ ...product }}
+        dirty={false}
+        editorBusy={false}
+        models={[extended]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  const trigger = (label: string) =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  const open = async (label: string) =>
+    act(async () =>
+      trigger(label).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      ),
+    )
+  const choose = async (text: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+        .find((element) => element.textContent === text)!
+        .click(),
+    )
+  await open('背景')
+  await choose('透明背景')
+  await open('画质档位')
+  await choose('高')
+  const footer = container.querySelector('[aria-label="选择用途与生成"] footer')!
+  await act(async () => button('生成商品主图', footer).click())
+  expect(submissions[0]).toMatchObject({ background: 'transparent', quality: 'high', count: 1 })
+  expect(submissions[0]).not.toHaveProperty('imageTask')
+})
+
+it('resets background and quality when switching to upscale and enforces a single input image', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      transparentBackground: true,
+      upscale: true,
+      quality: 'high',
+    },
+  }
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={{ ...product, referenceAssetIds: [] }}
+        dirty={false}
+        editorBusy={false}
+        models={[extended]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  const trigger = (label: string) =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!
+  const open = async (label: string) =>
+    act(async () =>
+      trigger(label).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      ),
+    )
+  const choose = async (text: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+        .find((element) => element.textContent === text)!
+        .click(),
+    )
+  await open('背景')
+  await choose('透明背景')
+  await open('生成任务')
+  await choose('高清放大')
+  expect(trigger('背景').disabled).toBe(true)
+  expect(trigger('背景').textContent).toContain('默认')
+  const footer = container.querySelector('[aria-label="选择用途与生成"] footer')!
+  await act(async () => button('生成商品主图', footer).click())
+  expect(submissions[0]).toMatchObject({ imageTask: 'upscale', count: 1 })
+  expect(submissions[0]).not.toHaveProperty('background')
+  expect(submissions[0]).not.toHaveProperty('quality')
+})
+
+it('keeps restored extended settings when capabilities are unavailable or missing', async () => {
+  const key = productCreationDraftKey('customer-1', product.id)
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      purpose: 'main',
+      instructions: '',
+      modelId: 'model-1',
+      aspectRatio: '1:1',
+      resolution: '1K',
+      count: 1,
+      background: 'transparent',
+      imageTask: 'generate',
+      quality: 'high',
+    }),
+  )
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+    background: 'transparent',
+    imageTask: 'generate',
+    quality: 'high',
+  })
+  const legacy: PublicImageModel = { ...model, capabilities: undefined }
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[legacy]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+    background: 'transparent',
+    imageTask: 'generate',
+    quality: 'high',
+  })
+})
+
+it('resets extended settings only when the selected model explicitly lacks them', async () => {
+  const key = productCreationDraftKey('customer-1', product.id)
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      purpose: 'main',
+      instructions: '',
+      modelId: 'model-1',
+      aspectRatio: '1:1',
+      resolution: '1K',
+      count: 1,
+      background: 'transparent',
+      imageTask: 'upscale',
+      quality: 'high',
+    }),
+  )
+  const limited: PublicImageModel = {
+    ...model,
+    capabilities: { referenceImages: true, aspectRatios: ['1:1'], resolutions: ['1K'] },
+  }
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[limited]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({
+    background: 'auto',
+    imageTask: 'generate',
+    quality: 'auto',
+  })
+})
+
+it('keeps 4K for normal generation while Gemini native mask edits are capped at 2K', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      resolutions: ['1K', '2K', '4K'],
+      maskEditResolutions: ['1K', '2K'],
+    },
+  }
+  const key = productCreationDraftKey('customer-1', product.id)
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      purpose: 'main',
+      instructions: '',
+      modelId: 'model-1',
+      aspectRatio: '1:1',
+      resolution: '4K',
+      count: 1,
+    }),
+  )
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[extended]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  const footer = container.querySelector('[aria-label="选择用途与生成"] footer')!
+  await act(async () => button('生成商品主图', footer).click())
+  expect(submissions[0]).toMatchObject({ resolution: '4K' })
+})
+
+it('submits Gemini native mask edits with a 2K resolution when 4K is selected', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      resolutions: ['1K', '2K', '4K'],
+      maskEditResolutions: ['1K', '2K'],
+    },
+  }
+  const key = productCreationDraftKey('customer-1', product.id)
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      purpose: 'main',
+      instructions: '',
+      modelId: 'model-1',
+      aspectRatio: '1:1',
+      resolution: '4K',
+      count: 1,
+    }),
+  )
+  versions = [
+    {
+      assetId: 'result-old',
+      contentPath: '/v1/assets/result-old/content',
+      thumbnailPath: '',
+      taskId: 'task-old',
+      purpose: 'main',
+      parentAssetId: '',
+      productVersion: 3,
+      adopted: false,
+      createdAt: '',
+      width: 200,
+      height: 100,
+      sizeBytes: 100,
+    },
+  ]
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[extended]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  await act(async () => button('局部修改').click())
+  const dialog = document.querySelector('[role="dialog"]')!
+  const image = dialog.querySelector('img')!
+  Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } })
+  await act(async () => image.dispatchEvent(new Event('load')))
+  await act(async () => {
+    dialog.querySelector('details')!.open = true
+    button('添加矩形', dialog).click()
+  })
+  await fill('修改说明', '将选中区域改为浅灰色桌面', dialog)
+  await settle()
+  await act(async () => button('生成修改版本', dialog).click())
+  expect(submissions[0]).toMatchObject({
+    parentAssetId: 'result-old',
+    maskAssetId: 'mask-1',
+    resolution: '2K',
+    count: 1,
+  })
+})
+
+async function submitMaskEditWithModel(extended: PublicImageModel) {
+  const key = productCreationDraftKey('customer-1', product.id)
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      purpose: 'main',
+      instructions: '',
+      modelId: 'model-1',
+      aspectRatio: '1:1',
+      resolution: '4K',
+      count: 1,
+    }),
+  )
+  versions = [
+    {
+      assetId: 'result-old',
+      contentPath: '/v1/assets/result-old/content',
+      thumbnailPath: '',
+      taskId: 'task-old',
+      purpose: 'main',
+      parentAssetId: '',
+      productVersion: 3,
+      adopted: false,
+      createdAt: '',
+      width: 200,
+      height: 100,
+      sizeBytes: 100,
+    },
+  ]
+  await act(async () =>
+    root.render(
+      <ProductCreation
+        product={saved}
+        dirty={false}
+        editorBusy={false}
+        models={[extended]}
+        onProductUpdated={() => {}}
+      />,
+    ),
+  )
+  await settle()
+  await act(async () => button('局部修改').click())
+  const dialog = document.querySelector('[role="dialog"]')!
+  const image = dialog.querySelector('img')!
+  Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } })
+  await act(async () => image.dispatchEvent(new Event('load')))
+  await act(async () => {
+    dialog.querySelector('details')!.open = true
+    button('添加矩形', dialog).click()
+  })
+  await fill('修改说明', '将选中区域改为浅灰色桌面', dialog)
+  await settle()
+  await act(async () => button('生成修改版本', dialog).click())
+  return submissions[0]
+}
+
+it('keeps and submits 4K for OpenAI Images mask edits', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      resolutions: ['1K', '2K', '4K'],
+      maskEditResolutions: ['1K', '2K', '4K'],
+    },
+  }
+  expect(await submitMaskEditWithModel(extended)).toMatchObject({
+    parentAssetId: 'result-old',
+    maskAssetId: 'mask-1',
+    resolution: '4K',
+    count: 1,
+  })
+})
+
+it('does not guess a mask resolution cap when server metadata is absent', async () => {
+  const extended: PublicImageModel = {
+    ...model,
+    capabilities: {
+      ...model.capabilities!,
+      resolutions: ['1K', '2K', '4K'],
+    },
+  }
+  expect(await submitMaskEditWithModel(extended)).toMatchObject({
+    parentAssetId: 'result-old',
+    maskAssetId: 'mask-1',
+    resolution: '4K',
+    count: 1,
+  })
 })

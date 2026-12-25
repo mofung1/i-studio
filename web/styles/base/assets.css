@@ -534,7 +534,7 @@
   height: 32px;
   display: grid;
   place-items: center;
-  color: var(--background);
+  color: #ffffff;
   background: rgba(23, 23, 23, 0.68);
   border: 0;
   border-radius: 7px;
@@ -543,6 +543,7 @@
 }
 
 .result-image-actions button:hover {
+  color: #ffffff;
   background: rgba(23, 23, 23, 0.9);
 }
 
@@ -559,6 +560,7 @@
 
 .result-action-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   height: 36px;
@@ -568,6 +570,7 @@
   border: 1px solid var(--line-hover);
   border-radius: 8px;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 150ms ease,

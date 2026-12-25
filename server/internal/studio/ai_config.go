@@ -182,6 +182,10 @@ func (a *aiConfigStore) decryptValue(id, encrypted string) (string, error) {
 }
 
 func (a *aiConfigStore) withConfig(write bool, fn func(*aiConfiguration) error) error {
+	return a.withConfigTx(write, func(state *aiConfiguration, _ *sql.Tx) error { return fn(state) })
+}
+
+func (a *aiConfigStore) withConfigTx(write bool, fn func(*aiConfiguration, *sql.Tx) error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	state := aiConfiguration{Endpoints: []endpointConfig{}, Templates: []promptTemplate{}}
@@ -205,7 +209,7 @@ func (a *aiConfigStore) withConfig(write bool, fn func(*aiConfiguration) error) 
 		} else if !os.IsNotExist(err) {
 			return err
 		}
-		if err := fn(&state); err != nil {
+		if err := fn(&state, nil); err != nil {
 			return err
 		}
 		if !write {
@@ -293,7 +297,7 @@ func (a *aiConfigStore) withConfig(write bool, fn func(*aiConfiguration) error) 
 	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE key='legacy_ai_import')").Scan(&state.LegacyMigrated); err != nil {
 		return err
 	}
-	if err := fn(&state); err != nil {
+	if err := fn(&state, tx); err != nil {
 		return err
 	}
 	if write {
@@ -403,6 +407,43 @@ func (a *aiConfigStore) hasAny(purpose string) bool {
 	return err == nil
 }
 
+// resolveAgentEndpoint picks the preferred enabled prompt endpoint for multi-turn
+// image agent orchestration, prioritizing explicit agent+default, explicit agent,
+// vision+default, then default prompt endpoint.
+func (a *aiConfigStore) resolveAgentEndpoint() (endpointConfig, error) {
+	endpoints, err := a.list()
+	if err != nil {
+		return endpointConfig{}, err
+	}
+	enabled := make([]endpointConfig, 0, len(endpoints))
+	for _, e := range endpoints {
+		if e.Purpose == "prompt" && e.Enabled {
+			enabled = append(enabled, e)
+		}
+	}
+	for _, e := range enabled {
+		if e.Capabilities["agent"] && e.IsDefault {
+			return e, nil
+		}
+	}
+	for _, e := range enabled {
+		if e.Capabilities["agent"] {
+			return e, nil
+		}
+	}
+	for _, e := range enabled {
+		if e.Capabilities["vision"] && e.IsDefault {
+			return e, nil
+		}
+	}
+	for _, e := range enabled {
+		if e.Capabilities["vision"] {
+			return e, nil
+		}
+	}
+	return a.resolve("prompt", "", "")
+}
+
 func validateEndpoint(input *endpointInput) error {
 	input.Name = strings.TrimSpace(input.Name)
 	input.BaseURL = strings.TrimRight(strings.TrimSpace(input.BaseURL), "/")
@@ -442,7 +483,7 @@ func (a *aiConfigStore) save(id string, input endpointInput) (endpointConfig, er
 	if err := validateEndpoint(&input); err != nil {
 		return result, err
 	}
-	err := a.withConfig(true, func(state *aiConfiguration) error {
+	err := a.withConfigTx(true, func(state *aiConfiguration, tx *sql.Tx) error {
 		index := -1
 		for i, e := range state.Endpoints {
 			if e.ID == id {
@@ -456,6 +497,15 @@ func (a *aiConfigStore) save(id string, input endpointInput) (endpointConfig, er
 		}
 		if id != "" && index < 0 {
 			return sql.ErrNoRows
+		}
+		if index >= 0 && result.Protocol != input.Protocol && tx != nil {
+			var activeBinding bool
+			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM public_model_channels WHERE endpoint_id=$1 AND is_active)", id).Scan(&activeBinding); err != nil {
+				return err
+			}
+			if activeBinding {
+				return errors.New("该服务仍有已上架模型的主渠道绑定，请先切换或解除绑定后再修改协议")
+			}
 		}
 		if id == "" {
 			id = idgen.New()
@@ -559,7 +609,7 @@ func (a *aiConfigStore) migrateLegacy() error {
 		if !state.LegacyMigrated && len(state.Endpoints) == 0 {
 			inputs := []endpointInput{}
 			if key := strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")); key != "" {
-				inputs = append(inputs, endpointInput{Name: "DeepSeek", Purpose: "prompt", Protocol: "openai_chat", BaseURL: runtimeconfig.Env("DEEPSEEK_BASE_URL", "https://api.deepseek.com"), APIKey: key, Model: runtimeconfig.Env("DEEPSEEK_MODEL", "deepseek-flash"), TimeoutSeconds: clampInt(parseQueryInt(runtimeconfig.Env("DEEPSEEK_TIMEOUT_SECONDS", "60"), 60), 1, 600), Capabilities: map[string]bool{"vision": true}, Enabled: true, IsDefault: true})
+				inputs = append(inputs, endpointInput{Name: "DeepSeek", Purpose: "prompt", Protocol: "openai_chat", BaseURL: runtimeconfig.Env("DEEPSEEK_BASE_URL", "https://api.deepseek.com"), APIKey: key, Model: runtimeconfig.Env("DEEPSEEK_MODEL", "deepseek-flash"), TimeoutSeconds: clampInt(parseQueryInt(runtimeconfig.Env("DEEPSEEK_TIMEOUT_SECONDS", "60"), 60), 1, 600), Capabilities: map[string]bool{"vision": true, "agent": true}, Enabled: true, IsDefault: true})
 			}
 			for _, input := range inputs {
 				if err := validateEndpoint(&input); err != nil {

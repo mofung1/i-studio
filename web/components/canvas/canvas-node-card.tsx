@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
+  Check,
   Copy,
   Delete,
   Download,
@@ -9,8 +10,12 @@ import {
   ImagePlus,
   Link2,
   Loader2,
+  Maximize2,
   Pin,
+  Play,
+  Sparkles,
   Type,
+  Upload,
   Video,
   Wand2,
   X,
@@ -20,14 +25,20 @@ import { AuthenticatedImage, downloadProtectedAsset } from '@/components/authent
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/select'
 import { AssetPicker } from '@/components/workbench/asset-picker'
 import { completeText, deleteGeneratedAsset, getAccessToken, uploadAsset } from '@/lib/api'
-import type { CreationImage } from '@/lib/creation-images'
+import {
+  creationImageTypes,
+  maxCreationImageSize,
+  type CreationImage,
+} from '@/lib/creation-images'
 import type { GeneralGenerationInput } from '@/lib/contracts'
-import type { PublicImageModel } from '@/lib/generation-models'
+import { compatibleImageParameters, type PublicImageModel } from '@/lib/generation-models'
 import {
   assetIdFromContentPath,
   canvasNodeDefaults,
+  canvasReferenceNodeDefaults,
   imageNodeData,
   imageNodeResult,
+  isReferenceImageNode,
   resolveReferenceImages,
   textNodeData,
   type CanvasImageNodeResult,
@@ -38,10 +49,32 @@ import { useCanvasImageGeneration } from './use-canvas-generation'
 
 const activeStatuses = new Set(['queued', 'processing', 'waiting_provider'])
 
+const DEFAULT_ASPECT_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9']
+const DEFAULT_RESOLUTIONS = ['1K', '2K', '4K']
+const STYLE_OPTIONS = [
+  { value: 'unspecified', label: '风格默认' },
+  { value: 'studio', label: '棚拍质感' },
+  { value: 'minimal', label: '极简留白' },
+  { value: 'fresh', label: '清新自然' },
+  { value: 'technology', label: '科技未来' },
+  { value: 'guochao', label: '东方国潮' },
+  { value: 'handdrawn', label: '手绘插画' },
+] as const
+
+const TEXT_INSTRUCTION_PRESETS = [
+  { label: '扩写提示词', value: '扩写为适合 AI 生图的高清中文视觉提示词，补充光影、材质与构图细节，直接输出提示词' },
+  { label: '图生文反推', value: '详细分析输入图片的主体特征、构图机位、光线与风格，输出一段可直接用于 AI 生图的提示词' },
+  { label: '译为英文', value: '将输入内容准确润色并翻译为英文 AI 绘图提示词，直接输出英文结果' },
+]
+
 interface CanvasNodeCardProps {
   node: CanvasNode
   selected: boolean
   active: boolean
+  stale?: boolean
+  hasDownstream?: boolean
+  pipelineBusy?: boolean
+  runSignal?: number
   imageEndpoints: PublicImageModel[]
   promptEnhanceEnabled: boolean
   /** 上游注入的参考图（图生图 / 图生文）资产 ID，按连线顺序展开 */
@@ -53,6 +86,9 @@ interface CanvasNodeCardProps {
   onDelete: () => void
   onDuplicate: () => void
   onBeforeGenerate: () => void
+  onRunDownstream?: () => void
+  onRunComplete?: (succeeded: boolean) => void
+  onPreviewImages?: (paths: string[], index: number) => void
   onUpdate: (patch: Partial<CanvasNode>) => void
   onSize: (id: string, width: number, height: number) => void
 }
@@ -61,6 +97,10 @@ export function CanvasNodeCard({
   node,
   selected,
   active,
+  stale = false,
+  hasDownstream = false,
+  pipelineBusy = false,
+  runSignal = 0,
   imageEndpoints,
   promptEnhanceEnabled,
   referenceImages,
@@ -70,13 +110,24 @@ export function CanvasNodeCard({
   onDelete,
   onDuplicate,
   onBeforeGenerate,
+  onRunDownstream,
+  onRunComplete,
+  onPreviewImages,
   onUpdate,
   onSize,
 }: CanvasNodeCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  const label = canvasNodeDefaults[node.type].label
-  const Icon = node.type === 'text' ? Type : node.type === 'image' ? ImageIcon : Video
-  const config = node.type === 'image' ? imageNodeData(node) : null
+  const isRef = isReferenceImageNode(node)
+  const label = isRef ? canvasReferenceNodeDefaults.label : canvasNodeDefaults[node.type].label
+  const Icon = isRef
+    ? ImagePlus
+    : node.type === 'text'
+      ? Type
+      : node.type === 'image'
+        ? Sparkles
+        : Video
+  const config = node.type === 'image' && !isRef ? imageNodeData(node) : null
+  const refData = isRef ? imageNodeData(node) : null
   const endpoint = config && imageEndpoints.find((item) => item.id === config.endpointId)
   const model = endpoint?.name || config?.model || (!config?.endpointId && imageEndpoints[0]?.name)
 
@@ -96,7 +147,7 @@ export function CanvasNodeCard({
   return (
     <div
       ref={cardRef}
-      className={`canvas-node is-${node.type}${selected ? ' is-selected' : ''}${active ? ' is-active' : ''}`}
+      className={`canvas-node is-${node.type}${isRef ? ' is-reference' : ''}${selected ? ' is-selected' : ''}${active ? ' is-active' : ''}`}
       style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
       onPointerDown={(event) => {
         if (event.currentTarget.contains(event.target as Node)) onPointerDown(event)
@@ -115,9 +166,20 @@ export function CanvasNodeCard({
           </span>
           {label}
         </span>
+        {stale && (
+          <span className="canvas-node-stale-badge" title="上游节点已有新输出，建议重新生成">
+            上游已更新
+          </span>
+        )}
+        {refData && (
+          <span className="canvas-node-spec">{refData.inputAssetIds.length} / 6 张</span>
+        )}
         {config && model && (
-          <span className="canvas-node-spec" title={`${model} / ${config.aspectRatio}`}>
-            {model} / {config.aspectRatio}
+          <span
+            className="canvas-node-spec"
+            title={`${model} · ${config.aspectRatio} · ${config.resolution}`}
+          >
+            {model} · {config.aspectRatio} · {config.resolution}
           </span>
         )}
         <div className="canvas-node-actions">
@@ -130,7 +192,7 @@ export function CanvasNodeCard({
               onDuplicate()
             }}
             aria-label={`复制${label}节点`}
-            title="复制节点"
+            title="复制节点 (⌘D)"
           >
             <Copy size={13} aria-hidden="true" />
           </button>
@@ -156,7 +218,18 @@ export function CanvasNodeCard({
             promptEnhanceEnabled={promptEnhanceEnabled}
             referenceImages={referenceImages}
             referenceTexts={referenceTexts}
+            hasDownstream={hasDownstream}
+            pipelineBusy={pipelineBusy}
+            runSignal={runSignal}
             onBeforeGenerate={onBeforeGenerate}
+            onRunDownstream={onRunDownstream}
+            onRunComplete={onRunComplete}
+            onUpdate={onUpdate}
+          />
+        ) : isRef ? (
+          <ReferenceImageNodeBody
+            node={node}
+            onPreviewImages={onPreviewImages}
             onUpdate={onUpdate}
           />
         ) : node.type === 'image' ? (
@@ -165,11 +238,17 @@ export function CanvasNodeCard({
             imageEndpoints={imageEndpoints}
             referenceImages={referenceImages}
             referenceTexts={referenceTexts}
+            hasDownstream={hasDownstream}
+            pipelineBusy={pipelineBusy}
+            runSignal={runSignal}
             onBeforeGenerate={onBeforeGenerate}
+            onRunDownstream={onRunDownstream}
+            onRunComplete={onRunComplete}
+            onPreviewImages={onPreviewImages}
             onUpdate={onUpdate}
           />
         ) : (
-          <p className="canvas-node-placeholder">视频节点 · 预留类型</p>
+          <p className="canvas-node-placeholder">视频节点 · 即将支持</p>
         )}
       </div>
     </div>
@@ -188,23 +267,283 @@ function formatResultMeta(detail?: { width: number; height: number; elapsedMs: n
   return parts.join(' · ')
 }
 
+function insertReferenceToken(
+  textarea: HTMLTextAreaElement | null,
+  currentValue: string,
+  index: number,
+  onChange: (next: string) => void,
+) {
+  const token = `@图${index + 1}`
+  if (!textarea) {
+    const glue = currentValue && !/\s$/.test(currentValue) ? ' ' : ''
+    onChange(`${currentValue}${glue}${token} `)
+    return
+  }
+  const start = textarea.selectionStart ?? currentValue.length
+  const end = textarea.selectionEnd ?? currentValue.length
+  const before = currentValue.slice(0, start)
+  const after = currentValue.slice(end)
+  const padLeft = before && !/\s$/.test(before) ? ' ' : ''
+  const padRight = after && !/^\s/.test(after) ? ' ' : ''
+  const next = `${before}${padLeft}${token}${padRight}${after}`
+  onChange(next)
+  window.requestAnimationFrame(() => {
+    textarea.focus()
+    const pos = before.length + padLeft.length + token.length + padRight.length
+    textarea.setSelectionRange(pos, pos)
+  })
+}
+
+function filterValidImageFiles(files: File[]): File[] {
+  return files.filter(
+    (file) => creationImageTypes.includes(file.type) && file.size <= maxCreationImageSize,
+  )
+}
+
+function ReferenceImageNodeBody({
+  node,
+  onPreviewImages,
+  onUpdate,
+}: {
+  node: CanvasNode
+  onPreviewImages?: (paths: string[], index: number) => void
+  onUpdate: (patch: Partial<CanvasNode>) => void
+}) {
+  const data = imageNodeData(node)
+  const [picking, setPicking] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+  const [dragActive, setDragActive] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const inputAssetIds = useRef(data.inputAssetIds)
+  inputAssetIds.current = data.inputAssetIds
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  const uploadImages = async (images: CreationImage[]) => {
+    if (images.length === 0) return
+    const token = getAccessToken()
+    if (!token) {
+      setError('登录状态已失效，请重新登录')
+      return
+    }
+    setUploading(true)
+    setError('')
+    const ids: string[] = []
+    try {
+      for (const image of images) {
+        ids.push(await uploadAsset(image, token))
+        if (!alive.current || token !== getAccessToken()) return
+      }
+    } catch (reason) {
+      if (alive.current && token === getAccessToken()) {
+        setError(reason instanceof Error ? reason.message : '上传图片失败，请重试')
+      }
+    } finally {
+      if (alive.current) {
+        setUploading(false)
+        if (ids.length && token === getAccessToken()) {
+          const merged = [...new Set([...inputAssetIds.current, ...ids])].slice(0, 6)
+          onUpdate({ data: { inputAssetIds: merged } })
+        }
+      }
+    }
+  }
+
+  const togglePin = (assetId: string) => {
+    const next = data.referenceAssetIds.includes(assetId)
+      ? data.referenceAssetIds.filter((id) => id !== assetId)
+      : [...data.referenceAssetIds, assetId]
+    onUpdate({ data: { referenceAssetIds: next } })
+  }
+
+  const removeImage = (assetId: string) => {
+    onUpdate({
+      data: {
+        inputAssetIds: data.inputAssetIds.filter((id) => id !== assetId),
+        referenceAssetIds: data.referenceAssetIds.filter((id) => id !== assetId),
+      },
+    })
+  }
+
+  const paths = data.inputAssetIds.map((id) => `/v1/assets/${id}/content`)
+
+  return (
+    <div
+      className={`canvas-node-form canvas-ref-dropzone${dragActive ? ' is-drag-over' : ''}`}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault()
+          event.stopPropagation()
+          setDragActive(true)
+        }
+      }}
+      onDragLeave={() => setDragActive(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setDragActive(false)
+        const files = filterValidImageFiles(Array.from(event.dataTransfer.files))
+        if (files.length === 0) {
+          setError('仅支持 10MB 以内的 JPG / PNG / WebP 图片')
+          return
+        }
+        void uploadImages(files.slice(0, 6 - data.inputAssetIds.length))
+      }}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = filterValidImageFiles(Array.from(event.target.files ?? []))
+          event.target.value = ''
+          if (files.length > 0) void uploadImages(files.slice(0, 6 - data.inputAssetIds.length))
+        }}
+      />
+
+      {paths.length > 0 ? (
+        <div className={`canvas-ref-grid${paths.length === 1 ? ' is-single' : ''}`}>
+          {data.inputAssetIds.map((assetId, idx) => {
+            const path = `/v1/assets/${assetId}/content`
+            const isPinned = data.referenceAssetIds.includes(assetId)
+            return (
+              <div key={assetId} className="canvas-ref-card">
+                <button
+                  type="button"
+                  className="canvas-ref-preview-btn"
+                  onPointerDown={stopPointer}
+                  onClick={() => onPreviewImages?.(paths, idx)}
+                  title="点击查看大图"
+                >
+                  <AuthenticatedImage
+                    path={path}
+                    alt={`参考图 ${idx + 1}`}
+                    className="canvas-ref-image"
+                  />
+                </button>
+                {data.inputAssetIds.length > 1 && (
+                  <button
+                    type="button"
+                    className={`canvas-ref-pin${isPinned ? ' is-active' : ''}`}
+                    title={isPinned ? '取消指定输出' : '仅输出此图给下游'}
+                    onPointerDown={stopPointer}
+                    onClick={() => togglePin(assetId)}
+                  >
+                    <Pin size={11} aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="canvas-ref-remove"
+                  aria-label="移除参考图"
+                  title="移除"
+                  onPointerDown={stopPointer}
+                  onClick={() => removeImage(assetId)}
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="canvas-ref-empty"
+          disabled={uploading}
+          onPointerDown={stopPointer}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          {uploading ? (
+            <Loader2 size={20} className="is-spinning" aria-hidden="true" />
+          ) : (
+            <Upload size={20} aria-hidden="true" />
+          )}
+          <span>{uploading ? '上传中…' : '拖入或点击上传图片'}</span>
+          <small>输出可同时接入多个下游节点</small>
+        </button>
+      )}
+
+      <div className="canvas-ref-toolbar">
+        <button
+          type="button"
+          className="canvas-node-mini-btn"
+          disabled={uploading || data.inputAssetIds.length >= 6}
+          onPointerDown={stopPointer}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload size={12} aria-hidden="true" />
+          本地上传
+        </button>
+        <button
+          type="button"
+          className="canvas-node-mini-btn"
+          disabled={uploading || data.inputAssetIds.length >= 6}
+          onPointerDown={stopPointer}
+          onClick={() => setPicking(true)}
+        >
+          <ImageIcon size={12} aria-hidden="true" />
+          资产库
+        </button>
+      </div>
+
+      {error && (
+        <p className="canvas-node-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {picking && (
+        <AssetPicker
+          title="选择参考图"
+          limit={6 - data.inputAssetIds.length}
+          excludedIds={data.inputAssetIds}
+          onClose={() => setPicking(false)}
+          onSelect={(images) => void uploadImages(images)}
+        />
+      )}
+    </div>
+  )
+}
+
 function TextNodeBody({
   node,
   promptEnhanceEnabled,
   referenceImages,
   referenceTexts,
+  hasDownstream,
+  pipelineBusy,
+  runSignal,
   onBeforeGenerate,
+  onRunDownstream,
+  onRunComplete,
   onUpdate,
 }: {
   node: CanvasNode
   promptEnhanceEnabled: boolean
   referenceImages: string[]
   referenceTexts: string[]
+  hasDownstream: boolean
+  pipelineBusy: boolean
+  runSignal: number
   onBeforeGenerate: () => void
+  onRunDownstream?: () => void
+  onRunComplete?: (succeeded: boolean) => void
   onUpdate: (patch: Partial<CanvasNode>) => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const promptRef = useRef<HTMLTextAreaElement>(null)
+  const lastRunSignalRef = useRef(runSignal)
   const data = textNodeData(node)
   const result = node.result as CanvasTextNodeResult | null
 
@@ -221,12 +560,18 @@ function TextNodeBody({
     .filter(Boolean)
     .join('\n\n')
 
-  const run = async () => {
+  const run = async (fromPipeline = false) => {
     if (!effectiveText && referenceAssetIds.length === 0) {
       setError('请先输入文本或接入上游节点')
+      if (fromPipeline) onRunComplete?.(false)
       return
     }
-    onBeforeGenerate()
+    if (!promptEnhanceEnabled) {
+      setError('未配置 AI 文本能力')
+      if (fromPipeline) onRunComplete?.(false)
+      return
+    }
+    if (!fromPipeline) onBeforeGenerate()
     setBusy(true)
     setError('')
     try {
@@ -236,39 +581,98 @@ function TextNodeBody({
         imageAssetIds: referenceAssetIds.slice(0, 4),
       })
       onUpdate({ result: { text: res.text, model: res.model } })
+      onRunComplete?.(true)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '生成失败，请重试')
+      onRunComplete?.(false)
     } finally {
       setBusy(false)
     }
   }
 
+  useEffect(() => {
+    if (runSignal > lastRunSignalRef.current) {
+      lastRunSignalRef.current = runSignal
+      void run(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSignal])
+
+  const copyResult = async () => {
+    if (!result?.text) return
+    try {
+      await navigator.clipboard.writeText(result.text)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // ignore clipboard denial
+    }
+  }
+
   return (
     <div className="canvas-node-form">
+      {(referenceTexts.length > 0 || referenceImages.length > 0) && (
+        <div className="canvas-node-ref-bar">
+          <span className="canvas-node-ref-hint">
+            <Link2 size={12} aria-hidden="true" />
+            {referenceTexts.length > 0 && `上游文本 ×${referenceTexts.length}`}
+            {referenceImages.length > 0 && ` 上游图片 ×${referenceCount}`}
+          </span>
+          {referenceImages.length > 0 && (
+            <div className="canvas-node-at-chips">
+              {referenceImages.slice(0, 4).map((id, idx) => (
+                <button
+                  key={`${id}-${idx}`}
+                  type="button"
+                  className="canvas-node-at-chip"
+                  title={`插入 @图${idx + 1} 到提示词`}
+                  onPointerDown={stopPointer}
+                  onClick={() =>
+                    insertReferenceToken(promptRef.current, data.prompt, idx, (next) =>
+                      onUpdate({ data: { prompt: next } }),
+                    )
+                  }
+                >
+                  @图{idx + 1}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <textarea
+        ref={promptRef}
         className="canvas-node-prompt"
         value={data.prompt}
         rows={3}
-        placeholder="输入要处理的文本，可用 @图N 精确引用上游图片；或留空直接图生文"
+        placeholder="输入基础描述或留空（自动承接上游文本/图片进行加工）"
         aria-label="文本内容"
         onPointerDown={stopPointer}
         onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
       />
-      {(referenceTexts.length > 0 || referenceAssetIds.length > 0) && (
-        <p className="canvas-node-ref-hint">
-          <Link2 size={12} aria-hidden="true" />
-          {referenceTexts.length > 0 && ` 上游文本 ×${referenceTexts.length}`}
-          {referenceAssetIds.length > 0 && ` 参考图 ×${referenceCount}`}
-        </p>
-      )}
       <input
         className="canvas-node-instruction"
         value={data.instruction}
-        placeholder="任务说明（可选，如：描述这张图）"
+        placeholder="处理指令（如：扩写为商业摄影提示词 / 图生文反推）"
         aria-label="任务说明"
         onPointerDown={stopPointer}
         onChange={(event) => onUpdate({ data: { instruction: event.target.value } })}
       />
+      {!data.instruction && (
+        <div className="canvas-node-preset-row">
+          {TEXT_INSTRUCTION_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              className="canvas-node-preset-chip"
+              onPointerDown={stopPointer}
+              onClick={() => onUpdate({ data: { instruction: preset.value } })}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="canvas-node-controls">
         <button
           type="button"
@@ -276,15 +680,28 @@ function TextNodeBody({
           disabled={busy || !promptEnhanceEnabled}
           title={promptEnhanceEnabled ? undefined : '未配置 AI 文本能力'}
           onPointerDown={stopPointer}
-          onClick={run}
+          onClick={() => void run(false)}
         >
           {busy ? (
             <Loader2 size={14} className="is-spinning" aria-hidden="true" />
           ) : (
             <Wand2 size={14} aria-hidden="true" />
           )}
-          {busy ? '生成中…' : '生成'}
+          {busy ? '生成中…' : '生成文本'}
         </button>
+        {hasDownstream && onRunDownstream && (
+          <button
+            type="button"
+            className="canvas-node-chain-btn"
+            disabled={busy || pipelineBusy || !promptEnhanceEnabled}
+            title="运行本节点并自动串联运行下游节点"
+            onPointerDown={stopPointer}
+            onClick={onRunDownstream}
+          >
+            <Play size={12} aria-hidden="true" />
+            运行下游
+          </button>
+        )}
       </div>
       {error && (
         <p className="canvas-node-error" role="alert">
@@ -293,8 +710,20 @@ function TextNodeBody({
       )}
       {result?.text && (
         <div className="canvas-node-text-result">
+          <div className="canvas-node-text-result-head">
+            <small>{result.model ? `模型：${result.model}` : '文本输出'}</small>
+            <button
+              type="button"
+              className="canvas-node-copy-text"
+              onPointerDown={stopPointer}
+              onClick={() => void copyResult()}
+              title="复制输出文本"
+            >
+              {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+              {copied ? '已复制' : '复制'}
+            </button>
+          </div>
           <p>{result.text}</p>
-          {result.model && <small>模型：{result.model}</small>}
         </div>
       )}
     </div>
@@ -306,14 +735,26 @@ function ImageNodeBody({
   imageEndpoints,
   referenceImages,
   referenceTexts,
+  hasDownstream,
+  pipelineBusy,
+  runSignal,
   onBeforeGenerate,
+  onRunDownstream,
+  onRunComplete,
+  onPreviewImages,
   onUpdate,
 }: {
   node: CanvasNode
   imageEndpoints: PublicImageModel[]
   referenceImages: string[]
   referenceTexts: string[]
+  hasDownstream: boolean
+  pipelineBusy: boolean
+  runSignal: number
   onBeforeGenerate: () => void
+  onRunDownstream?: () => void
+  onRunComplete?: (succeeded: boolean) => void
+  onPreviewImages?: (paths: string[], index: number) => void
   onUpdate: (patch: Partial<CanvasNode>) => void
 }) {
   const data = imageNodeData(node)
@@ -321,10 +762,16 @@ function ImageNodeBody({
   const endpointId = data.endpointId || imageEndpoints[0]?.id || ''
   const endpoint = imageEndpoints.find((item) => item.id === endpointId)
   const active = result ? activeStatuses.has(result.status) : false
+  const promptRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastRunSignalRef = useRef(runSignal)
+  const onRunCompleteRef = useRef(onRunComplete)
+  onRunCompleteRef.current = onRunComplete
 
   const { generate, isSubmitting, isGenerating, notice } = useCanvasImageGeneration({
     initialTaskId: active && result?.taskId ? result.taskId : null,
     onResult: (next) => onUpdate({ result: next as unknown as Record<string, unknown> }),
+    onFinished: (succeeded) => onRunCompleteRef.current?.(succeeded),
   })
 
   const busy = isSubmitting || isGenerating
@@ -332,6 +779,7 @@ function ImageNodeBody({
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
   const [imageError, setImageError] = useState('')
+  const [dragActive, setDragActive] = useState(false)
   const inputAssetIds = useRef(data.inputAssetIds)
   inputAssetIds.current = data.inputAssetIds
   const alive = useRef(true)
@@ -354,26 +802,48 @@ function ImageNodeBody({
     .filter(Boolean)
     .join('\n\n')
 
-  const run = () => {
+  const aspectRatioOptions = endpoint?.capabilities?.aspectRatios?.length
+    ? endpoint.capabilities.aspectRatios
+    : DEFAULT_ASPECT_RATIOS
+  const resolutionOptions = endpoint?.capabilities?.resolutions?.length
+    ? endpoint.capabilities.resolutions
+    : DEFAULT_RESOLUTIONS
+  const activeAspectRatio = aspectRatioOptions.includes(data.aspectRatio)
+    ? data.aspectRatio
+    : (aspectRatioOptions[0] ?? '1:1')
+  const activeResolution = resolutionOptions.includes(data.resolution)
+    ? data.resolution
+    : (resolutionOptions[0] ?? '2K')
+
+  const run = (fromPipeline = false) => {
     const model = endpoint?.model ?? data.model
     if (!endpointId || !model) {
       onUpdate({ result: { status: 'failed', images: [], error: '请选择可用的生图模型' } })
+      if (fromPipeline) onRunCompleteRef.current?.(false)
       return
     }
-    onBeforeGenerate()
+    if (!fromPipeline) onBeforeGenerate()
     void generate({
       mode: 'general',
       prompt: effectivePrompt,
       endpointId,
       model,
-      aspectRatio: data.aspectRatio as GeneralGenerationInput['aspectRatio'],
-      resolution: data.resolution as GeneralGenerationInput['resolution'],
+      aspectRatio: activeAspectRatio as GeneralGenerationInput['aspectRatio'],
+      resolution: activeResolution as GeneralGenerationInput['resolution'],
       count: data.count,
       style: data.style as GeneralGenerationInput['style'],
       referenceStrength: data.referenceStrength,
       referenceAssetIds,
     })
   }
+
+  useEffect(() => {
+    if (runSignal > lastRunSignalRef.current) {
+      lastRunSignalRef.current = runSignal
+      run(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSignal])
 
   const terminal = result && !activeStatuses.has(result.status)
   const hasResults = Boolean(terminal && result?.images.length)
@@ -404,6 +874,7 @@ function ImageNodeBody({
   }
 
   const addInputImages = async (images: CreationImage[]) => {
+    if (images.length === 0) return
     const token = getAccessToken()
     if (!token) {
       setImageError('登录状态已失效，请重新登录')
@@ -436,17 +907,221 @@ function ImageNodeBody({
   }
 
   return (
-    <div className="canvas-node-form">
+    <div
+      className={`canvas-node-form${dragActive ? ' is-drag-over' : ''}`}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes('Files')) {
+          event.preventDefault()
+          event.stopPropagation()
+          setDragActive(true)
+        }
+      }}
+      onDragLeave={() => setDragActive(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setDragActive(false)
+        const files = filterValidImageFiles(Array.from(event.dataTransfer.files))
+        if (files.length === 0) {
+          setImageError('仅支持 10MB 以内的 JPG / PNG / WebP 图片')
+          return
+        }
+        void addInputImages(files.slice(0, 6 - data.inputAssetIds.length))
+      }}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = filterValidImageFiles(Array.from(event.target.files ?? []))
+          event.target.value = ''
+          if (files.length > 0) void addInputImages(files.slice(0, 6 - data.inputAssetIds.length))
+        }}
+      />
+
       {result && hasResults && (
         <ImageNodeResults
           result={result}
           referenceAssetIds={data.referenceAssetIds}
+          onPreview={(idx) => onPreviewImages?.(result.images, idx)}
           onReference={toggleReference}
           onRemove={removeResultImage}
         />
       )}
-      <details className="canvas-node-parameters" open={!hasResults}>
-        <summary onPointerDown={stopPointer}>生成设置</summary>
+
+      {(referenceTexts.length > 0 || referenceImages.length > 0) && (
+        <div className="canvas-node-ref-bar">
+          <span className="canvas-node-ref-hint">
+            <Link2 size={12} aria-hidden="true" />
+            {referenceTexts.length > 0 && `上游文本 ×${referenceTexts.length}`}
+            {referenceImages.length > 0 && ` 上游图片 ×${referenceImages.length}`}
+          </span>
+          {referenceImages.length > 0 && (
+            <div className="canvas-node-at-chips">
+              {referenceImages.slice(0, 6).map((id, idx) => (
+                <button
+                  key={`${id}-${idx}`}
+                  type="button"
+                  className="canvas-node-at-chip"
+                  title={`插入 @图${idx + 1} 到提示词`}
+                  onPointerDown={stopPointer}
+                  onClick={() =>
+                    insertReferenceToken(promptRef.current, data.prompt, idx, (next) =>
+                      onUpdate({ data: { prompt: next } }),
+                    )
+                  }
+                >
+                  @图{idx + 1}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <textarea
+        ref={promptRef}
+        className="canvas-node-prompt"
+        value={data.prompt}
+        rows={hasResults ? 2 : 3}
+        placeholder="描述你想生成的画面（已连线时也可直接留空，复用上游文本）"
+        aria-label="生图提示词"
+        onPointerDown={stopPointer}
+        onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
+      />
+
+      <div className="canvas-node-param-grid">
+        <Select
+          value={endpointId}
+          onValueChange={(value) => {
+            const selected = imageEndpoints.find((item) => item.id === value)
+            const compat = compatibleImageParameters(selected, {
+              aspectRatio: data.aspectRatio,
+              resolution: data.resolution,
+            })
+            onUpdate({
+              data: {
+                endpointId: value,
+                model: selected?.model ?? data.model,
+                aspectRatio: compat.aspectRatio,
+                resolution: compat.resolution,
+              },
+            })
+          }}
+        >
+          <SelectTrigger
+            className="canvas-node-select-trigger"
+            aria-label="生图模型"
+            title={endpoint?.name ?? endpoint?.model}
+            onPointerDown={stopPointer}
+          >
+            <SelectValue placeholder="选择模型" />
+          </SelectTrigger>
+          <SelectContent>
+            {imageEndpoints.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.name || item.model}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={activeAspectRatio}
+          onValueChange={(value) => onUpdate({ data: { aspectRatio: value } })}
+        >
+          <SelectTrigger
+            className="canvas-node-ratio-trigger"
+            aria-label="图片比例"
+            title="图片比例"
+            onPointerDown={stopPointer}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {aspectRatioOptions.map((ratio) => (
+              <SelectItem key={ratio} value={ratio}>
+                {ratio}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={activeResolution}
+          onValueChange={(value) => onUpdate({ data: { resolution: value } })}
+        >
+          <SelectTrigger
+            className="canvas-node-res-trigger"
+            aria-label="清晰度"
+            title="清晰度"
+            onPointerDown={stopPointer}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {resolutionOptions.map((res) => (
+              <SelectItem key={res} value={res}>
+                {res}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={data.style}
+          onValueChange={(value) => onUpdate({ data: { style: value } })}
+        >
+          <SelectTrigger
+            className="canvas-node-style-trigger"
+            aria-label="画面风格"
+            title="画面风格"
+            onPointerDown={stopPointer}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STYLE_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={String(data.count)}
+          onValueChange={(value) => onUpdate({ data: { count: Number(value) } })}
+        >
+          <SelectTrigger
+            className="canvas-node-count-trigger"
+            aria-label="生成张数"
+            title="一次生成张数"
+            onPointerDown={stopPointer}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[1, 2, 3, 4].map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {n} 张
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <details
+        className="canvas-node-parameters"
+        open={data.inputAssetIds.length > 0 || referenceAssetIds.length > 0}
+      >
+        <summary onPointerDown={stopPointer}>
+          本地垫图与参考强度
+          {referenceAssetIds.length > 0 ? `（共 ${referenceAssetIds.length} 张参考）` : ''}
+        </summary>
         <div className="canvas-node-form">
           <div className="canvas-node-input-thumbs">
             {data.inputAssetIds.map((assetId) => (
@@ -472,28 +1147,31 @@ function ImageNodeBody({
               type="button"
               className={`canvas-node-input-add${adding ? ' is-uploading' : ''}`}
               disabled={adding || data.inputAssetIds.length >= 6}
-              aria-label="添加参考图"
-              title={data.inputAssetIds.length >= 6 ? '参考图最多 6 张' : '添加参考图'}
+              aria-label="本地上传参考图"
+              title="从本地上传参考图"
+              onPointerDown={stopPointer}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {adding ? (
+                <Loader2 size={13} className="is-spinning" aria-hidden="true" />
+              ) : (
+                <Upload size={13} aria-hidden="true" />
+              )}
+              <span>{adding ? '上传' : '本地'}</span>
+            </button>
+            <button
+              type="button"
+              className="canvas-node-input-add"
+              disabled={adding || data.inputAssetIds.length >= 6}
+              aria-label="从资产库选择参考图"
+              title="从资产库选择参考图"
               onPointerDown={stopPointer}
               onClick={() => setPicking(true)}
             >
-              {adding ? (
-                <Loader2 size={15} className="is-spinning" aria-hidden="true" />
-              ) : (
-                <ImagePlus size={15} aria-hidden="true" />
-              )}
-              <span>{adding ? '添加中' : '添加'}</span>
+              <ImagePlus size={13} aria-hidden="true" />
+              <span>资产库</span>
             </button>
           </div>
-          <textarea
-            className="canvas-node-prompt"
-            value={data.prompt}
-            rows={3}
-            placeholder="描述你想要生成的内容；可用 @图1、@图2 精确引用上游结果图"
-            aria-label="生图提示词"
-            onPointerDown={stopPointer}
-            onChange={(event) => onUpdate({ data: { prompt: event.target.value } })}
-          />
           {imageError && (
             <p className="canvas-node-error" role="alert">
               {imageError}
@@ -501,10 +1179,7 @@ function ImageNodeBody({
           )}
           {referenceAssetIds.length > 0 && (
             <div className="canvas-node-ref-row">
-              <p className="canvas-node-ref-hint">
-                <Link2 size={12} aria-hidden="true" />
-                参考图 ×{referenceAssetIds.length}
-              </p>
+              <p className="canvas-node-ref-hint">图生图参考强度</p>
               <Select
                 value={data.referenceStrength}
                 onValueChange={(value) =>
@@ -520,79 +1195,46 @@ function ImageNodeBody({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="low">低</SelectItem>
-                  <SelectItem value="medium">中</SelectItem>
-                  <SelectItem value="high">高</SelectItem>
+                  <SelectItem value="low">低强度</SelectItem>
+                  <SelectItem value="medium">中强度</SelectItem>
+                  <SelectItem value="high">高强度</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           )}
-          <div className="canvas-node-controls">
-            <Select
-              value={endpointId}
-              onValueChange={(value) => {
-                const selected = imageEndpoints.find((item) => item.id === value)
-                onUpdate({
-                  data: {
-                    endpointId: value,
-                    model: selected?.model ?? data.model,
-                  },
-                })
-              }}
-            >
-              <SelectTrigger
-                className="canvas-node-select-trigger"
-                aria-label="生图模型"
-                title={endpoint?.name ?? endpoint?.model}
-                onPointerDown={stopPointer}
-              >
-                <SelectValue placeholder="选择模型" />
-              </SelectTrigger>
-              <SelectContent>
-                {imageEndpoints.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name || item.model}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={String(data.count)}
-              onValueChange={(value) => onUpdate({ data: { count: Number(value) } })}
-            >
-              <SelectTrigger
-                className="canvas-node-count-trigger"
-                aria-label="生成张数"
-                title="一次生成多张"
-                onPointerDown={stopPointer}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[1, 2, 3, 4].map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    {n} 张
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </details>
-      <button
-        type="button"
-        className="canvas-node-generate canvas-node-run"
-        disabled={busy || adding || !endpointId}
-        onPointerDown={stopPointer}
-        onClick={run}
-      >
-        {busy ? (
-          <Loader2 size={14} className="is-spinning" aria-hidden="true" />
-        ) : (
-          <Wand2 size={14} aria-hidden="true" />
+
+      <div className="canvas-node-controls">
+        <button
+          type="button"
+          className="canvas-node-generate canvas-node-run"
+          disabled={busy || adding || !endpointId}
+          onPointerDown={stopPointer}
+          onClick={() => run(false)}
+        >
+          {busy ? (
+            <Loader2 size={14} className="is-spinning" aria-hidden="true" />
+          ) : (
+            <Wand2 size={14} aria-hidden="true" />
+          )}
+          {busy ? '生成中…' : hasResults ? '重新生成' : '立即生成'}
+        </button>
+        {hasDownstream && onRunDownstream && (
+          <button
+            type="button"
+            className="canvas-node-chain-btn"
+            disabled={busy || adding || pipelineBusy || !endpointId}
+            title="运行本节点并自动串联运行下游节点"
+            onPointerDown={stopPointer}
+            onClick={onRunDownstream}
+          >
+            <Play size={12} aria-hidden="true" />
+            运行下游
+          </button>
         )}
-        {busy ? '生成中…' : '生成'}
-      </button>
+      </div>
+
       {(notice || (terminal && result?.error)) && (
         <p className="canvas-node-error" role="alert">
           {notice || result?.error}
@@ -618,24 +1260,39 @@ function ImageNodeBody({
 function ImageNodeResults({
   result,
   referenceAssetIds,
+  onPreview,
   onReference,
   onRemove,
 }: {
   result: CanvasImageNodeResult
   referenceAssetIds: string[]
+  onPreview: (index: number) => void
   onReference: (assetId: string) => void
   onRemove: (path: string, assetId: string | null) => void
 }) {
   return (
     <div className="canvas-node-results">
-      {result.images.map((path) => {
+      {result.images.map((path, index) => {
         const assetId = assetIdFromContentPath(path)
         const isRef = assetId !== null && referenceAssetIds.includes(assetId)
         const meta = formatResultMeta(result.details?.find((detail) => detail.contentPath === path))
         return (
           <div key={path} className="canvas-node-result-item">
             <div className="canvas-node-result-media">
-              <AuthenticatedImage path={path} alt="生成结果" className="canvas-node-result-image" />
+              <button
+                type="button"
+                className="canvas-node-result-preview-btn"
+                aria-label="放大查看大图"
+                title="点击放大查看"
+                onPointerDown={stopPointer}
+                onClick={() => onPreview(index)}
+              >
+                <AuthenticatedImage
+                  path={path}
+                  alt="生成结果"
+                  className="canvas-node-result-image"
+                />
+              </button>
               {meta && <span className="canvas-node-result-info">{meta}</span>}
             </div>
             <div className="canvas-node-result-actions">
@@ -650,7 +1307,17 @@ function ImageNodeResults({
                 disabled={!assetId}
               >
                 <Pin size={13} aria-hidden="true" />
-                <span>{isRef ? '已设为参考' : '设为参考'}</span>
+                <span>{isRef ? '已设参考' : '设参考'}</span>
+              </button>
+              <button
+                type="button"
+                className="canvas-node-result-zoom"
+                aria-label="放大预览"
+                title="放大预览"
+                onPointerDown={stopPointer}
+                onClick={() => onPreview(index)}
+              >
+                <Maximize2 size={13} aria-hidden="true" />
               </button>
               <button
                 type="button"

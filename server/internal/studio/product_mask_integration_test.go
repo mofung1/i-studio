@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -81,6 +82,146 @@ func submitProductMask(t *testing.T, s *Service, input map[string]any, key strin
 	w := httptest.NewRecorder()
 	s.tasksHandler(w, req)
 	return w
+}
+
+func TestProductMaskOpenAI4KParentKeeps4KEditResolution(t *testing.T) {
+	s, _, input, _, _ := productMaskFixture(t)
+	if _, err := s.db.Exec(`UPDATE generation_tasks SET input = jsonb_set(input,'{resolution}','"4K"') WHERE id='mask-origin-task'`); err != nil {
+		t.Fatal(err)
+	}
+	input["resolution"] = "4K"
+	q := &taskQueue{server: s, fallback: make(chan string, 2)}
+	s.queue = q
+	capturedResolution := ""
+	s.provider = &deliveryTestProvider{submit: func(_ context.Context, providerInput map[string]any) (providerTask, error) {
+		capturedResolution = stringValue(providerInput["resolution"], "")
+		return providerTask{}, fmt.Errorf("stop after capture")
+	}}
+	response := submitProductMask(t, s, input, "openai-product-mask-4k-parent")
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("OpenAI 4K mask edit rejected: %d %s", response.Code, response.Body.String())
+	}
+	var payload struct {
+		Task domain.GenerationTask `json:"task"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	var raw []byte
+	if err := s.db.QueryRow("SELECT input FROM generation_tasks WHERE id=$1", payload.Task.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored["resolution"] != "4K" {
+		t.Fatalf("stored task resolution = %v, want 4K", stored["resolution"])
+	}
+	var providerRaw []byte
+	if err := s.db.QueryRow("SELECT provider_snapshot FROM generation_charges WHERE task_id=$1", payload.Task.ID).Scan(&providerRaw); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Protocol        string         `json:"protocol"`
+		ModelParameters map[string]any `json:"model_parameters"`
+	}
+	if err := json.Unmarshal(providerRaw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Protocol != "openai_images" || snapshot.ModelParameters["resolution"] != "4K" {
+		t.Fatalf("provider snapshot = %+v, want openai_images/4K", snapshot)
+	}
+	q.processTask(payload.Task.ID)
+	if capturedResolution != "4K" {
+		t.Fatalf("provider received resolution %q, want 4K", capturedResolution)
+	}
+}
+
+func TestProductMaskGemini4KParentKeepsConstrained2KEditResolution(t *testing.T) {
+	caps := defaultModelCapabilities()
+	caps.MaskEditing = true
+	s, model, _ := geminiModelTestServer(t, caps)
+	s.storage = objectstore.NewLocal(s.storageRoot)
+	base := maskTestPNG(t, 2, 1, maskSolid(color.NRGBA{R: 230, G: 20, B: 30, A: 255}))
+	mask := maskTestPNG(t, 2, 1, func(x, y int) color.NRGBA {
+		if x == 0 {
+			return color.NRGBA{}
+		}
+		return color.NRGBA{A: 255}
+	})
+	for _, asset := range []struct {
+		id   string
+		data []byte
+	}{{"gemini-mask-parent", base}, {"gemini-mask", mask}} {
+		key := asset.id + ".png"
+		if err := s.storage.Save(key, bytes.NewReader(asset.data)); err != nil {
+			t.Fatal(err)
+		}
+		config, _, err := image.DecodeConfig(bytes.NewReader(asset.data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.Exec(`INSERT INTO assets(id,user_id,filename,storage_key,mime,size_bytes,width,height) VALUES($1,'member',$2,$2,'image/png',$3,$4,$5)`, asset.id, key, len(asset.data), config.Width, config.Height); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.db.Exec(`INSERT INTO commerce_products(id,user_id,name,product_asset_ids) VALUES('gemini-mask-product','member','synthetic product','["gemini-mask-parent"]'::jsonb)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO generation_tasks(id,user_id,status,input,result_images) VALUES('gemini-mask-origin','member','succeeded','{"productId":"gemini-mask-product","productPurpose":"main","productVersion":1,"aspectRatio":"3:4","resolution":"4K","mode":"general"}'::jsonb,'["/v1/assets/gemini-mask-parent/content"]'::jsonb)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE assets SET task_id='gemini-mask-origin' WHERE id='gemini-mask-parent'`); err != nil {
+		t.Fatal(err)
+	}
+	q := &taskQueue{server: s, fallback: make(chan string, 2)}
+	s.queue = q
+	s.provider = &deliveryTestProvider{submit: func(context.Context, map[string]any) (providerTask, error) {
+		t.Error("queued task reached provider unexpectedly")
+		return providerTask{}, fmt.Errorf("unexpected submission")
+	}}
+	input := map[string]any{
+		"mode": "general", "prompt": "edit", "model": model, "endpointId": model,
+		"count": float64(1), "aspectRatio": "1:1", "resolution": "2K",
+		"productId": "gemini-mask-product", "productVersion": float64(1), "productPurpose": "main",
+		"parentAssetId": "gemini-mask-parent", "maskAssetId": "gemini-mask",
+		"productInstructions": "change selected region to blue",
+	}
+	response := submitProductMask(t, s, input, "gemini-product-mask-4k-parent")
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("Gemini 2K mask edit of 4K parent rejected: %d %s", response.Code, response.Body.String())
+	}
+	var payload struct {
+		Task domain.GenerationTask `json:"task"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	var raw []byte
+	if err := s.db.QueryRow("SELECT input FROM generation_tasks WHERE id=$1", payload.Task.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored["resolution"] != "2K" || stored["aspectRatio"] != "3:4" {
+		t.Fatalf("hydration changed constrained edit parameters: resolution=%v aspectRatio=%v", stored["resolution"], stored["aspectRatio"])
+	}
+	var providerRaw []byte
+	if err := s.db.QueryRow("SELECT provider_snapshot FROM generation_charges WHERE task_id=$1", payload.Task.ID).Scan(&providerRaw); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		ModelParameters map[string]any `json:"model_parameters"`
+	}
+	if err := json.Unmarshal(providerRaw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.ModelParameters["resolution"] != "2K" {
+		t.Fatalf("provider snapshot resolution = %v, want 2K", snapshot.ModelParameters["resolution"])
+	}
 }
 
 func TestProductMaskInvalidAndForeignInputsFailBeforeCharges(t *testing.T) {

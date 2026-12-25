@@ -93,6 +93,8 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 	if m.Capabilities.Quality == "auto" {
 		m.Capabilities.Quality = ""
 	}
+	// Derived from the active channel protocol on public reads; never persist it.
+	m.Capabilities.MaskEditResolutions = nil
 	if utf8.RuneCountInString(m.Name) < 1 || utf8.RuneCountInString(m.Name) > 80 || m.PriceMinor < 0 || m.PriceMinor > 100000000 || (m.IsDefault && !m.Enabled) {
 		s.error(w, 400, "MODEL_INVALID", "请检查名称、单价和上架状态")
 		return
@@ -133,6 +135,7 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 			return
 		}
 	}
+	activeProtocols := []string{}
 	for _, c := range m.Channels {
 		var purpose string
 		var protocol string
@@ -140,6 +143,9 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 		if err = tx.QueryRow("SELECT purpose,enabled,protocol FROM ai_endpoints WHERE id=$1", c.EndpointID).Scan(&purpose, &enabled, &protocol); err != nil || purpose != "image" || (c.IsActive && !enabled) {
 			s.error(w, 400, "MODEL_ENDPOINT_INVALID", "主渠道必须使用已启用的生图服务")
 			return
+		}
+		if c.IsActive {
+			activeProtocols = append(activeProtocols, protocol)
 		}
 		if c.IsActive && m.Capabilities.MaskEditing && protocol != "openai_images" && protocol != "gemini_native" {
 			s.error(w, 400, "MODEL_MASK_UNSUPPORTED", "局部修改需要 OpenAI Images 或 Gemini 原生渠道")
@@ -157,6 +163,10 @@ func (s *Service) adminModels(w http.ResponseWriter, r *http.Request, suffix str
 			s.error(w, 400, "MODEL_QUALITY_UNSUPPORTED", "默认画质档位仅支持 OpenAI Images 渠道")
 			return
 		}
+	}
+	if err = validateModelMaskEditingResolutions(m.Capabilities, activeProtocols); err != nil {
+		s.error(w, 400, "MODEL_INVALID", err.Error())
+		return
 	}
 	if m.IsDefault {
 		_, err = tx.Exec("UPDATE public_models SET is_default=false,version=version+1 WHERE is_default AND id<>$1", id)
@@ -256,6 +266,28 @@ func validateModelConfiguration(m publicModel) error {
 		if _, ok := allowedResolutions[v]; !ok {
 			return fmt.Errorf("不支持的分辨率 %s", v)
 		}
+	}
+	return nil
+}
+
+// validateModelMaskEditingResolutions enforces the Gemini native 2K mask cap
+// only when the model has an active Gemini native channel. OpenAI Images mask
+// edits may use 4K, and drafts without an active channel are not capped until
+// a primary channel is activated. Mixed protocols are handled conservatively:
+// any active Gemini native channel applies the cap.
+func validateModelMaskEditingResolutions(c modelCapabilities, activeProtocols []string) error {
+	if !c.MaskEditing {
+		return nil
+	}
+	requiresCap := false
+	for _, protocol := range activeProtocols {
+		if protocol == "gemini_native" {
+			requiresCap = true
+			break
+		}
+	}
+	if requiresCap && !supportsMaskEditingResolutions(c.Resolutions) {
+		return fmt.Errorf("局部修改需要至少包含 1K 或 2K 分辨率")
 	}
 	return nil
 }

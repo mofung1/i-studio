@@ -108,7 +108,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('updates the wide page preview and its direct handoff when another card is selected', async () => {
+it('opens the detail dialog directly without a side preview panel on wide viewports', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   state = {
     ...state,
@@ -119,16 +119,13 @@ it('updates the wide page preview and its direct handoff when another card is se
     total: 2,
   }
   await act(async () => root.render(<InspirationGallery pageActions={<div />} />))
-  const panel = host.querySelector('aside[aria-labelledby="inspiration-preview-title"]')!
-  expect(panel.textContent).toContain(fixture.prompt)
+  expect(host.querySelector('aside[aria-labelledby="inspiration-preview-title"]')).toBeNull()
   const card = button('查看玻璃温室的提示词')
   await act(async () => card.click())
-  expect(card.getAttribute('aria-pressed')).toBe('true')
-  expect(panel.textContent).toContain('温室中的橄榄树')
-  expect(panel.querySelector('a.studio-primary')?.getAttribute('href')).toBe(
+  expect(detail().textContent).toContain('温室中的橄榄树')
+  expect(detail().querySelector('a.studio-primary')?.getAttribute('href')).toBe(
     '/studio?mode=general&inspirationId=second-template',
   )
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
 it('opens the detail from the card artwork or title and restores focus on close', async () => {
@@ -165,20 +162,15 @@ it('copies from a quick action without opening the detail and falls back to it i
   expect(detail().textContent).toContain(fixture.prompt)
 })
 
-it('copies from the detail and keeps the personal prompt seed available there', async () => {
+it('copies from the detail and keeps only copy and generate actions there', async () => {
   vi.mocked(copyText).mockResolvedValue(undefined)
   await render()
   await act(async () => button(`查看${fixture.title}的提示词`).click())
   await act(async () => button('复制提示词', detail()).click())
   expect(copyText).toHaveBeenCalledWith(fixture.prompt)
   expect(detail().querySelector('[role="status"]')?.textContent).toBe('提示词已复制')
-  await act(async () => button('存为私有提示词', detail()).click())
-  expect(savePrompt).toHaveBeenCalledWith({
-    title: fixture.title,
-    prompt: fixture.prompt,
-    source: fixture.source,
-    favorite: true,
-  })
+  expect(detail().textContent).not.toContain('存为私有提示词')
+  expect(detail().textContent).toContain('去生图')
 })
 
 it('passes the same complete template from an embedded detail dialog', async () => {
@@ -231,7 +223,7 @@ it('offers a real filter reset for an empty selected category instead of claimin
   state = { ...state, category: '包装设计', prompts: [], total: 0 }
   await render()
   expect(host.textContent).toContain('包装设计')
-  expect(host.textContent).not.toContain('灵感库还没有内容')
+  expect(host.textContent).not.toContain('灵感创作还没有内容')
   await act(async () => button('重置筛选').click())
   expect(callbacks.resetFilters).toHaveBeenCalledOnce()
 })
@@ -274,7 +266,7 @@ it('shows an actionable first-page error without showing a false empty-library s
   state = { ...state, prompts: [], error: '灵感加载失败' }
   await render()
   expect(host.querySelector('[role="alert"]')?.textContent).toContain('灵感加载失败')
-  expect(host.textContent).not.toContain('灵感库还没有内容')
+  expect(host.textContent).not.toContain('灵感创作还没有内容')
   await act(async () => button('重新加载').click())
   expect(callbacks.reload).toHaveBeenCalledOnce()
 })

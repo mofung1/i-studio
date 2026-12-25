@@ -136,6 +136,8 @@ export function MarketingFooter({ name }: { name: string }) {
         </div>
         <nav aria-label="AI 创作工具">
           <h2>AI 创作</h2>
+          <Link href="/studio?mode=general">AI 生图</Link>
+          <Link href="/canvas">智能画布</Link>
           {tools
             .filter((tool) => tool.group === 'ai')
             .map((tool) => (

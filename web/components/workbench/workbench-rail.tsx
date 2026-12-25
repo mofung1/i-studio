@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  Box,
   ChevronDown,
   Folder,
   Image as ImageIcon,
@@ -21,7 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/brand'
 import { FeedbackButton } from '@/components/feedback-provider'
 import type { CommerceTaskType } from '@/lib/contracts'
-import { preserveStudioProject, studioToolUrl } from '@/lib/studio-navigation'
+import { studioToolUrl } from '@/lib/studio-navigation'
 import type { WorkbenchMode } from './shared'
 
 export type StudioSection =
@@ -414,12 +413,12 @@ export function WorkbenchRail({
         <StudioNavigationLink
           href="/inspire"
           className={section === 'inspire' ? 'active' : ''}
-          aria-label="灵感库"
-          title="灵感库"
+          aria-label="灵感创作"
+          title="灵感创作"
           aria-current={section === 'inspire' ? 'page' : undefined}
         >
           <Sparkles size={18} aria-hidden="true" />
-          <span>灵感库</span>
+          <span>灵感创作</span>
         </StudioNavigationLink>
         <StudioNavigationLink
           href="/assets"
@@ -430,16 +429,6 @@ export function WorkbenchRail({
         >
           <Folder size={18} aria-hidden="true" />
           <span>我的资产</span>
-        </StudioNavigationLink>
-        <StudioNavigationLink
-          href={preserveStudioProject('/products', project)}
-          className={section === 'products' ? 'active' : ''}
-          aria-label="商品档案"
-          title="商品档案"
-          aria-current={section === 'products' ? 'page' : undefined}
-        >
-          <Box size={18} aria-hidden="true" />
-          <span>商品档案</span>
         </StudioNavigationLink>
       </nav>
       <div

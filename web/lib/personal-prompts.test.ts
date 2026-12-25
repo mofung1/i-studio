@@ -63,3 +63,52 @@ describe('personal prompt application', () => {
     expect(() => resolvePresetEndpoint(config, [{ id: 'old', model: 'other' }])).toThrow('暂不可用')
   })
 })
+
+it('accepts the 2:3 aspect ratio in saved presets', () => {
+  const preset = validatePreset({
+    mode: 'general',
+    model: 'model',
+    aspectRatio: '2:3',
+    resolution: '2K',
+    count: 1,
+  })
+  expect(preset.aspectRatio).toBe('2:3')
+})
+
+it('round-trips background, image task and quality in presets', () => {
+  const preset = validatePreset({
+    mode: 'general',
+    model: 'model',
+    aspectRatio: '1:1',
+    resolution: '2K',
+    count: 1,
+    background: 'transparent',
+    imageTask: 'generate',
+    quality: 'high',
+  })
+  expect(preset).toMatchObject({
+    background: 'transparent',
+    imageTask: 'generate',
+    quality: 'high',
+  })
+  expect(
+    validatePreset({
+      mode: 'general',
+      model: 'model',
+      aspectRatio: '1:1',
+      resolution: '2K',
+      count: 1,
+      imageTask: 'upscale',
+    }).imageTask,
+  ).toBe('upscale')
+  expect(() =>
+    validatePreset({
+      mode: 'general',
+      model: 'model',
+      aspectRatio: '1:1',
+      resolution: '2K',
+      count: 1,
+      background: 'ultra',
+    }),
+  ).toThrow()
+})

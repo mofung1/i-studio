@@ -39,6 +39,7 @@
   border: 0;
   border-radius: 9px;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color 150ms ease,
@@ -257,8 +258,14 @@
 
 .field-heading-actions {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
+}
+
+.field-heading-actions > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .form-section legend::before {

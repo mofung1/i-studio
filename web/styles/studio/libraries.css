@@ -350,27 +350,31 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  padding: 4px;
-  margin-bottom: 20px;
-  border-radius: 8px;
-  background: var(--control-bg);
+  padding: 3px;
+  margin-bottom: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
 }
 .clothing-mode-selector button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--muted);
   font-size: var(--text-small);
+  font-weight: 500;
+  cursor: pointer;
 }
 .clothing-mode-selector button[aria-pressed='true'] {
   color: var(--foreground);
   background: var(--surface);
   border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.05);
 }
 .clothing-field-help {
   margin: 8px 0 0;
@@ -378,59 +382,76 @@
   font-size: var(--text-caption);
   line-height: 1.7;
 }
+.clothing-output-settings,
+.clothing-requirements-card {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
 .clothing-module-list {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 .clothing-module {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--border-soft);
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--surface);
 }
 .clothing-module.is-selected {
-  border-color: var(--foreground-3);
-  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+  background: var(--surface);
 }
 .clothing-module label {
   display: flex;
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   cursor: pointer;
 }
 .clothing-module label input {
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   accent-color: var(--foreground);
 }
 .clothing-module label span {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 .clothing-module strong {
-  font-size: var(--text-small);
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .clothing-module small {
   color: var(--muted);
   font-size: var(--text-caption);
-  line-height: 1.5;
+  line-height: 1.4;
 }
 .clothing-module > input {
-  width: 52px;
-  min-height: 44px;
-  padding: 6px;
+  flex-shrink: 0;
+  width: 38px;
+  min-height: 28px;
+  padding: 2px 4px;
   color: var(--foreground);
-  background: var(--surface);
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: 6px;
   text-align: center;
-  font-size: var(--text-small);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 .clothing-requirements-label {
   display: block;
@@ -441,15 +462,15 @@
 .form-section .clothing-requirements {
   display: block;
   width: 100%;
-  min-height: 144px;
-  padding: 10px;
+  min-height: 76px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--foreground);
   background: var(--surface);
   font: inherit;
   font-size: var(--text-small);
-  line-height: 1.8;
+  line-height: 1.65;
   resize: vertical;
 }
 .clothing-parameter-details {
@@ -587,9 +608,11 @@
 }
 .clothing-plan-tools > span {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   font-size: var(--text-small);
+  white-space: nowrap;
 }
 .clothing-plan-dialog .settings-command {
   min-height: 44px;
@@ -1027,9 +1050,11 @@
   gap: 4px;
 }
 .result-workspace .result-image-commands button {
+  flex-shrink: 0;
   min-height: 34px;
   padding: 0 8px;
   font-size: 11px;
+  white-space: nowrap;
 }
 .result-image-toolbar.is-grouped .result-image-info {
   flex-wrap: wrap;

@@ -440,7 +440,10 @@ function PersonalPromptEditorContent({
                         aspectRatio: value as CreationPreset['aspectRatio'],
                       }))
                     }
-                    options={['1:1', '3:4', '4:3', '9:16', '16:9'].map((value) => [value, value])}
+                    options={['1:1', '2:3', '3:4', '4:3', '9:16', '16:9'].map((value) => [
+                      value,
+                      value,
+                    ])}
                   />
                 </label>
                 <label>

@@ -71,6 +71,9 @@ interface UseStandardDraftOptions {
   moduleCounts: Record<string, number>
   recreateStrength: 'style' | 'high'
   enhancements: string[]
+  background: StandardCreationDraft['background']
+  imageTask: StandardCreationDraft['imageTask']
+  quality: StandardCreationDraft['quality']
   inspirationTemplate: InspirationTemplate | null
   // 草稿恢复时回填
   setPrompt: (prompt: string) => void
@@ -90,6 +93,9 @@ interface UseStandardDraftOptions {
   setModuleCounts: (counts: Record<string, number>) => void
   setRecreateStrength: (strength: 'style' | 'high') => void
   setEnhancements: (enhancements: string[]) => void
+  setBackground: (background: StandardCreationDraft['background']) => void
+  setImageTask: (imageTask: StandardCreationDraft['imageTask']) => void
+  setQuality: (quality: StandardCreationDraft['quality']) => void
   setInspirationTemplate: (template: InspirationTemplate | null) => void
   // 灵感模板带入后展开配置区
   setConfigCollapsed: (collapsed: boolean) => void
@@ -131,6 +137,9 @@ export function useStandardDraft({
   moduleCounts,
   recreateStrength,
   enhancements,
+  background,
+  imageTask,
+  quality,
   inspirationTemplate,
   setPrompt,
   setRequirements,
@@ -149,6 +158,9 @@ export function useStandardDraft({
   setModuleCounts,
   setRecreateStrength,
   setEnhancements,
+  setBackground,
+  setImageTask,
+  setQuality,
   setInspirationTemplate,
   setConfigCollapsed,
   setPanelOpen,
@@ -172,6 +184,9 @@ export function useStandardDraft({
       moduleCounts,
       recreateStrength,
       enhancements,
+      background,
+      imageTask,
+      quality,
       inspirationTemplate,
     }),
     [
@@ -192,6 +207,9 @@ export function useStandardDraft({
       moduleCounts,
       recreateStrength,
       enhancements,
+      background,
+      imageTask,
+      quality,
       inspirationTemplate,
     ],
   )
@@ -213,6 +231,9 @@ export function useStandardDraft({
     moduleCounts: recipe?.moduleCounts ?? {},
     recreateStrength: 'style',
     enhancements: [],
+    background: 'auto',
+    imageTask: 'generate',
+    quality: 'auto',
     inspirationTemplate: null,
   }
   const projectId = searchParams.get('projectId') ?? ''
@@ -248,6 +269,9 @@ export function useStandardDraft({
       setModuleCounts(value.moduleCounts)
       setRecreateStrength(value.recreateStrength)
       setEnhancements(value.enhancements)
+      setBackground(value.background)
+      setImageTask(value.imageTask)
+      setQuality(value.quality)
       setInspirationTemplate(value.inspirationTemplate)
     },
   })

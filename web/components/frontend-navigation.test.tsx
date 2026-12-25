@@ -290,14 +290,9 @@ it.each([
     )
     await act(async () => root.render(render(false)))
     const sample = host.querySelector(`[aria-label="${example.tool}效果示例"]`)!
-    const action = sample.querySelector<HTMLAnchorElement>('a')!
-    expect(action.textContent).toBe('用我的商品做同款')
-    expect(Object.fromEntries(new URL(action.href).searchParams)).toEqual({
-      mode: 'commerce',
-      task: example.task,
-      recipe: example.id,
-      projectId,
-    })
+    expect(sample.textContent).not.toContain('用我的商品做同款')
+    expect(sample.textContent).not.toContain('填入描述示例')
+    expect(sample.querySelector('.commerce-starter-actions')).toBeNull()
     await act(async () => root.render(render(true)))
     expect(host.querySelector('h2')?.textContent).toBe(`${example.title}案例效果`)
     const gallery = host.querySelector('[aria-label="案例原图与生成效果"]')!

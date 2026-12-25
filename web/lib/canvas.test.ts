@@ -1,149 +1,75 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  assetIdFromContentPath,
+  buildTemplateGraph,
   edgeAllowed,
-  imageNodeData,
-  imageNodeResult,
+  exportedImageAssets,
+  isReferenceImageNode,
+  layoutCanvasGraph,
   newCanvasNode,
-  resolveReferenceImages,
-  textNodeData,
-  type CanvasNode,
+  topologicalOrderFrom,
 } from './canvas'
 
-function nodeWithResult(result: CanvasNode['result']): CanvasNode {
-  const node = newCanvasNode('image', 0, 0)
-  node.result = result
-  return node
-}
+describe('canvas workflow helpers', () => {
+  it('distinguishes reference image nodes and rejects incoming edges to them', () => {
+    const ref = newCanvasNode('image', 0, 0, 'reference')
+    const gen = newCanvasNode('image', 400, 0, 'default')
+    const text = newCanvasNode('text', 200, 0)
 
-describe('imageNodeResult', () => {
-  it('把 null 与空对象统一当成无结果', () => {
-    expect(imageNodeResult(nodeWithResult(null))).toBeNull()
-    expect(imageNodeResult(nodeWithResult({}))).toBeNull()
+    expect(isReferenceImageNode(ref)).toBe(true)
+    expect(isReferenceImageNode(gen)).toBe(false)
+    expect(edgeAllowed('image', 'image', false)).toBe(true)
+    expect(edgeAllowed('image', 'image', true)).toBe(false)
+    expect(edgeAllowed('text', 'image', true)).toBe(false)
+    expect(edgeAllowed('image', 'text', false)).toBe(true)
+    expect(text.type).toBe('text')
   })
 
-  it('缺少字符串 status 时按无结果处理', () => {
-    expect(imageNodeResult(nodeWithResult({ images: ['/v1/assets/a/content'] }))).toBeNull()
+  it('exports input assets from reference nodes and respects pinned subset', () => {
+    const ref = newCanvasNode('image', 0, 0, 'reference')
+    ref.data = { kind: 'reference', inputAssetIds: ['a1', 'a2'], referenceAssetIds: [] }
+    expect(exportedImageAssets(ref)).toEqual(['a1', 'a2'])
+
+    ref.data = { kind: 'reference', inputAssetIds: ['a1', 'a2'], referenceAssetIds: ['a2'] }
+    expect(exportedImageAssets(ref)).toEqual(['a2'])
   })
 
-  it('解析完整结果并过滤非字符串图片路径', () => {
-    const result = imageNodeResult(
-      nodeWithResult({
-        status: 'succeeded',
-        taskId: 'task-1',
-        images: ['/v1/assets/a/content', 42, '/v1/assets/b/content'],
-        details: [
-          {
-            contentPath: '/v1/assets/a/content',
-            width: 1024,
-            height: 1024,
-            sizeBytes: 1,
-            elapsedMs: null,
-          },
-        ],
-        error: undefined,
-      }),
-    )
-    expect(result).toEqual({
-      status: 'succeeded',
-      taskId: 'task-1',
-      images: ['/v1/assets/a/content', '/v1/assets/b/content'],
-      details: [
-        {
-          contentPath: '/v1/assets/a/content',
-          width: 1024,
-          height: 1024,
-          sizeBytes: 1,
-          elapsedMs: null,
-        },
+  it('computes topological execution order skipping reference nodes', () => {
+    const ref = newCanvasNode('image', 0, 0, 'reference')
+    const text = newCanvasNode('text', 300, 0)
+    const genA = newCanvasNode('image', 600, 0)
+    const genB = newCanvasNode('image', 600, 300)
+    const edges = [
+      { id: 'e1', source: ref.id, target: text.id },
+      { id: 'e2', source: text.id, target: genA.id },
+      { id: 'e3', source: text.id, target: genB.id },
+    ]
+    const order = topologicalOrderFrom([ref, text, genA, genB], edges, [ref.id])
+    expect(order).toEqual([text.id, genA.id, genB.id])
+  })
+
+  it('arranges connected nodes left-to-right via layoutCanvasGraph', () => {
+    const ref = newCanvasNode('image', 900, 500, 'reference')
+    const text = newCanvasNode('text', 100, 200)
+    const gen = newCanvasNode('image', 50, 50)
+    const arranged = layoutCanvasGraph(
+      [ref, text, gen],
+      [
+        { id: 'e1', source: ref.id, target: text.id },
+        { id: 'e2', source: text.id, target: gen.id },
       ],
-      error: undefined,
-    })
-  })
-})
-
-describe('imageNodeData / textNodeData', () => {
-  it('缺省字段回退默认值', () => {
-    const node = newCanvasNode('image', 0, 0)
-    node.data = {}
-    expect(imageNodeData(node)).toEqual({
-      prompt: '',
-      endpointId: '',
-      model: '',
-      aspectRatio: '1:1',
-      resolution: '2K',
-      count: 1,
-      style: 'unspecified',
-      referenceStrength: 'medium',
-      referenceAssetIds: [],
-      inputAssetIds: [],
-    })
+    )
+    const byId = new Map(arranged.map((n) => [n.id, n]))
+    expect(byId.get(ref.id)!.x).toBeLessThan(byId.get(text.id)!.x)
+    expect(byId.get(text.id)!.x).toBeLessThan(byId.get(gen.id)!.x)
   })
 
-  it('文本节点缺省字段为空串', () => {
-    const node = newCanvasNode('text', 0, 0)
-    expect(textNodeData(node)).toEqual({ prompt: '', instruction: '' })
-  })
-})
-
-describe('assetIdFromContentPath', () => {
-  it('从 contentPath 提取资产 ID', () => {
-    expect(assetIdFromContentPath('/v1/assets/abc-123/content')).toBe('abc-123')
-  })
-
-  it('非 contentPath 返回 null', () => {
-    expect(assetIdFromContentPath('/v1/assets/abc-123')).toBeNull()
-    expect(assetIdFromContentPath('data:image/png;base64,xxx')).toBeNull()
-    expect(assetIdFromContentPath('')).toBeNull()
-  })
-})
-
-describe('edgeAllowed', () => {
-  it('允许文本/图像之间的合法连线（含图生文）', () => {
-    expect(edgeAllowed('text', 'text')).toBe(true)
-    expect(edgeAllowed('text', 'image')).toBe(true)
-    expect(edgeAllowed('image', 'image')).toBe(true)
-    expect(edgeAllowed('image', 'text')).toBe(true)
-  })
-
-  it('拒绝视频节点参与连线', () => {
-    expect(edgeAllowed('video', 'image')).toBe(false)
-    expect(edgeAllowed('video', 'text')).toBe(false)
-    expect(edgeAllowed('image', 'video')).toBe(false)
-    expect(edgeAllowed('text', 'video')).toBe(false)
-  })
-})
-
-describe('resolveReferenceImages', () => {
-  it('无上游图时原样返回', () => {
-    expect(resolveReferenceImages('一只猫', [])).toEqual({
-      referenceAssetIds: [],
-      prompt: '一只猫',
-    })
-  })
-
-  it('无 @图N 标记时回退为引用全部上游图（最多 6 张）', () => {
-    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
-    expect(resolveReferenceImages('一只猫', ids)).toEqual({
-      referenceAssetIds: ['a', 'b', 'c', 'd', 'e', 'f'],
-      prompt: '一只猫',
-    })
-  })
-
-  it('按 @图N 精确引用并去掉标记', () => {
-    const ids = ['a', 'b', 'c']
-    expect(resolveReferenceImages('参考 @图1 和 @图3 的风格', ids)).toEqual({
-      referenceAssetIds: ['a', 'c'],
-      prompt: '参考 和 的风格',
-    })
-  })
-
-  it('忽略越界序号与去重', () => {
-    const ids = ['a', 'b']
-    expect(resolveReferenceImages('@图1 @图1 @图9', ids)).toEqual({
-      referenceAssetIds: ['a'],
-      prompt: '',
-    })
+  it('builds all workflow starter templates with valid edges and endpoints', () => {
+    const endpoints = [{ id: 'ep-1', name: 'Test Model', model: 'gpt-image-2' }]
+    for (const id of ['product-fission', 'prompt-batch', 'reverse-recreate'] as const) {
+      const graph = buildTemplateGraph(id, endpoints)
+      expect(graph.nodes.length).toBeGreaterThanOrEqual(3)
+      expect(graph.edges.length).toBeGreaterThanOrEqual(2)
+    }
   })
 })

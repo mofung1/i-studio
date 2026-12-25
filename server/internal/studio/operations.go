@@ -30,6 +30,7 @@ type operationSettings struct {
 	MaxConcurrentTasks           int    `json:"maxConcurrentTasks"`
 	GenerationRequestsPerHour    int    `json:"generationRequestsPerHour"`
 	AuxiliaryRequestsPerHour     int    `json:"auxiliaryRequestsPerHour"`
+	PromptEnhanceCostMinor       int64  `json:"promptEnhanceCostMinor"`
 	PlatformAuxiliaryConcurrent  int    `json:"platformAuxiliaryConcurrent"`
 	PlatformAuxiliaryPerDay      int    `json:"platformAuxiliaryPerDay"`
 	SignupGiftDailyBudgetMinor   int64  `json:"signupGiftDailyBudgetMinor"`
@@ -42,7 +43,7 @@ type operationSettings struct {
 func defaultOperationSettings() operationSettings {
 	return operationSettings{
 		CreditName: "积分", RegistrationEnabled: true, MaxConcurrentTasks: 2,
-		GenerationRequestsPerHour: 30, AuxiliaryRequestsPerHour: 20,
+		GenerationRequestsPerHour: 30, AuxiliaryRequestsPerHour: 20, PromptEnhanceCostMinor: 100,
 		PlatformAuxiliaryConcurrent: 4, PlatformAuxiliaryPerDay: 1000,
 		SignupGiftDailyBudgetMinor: 100000, DailyCreditAlertMinor: 100000, AccountStorageLimitBytes: 1 << 30,
 		CheckinDailyBudgetMinor: 100000,
@@ -75,6 +76,7 @@ func validOperationSettings(c operationSettings) bool {
 		c.MaxConcurrentTasks >= 1 && c.MaxConcurrentTasks <= 16 &&
 		c.GenerationRequestsPerHour >= 1 && c.GenerationRequestsPerHour <= 1000 &&
 		c.AuxiliaryRequestsPerHour >= 1 && c.AuxiliaryRequestsPerHour <= 1000 &&
+		c.PromptEnhanceCostMinor >= 0 && c.PromptEnhanceCostMinor <= 100000000 &&
 		c.PlatformAuxiliaryConcurrent >= 1 && c.PlatformAuxiliaryConcurrent <= 100 &&
 		c.PlatformAuxiliaryPerDay >= 1 && c.PlatformAuxiliaryPerDay <= 1000000 &&
 		c.SignupGiftDailyBudgetMinor >= 0 && c.SignupGiftDailyBudgetMinor <= maxCreditMinor &&
@@ -129,7 +131,7 @@ func (s *Service) publicOperationSettings(w http.ResponseWriter, r *http.Request
 		s.error(w, 503, "SETTINGS_UNAVAILABLE", "网站配置暂时不可用")
 		return
 	}
-	s.json(w, 200, map[string]any{"creditName": c.CreditName, "creditScale": creditScale, "registrationEnabled": c.RegistrationEnabled, "registrationInviteRequired": c.RegistrationInviteRequired, "signupGiftMinor": c.SignupGiftMinor, "checkinEnabled": c.CheckinEnabled && c.CheckinRewardMinor > 0, "checkinRewardMinor": c.CheckinRewardMinor, "announcement": publishedAnnouncement(c)})
+	s.json(w, 200, map[string]any{"creditName": c.CreditName, "creditScale": creditScale, "registrationEnabled": c.RegistrationEnabled, "registrationInviteRequired": c.RegistrationInviteRequired, "signupGiftMinor": c.SignupGiftMinor, "checkinEnabled": c.CheckinEnabled && c.CheckinRewardMinor > 0, "checkinRewardMinor": c.CheckinRewardMinor, "promptEnhanceCostMinor": c.PromptEnhanceCostMinor, "announcement": publishedAnnouncement(c)})
 }
 
 func (s *Service) audit(actor, action, target, detail string) {

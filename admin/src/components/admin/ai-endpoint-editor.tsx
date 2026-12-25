@@ -318,7 +318,24 @@ export function AiEndpointEditor({
                         <span>
                           <strong>支持图片识别</strong>
                           <small>
-                            确认模型支持图片输入后再勾选。图片反推需要此能力，勾选本身不会改变模型能力。
+                            确认模型支持图片输入后再勾选。图片反推与看图审图需要此能力，勾选本身不会改变模型能力。
+                          </small>
+                        </span>
+                      </label>
+                      <label className={styles.option}>
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={!!input.capabilities.agent}
+                          onCheckedChange={(checked) =>
+                            onChange({
+                              capabilities: { ...input.capabilities, agent: checked === true },
+                            })
+                          }
+                        />
+                        <span>
+                          <strong>用于对话生图 Agent</strong>
+                          <small>
+                            启用后优先作为 AI 生图对话工作台的流式规划与审图模型；建议与「支持图片识别」同时开启。
                           </small>
                         </span>
                       </label>

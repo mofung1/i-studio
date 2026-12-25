@@ -105,7 +105,7 @@ export const platformOptions = [
   ['ebay', 'eBay'],
 ] as const
 export const languageOptions = [
-  ['none', '不新增文字（保留包装文字）'],
+  ['none', '不新增文字'],
   ['zh-CN', '中文（简体）'],
   ['zh-TW', '中文（繁体）'],
   ['en', '英文'],
@@ -143,6 +143,7 @@ export const modelOptions = [
 ] as const
 export const ratioOptions = [
   ['1:1', '1:1 方图'],
+  ['2:3', '2:3 竖图'],
   ['3:4', '3:4 竖图'],
   ['4:3', '4:3 横图'],
   ['9:16', '9:16 竖屏'],

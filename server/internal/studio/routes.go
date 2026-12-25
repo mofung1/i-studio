@@ -52,6 +52,8 @@ func (s *Service) router() *gin.Engine {
 		AssetThumbnail:               s.assetThumbnail,
 		Assets:                       s.assets,
 		Capabilities:                 s.capabilities,
+		ChatSessions:                 s.chatSessions,
+		ChatSessionByID:              s.chatSessionByID,
 		ClothingPlanHandler:          s.clothingPlanHandler,
 		FormatPrompt:                 s.formatPrompt,
 		GenerationQuote:              s.generationQuote,

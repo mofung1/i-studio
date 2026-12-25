@@ -32,12 +32,14 @@
 
 .lightbox-tools {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   margin-left: auto;
 }
 
 .lightbox-tools button {
+  flex-shrink: 0;
   min-width: 32px;
   height: 32px;
   display: inline-flex;
@@ -50,11 +52,16 @@
   border: 1px solid var(--border);
   border-radius: 9px;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color 150ms ease,
     background 150ms ease,
     border-color 150ms ease;
+}
+
+.lightbox-tools button svg {
+  flex-shrink: 0;
 }
 
 .lightbox-tools button:hover:not(:disabled) {
@@ -68,19 +75,22 @@
   cursor: not-allowed;
 }
 
-.lightbox-tools button.is-active {
-  color: var(--background);
+.lightbox-tools button.is-active,
+.lightbox-tools button.is-active:hover:not(:disabled) {
+  color: var(--primary-foreground);
   background: var(--primary);
   border-color: var(--primary);
 }
 
 .lightbox-tools .lightbox-primary {
-  color: var(--background);
+  padding: 0 12px;
+  color: var(--primary-foreground);
   background: var(--primary);
   border-color: var(--primary);
 }
 
 .lightbox-tools .lightbox-primary:hover:not(:disabled) {
+  color: var(--primary-foreground);
   background: var(--primary-hover);
   border-color: var(--primary-hover);
 }

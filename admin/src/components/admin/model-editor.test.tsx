@@ -105,14 +105,38 @@ async function save() {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
   )
 }
-it('requires re-enabling mask editing after changing the active upstream model', async () => {
-  await act(async () => root.render(<Editor />))
-  const mask = Array.from(container.querySelectorAll<HTMLLabelElement>('label'))
-    .find((label) => label.textContent?.includes('支持局部修改'))!
-    .querySelector<HTMLButtonElement>('[data-slot="checkbox"]')!
-  await act(async () => mask.click())
-  await save()
-  expect(saved?.capabilities.maskEditing).toBe(true)
+it('requires re-enabling verified capabilities after changing the active upstream model', async () => {
+  function ExtendedEditor() {
+    const [editing, setEditing] = useState<AdminModel>({
+      ...model,
+      enabled: false,
+      isDefault: false,
+      capabilities: {
+        ...defaultModelCapabilities,
+        maskEditing: true,
+        transparentBackground: true,
+        upscale: true,
+        quality: 'high',
+      },
+    })
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price="1.25"
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  await act(async () => root.render(<ExtendedEditor />))
   const upstream = container.querySelector<HTMLInputElement>('input[maxlength="200"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
@@ -122,7 +146,62 @@ it('requires re-enabling mask editing after changing the active upstream model',
     upstream.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await save()
-  expect(saved?.capabilities.maskEditing).toBe(false)
+  expect(saved?.capabilities).toMatchObject({
+    referenceImages: true,
+    maskEditing: false,
+    transparentBackground: false,
+    upscale: false,
+    quality: undefined,
+  })
+  expect(saved?.capabilities.aspectRatios).toEqual(defaultModelCapabilities.aspectRatios)
+})
+it('clears verified capabilities when switching the primary binding', async () => {
+  function SwitchEditor() {
+    const [editing, setEditing] = useState<AdminModel>({
+      ...model,
+      capabilities: {
+        ...defaultModelCapabilities,
+        maskEditing: true,
+        transparentBackground: true,
+        upscale: true,
+        quality: 'high',
+      },
+      channels: [
+        { endpointId: 'official', upstreamModelId: 'official-model', enabled: true, isActive: true },
+        { endpointId: 'relay', upstreamModelId: 'relay-model', enabled: true, isActive: false },
+      ],
+    })
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price="1.25"
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  await act(async () => root.render(<SwitchEditor />))
+  await act(async () =>
+    container.querySelectorAll<HTMLButtonElement>('[data-slot="radio-group-item"]')[1]!.click(),
+  )
+  await save()
+  expect(saved?.channels[1]).toMatchObject({ endpointId: 'relay', isActive: true })
+  expect(saved?.capabilities).toMatchObject({
+    referenceImages: true,
+    maskEditing: false,
+    transparentBackground: false,
+    upscale: false,
+    quality: undefined,
+  })
+  expect(saved?.capabilities.aspectRatios).toEqual(defaultModelCapabilities.aspectRatios)
 })
 it('saves and clears the optional public usage suggestion with the model', async () => {
   await act(async () => root.render(<Editor />))
@@ -240,9 +319,11 @@ it('keeps an upstream failure on its own binding and locks saving during a test'
 })
 
 it('uses only supported aspect ratios and resolutions in public model presets', () => {
+  expect(defaultModelCapabilities.aspectRatios).toContain('2:3')
   for (const preset of publicModelPresets) {
     expect(preset.capabilities.aspectRatios.length).toBeGreaterThan(0)
     expect(preset.capabilities.resolutions.length).toBeGreaterThan(0)
+    expect(preset.capabilities.aspectRatios).toContain('2:3')
     for (const ratio of preset.capabilities.aspectRatios) {
       expect(defaultModelCapabilities.aspectRatios).toContain(ratio)
     }
@@ -321,4 +402,70 @@ it('blocks saving when price is negative, non-numeric, or exceeds two decimals',
     expect(saved).toBeUndefined()
     expect(container.textContent).toContain('每张消耗积分需为 0 到 100 万之间的数字')
   }
+})
+
+it('shows a helpful notice when preset protocol has no enabled endpoint and supports refreshing endpoints', async () => {
+  const onRefreshEndpoints = vi.fn().mockResolvedValue(undefined)
+  function NewModelEditor() {
+    const [editing, setEditing] = useState<AdminModel>({
+      ...model,
+      id: '',
+      channels: [],
+    })
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price="1.25"
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onRefreshEndpoints={onRefreshEndpoints}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  await act(async () => root.render(<NewModelEditor />))
+  await act(async () => buttons('Nano Banana 3')[0]!.click())
+  expect(container.textContent).toContain('未检测到已启用的Gemini 原生接口渠道')
+  await act(async () => buttons('刷新渠道')[0]!.click())
+  expect(onRefreshEndpoints).toHaveBeenCalledTimes(1)
+})
+
+it('shows an error when refreshing channels fails and stops the spinner', async () => {
+  const onRefreshEndpoints = vi.fn().mockRejectedValue(new Error('渠道列表读取失败'))
+  function NewModelEditor() {
+    const [editing, setEditing] = useState<AdminModel>({
+      ...model,
+      id: '',
+      channels: [],
+    })
+    return (
+      <AdminModelEditor
+        editing={editing}
+        endpoints={endpoints}
+        unit="积分"
+        price="1.25"
+        busy={false}
+        onChange={setEditing}
+        onPriceChange={() => {}}
+        onRefreshEndpoints={onRefreshEndpoints}
+        onClose={() => {}}
+        onSubmit={(event) => {
+          event.preventDefault()
+          saved = editing
+        }}
+      />
+    )
+  }
+  await act(async () => root.render(<NewModelEditor />))
+  await act(async () => buttons('刷新渠道')[0]!.click())
+  expect(onRefreshEndpoints).toHaveBeenCalledTimes(1)
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('渠道列表读取失败')
+  expect(buttons('刷新渠道')[0]!.disabled).toBe(false)
 })

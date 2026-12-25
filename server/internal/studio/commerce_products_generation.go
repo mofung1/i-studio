@@ -80,7 +80,7 @@ func (s *Service) hydrateProductGeneration(uid string, input map[string]any) err
 			return &operationError{400, "PRODUCT_PURPOSE_INVALID", "局部修改需保留原图用途，请从对应候选图片进入编辑"}
 		}
 		input["aspectRatio"] = stringValue(parentInput["aspectRatio"], "1:1")
-		input["resolution"] = stringValue(parentInput["resolution"], "2K")
+		input["resolution"] = editResolution(stringValue(input["resolution"], ""), stringValue(parentInput["resolution"], "2K"))
 	}
 	if count, exists := input["count"]; exists && (!isJSONInteger(count) || count.(float64) < 1 || count.(float64) > 4) {
 		return &operationError{400, "COUNT_INVALID", "每次生成 1–4 张商品图片"}
@@ -113,6 +113,31 @@ func (s *Service) hydrateProductGeneration(uid string, input map[string]any) err
 	input["referenceAssetIds"] = refs
 	input["prompt"] = commerceProductPrompt(p, purpose, text, parent != "")
 	return nil
+}
+
+// editResolution keeps a client's constrained edit resolution (for example the
+// frontend caps Gemini mask edits at 2K) and only lowers it to the parent's
+// resolution. The parent snapshot must not raise a capped request back to 4K.
+func editResolution(requested, parent string) string {
+	if requested == "" {
+		return parent
+	}
+	if resolutionRank(parent) > 0 && resolutionRank(requested) > resolutionRank(parent) {
+		return parent
+	}
+	return requested
+}
+
+func resolutionRank(value string) int {
+	switch value {
+	case "1K":
+		return 1
+	case "2K":
+		return 2
+	case "4K":
+		return 3
+	}
+	return 0
 }
 
 func commerceProductPrompt(p commerceProduct, purpose, instructions string, editing bool) string {

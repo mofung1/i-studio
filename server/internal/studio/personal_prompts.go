@@ -13,7 +13,7 @@ import (
 	"github.com/istudio/server/internal/idgen"
 )
 
-var presetFields = stringSet("mode", "taskType", "model", "endpointId", "aspectRatio", "resolution", "count", "style", "referenceStrength", "platform", "outputLanguage", "moduleMode", "moduleCounts", "recreateStrength", "enhancements", "clothingMode", "clothingStyle")
+var presetFields = stringSet("mode", "taskType", "model", "endpointId", "aspectRatio", "resolution", "count", "background", "imageTask", "quality", "style", "referenceStrength", "platform", "outputLanguage", "moduleMode", "moduleCounts", "recreateStrength", "enhancements", "clothingMode", "clothingStyle")
 
 func normalizePreset(config map[string]any) (map[string]any, error) {
 	for key := range config {
@@ -31,6 +31,11 @@ func normalizePreset(config map[string]any) (map[string]any, error) {
 	if input["mode"] == "general" {
 		input["prompt"] = "预设校验"
 		input["referenceAssetIds"] = []any{}
+		// Presets never store assets; supply a placeholder so native upscale
+		// validation can run without requiring a saved reference image.
+		if strings.EqualFold(strings.TrimSpace(stringValue(input["imageTask"], "")), "upscale") {
+			input["referenceAssetIds"] = []any{"preset-validation"}
+		}
 		if intValue(input["count"], 1) > 4 {
 			return nil, errors.New("通用生图预设最多 4 张")
 		}

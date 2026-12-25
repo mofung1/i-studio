@@ -114,7 +114,7 @@ export function ClothingSettings({
           <SelectContent>
             {languageOptions.map(([key, label]) => (
               <SelectItem key={key} value={key}>
-                {key === 'none' ? '不新增文字' : label}
+                {label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -165,22 +165,15 @@ export function ClothingSettings({
           onChange={(garments) => onChange({ garments })}
           labelFor={(index) => `服装 ${index + 1}`}
           emptyTitle="上传服装原图"
-          emptyHint="拖入图片，或打开素材选择器"
-          acceptedHint="JPG / PNG / WebP · 单张最多 10 MB"
+          emptyHint=""
+          acceptedHint=""
         />
-        {!recipeTitle && (
-          <p className="clothing-field-help">
-            {value.mode === 'product'
-              ? '上传同一件服装的不同角度，建议包含正面、背面与细节。'
-              : '上传同套搭配中的服装，模特将穿着这套搭配。'}
-          </p>
-        )}
       </fieldset>
       {recipeTitle && generationSettings}
       <SettingsGroup>
         {recipeTitle && <summary className="recipe-settings-summary">调整套图设置</summary>}
         {!recipeTitle && value.mode === 'model' && (
-          <>
+          <div className="commerce-upload-pair">
             <fieldset className="form-section config-card config-card-assets composer-media">
               <div className="field-heading">
                 <legend>模特照片</legend>
@@ -192,11 +185,10 @@ export function ClothingSettings({
                 max={1}
                 onChange={(models) => onChange({ models })}
                 labelFor={() => '模特'}
-                emptyTitle="上传模特照片"
-                emptyHint="用于保持人物身份与体型"
-                acceptedHint="JPG / PNG / WebP"
+                emptyTitle="上传模特"
+                emptyHint=""
+                acceptedHint=""
               />
-              <p className="clothing-field-help">建议上传人物清晰、身体完整的照片。</p>
             </fieldset>
             <fieldset className="form-section config-card config-card-assets composer-media">
               <div className="field-heading">
@@ -209,12 +201,12 @@ export function ClothingSettings({
                 max={1}
                 onChange={(scenes) => onChange({ scenes })}
                 labelFor={() => '场景'}
-                emptyTitle="上传场景参考"
-                emptyHint="留空按拍摄风格安排背景"
-                acceptedHint="只作为背景参考"
+                emptyTitle="上传场景"
+                emptyHint=""
+                acceptedHint=""
               />
             </fieldset>
-          </>
+          </div>
         )}
         {!recipeTitle && generationSettings}
         {recipeTitle ? (
@@ -246,7 +238,7 @@ export function ClothingSettings({
               <span>预计 {expectedCount} 张</span>
             </div>
             <div className="clothing-module-list">
-              {clothingProductModules.map(([key, label, hint]) => (
+              {clothingProductModules.map(([key, label]) => (
                 <div
                   className={`clothing-module${value.counts[key] ? ' is-selected' : ''}`}
                   key={key}
@@ -260,7 +252,6 @@ export function ClothingSettings({
                     />
                     <span>
                       <strong>{label}</strong>
-                      <small>{hint}</small>
                     </span>
                   </label>
                   <input
@@ -282,21 +273,19 @@ export function ClothingSettings({
             )}
           </fieldset>
         ) : null}
-        <fieldset className="form-section config-card">
+        <fieldset className="form-section config-card clothing-requirements-card">
           <div className="field-heading">
-            <legend>拍摄要求</legend>
+            <legend>拍摄要求（可选）</legend>
           </div>
-          <label className="clothing-requirements-label" htmlFor="clothing-requirements">
-            补充需求（可选）
-          </label>
           <textarea
             id="clothing-requirements"
+            aria-label="拍摄要求"
             className="clothing-requirements"
             maxLength={2000}
-            rows={4}
+            rows={3}
             value={value.requirements}
             onChange={(event) => onChange({ requirements: event.target.value })}
-            placeholder="例如：突出领口与袖口工艺、柔和自然光。面料成分与尺码请填写真实资料。"
+            placeholder="例如：突出领口细节、柔和自然光"
           />
         </fieldset>
       </SettingsGroup>

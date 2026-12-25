@@ -43,6 +43,8 @@ export function AdminOperationsForm({
   checkinBudget,
   onCheckinRewardChange,
   onCheckinBudgetChange,
+  promptEnhanceCost,
+  onPromptEnhanceCostChange,
   creditAlert,
   onGiftBudgetChange,
   onCreditAlertChange,
@@ -59,6 +61,8 @@ export function AdminOperationsForm({
   checkinBudget: string;
   onCheckinRewardChange: (value: string) => void;
   onCheckinBudgetChange: (value: string) => void;
+  promptEnhanceCost?: string;
+  onPromptEnhanceCostChange?: (value: string) => void;
   creditAlert?: string;
   onGiftBudgetChange?: (value: string) => void;
   onCreditAlertChange?: (value: string) => void;
@@ -386,11 +390,31 @@ export function AdminOperationsForm({
                       id={`${formId}-auxiliary-help`}
                       className={styles.fieldHelp}
                     >
-                      提示词优化、图片反推、商品与服装分析共用上限，站内费用为 0 积分。
+                      提示词优化、图片反推、商品与服装分析共用上限；除 AI 提示词优化外站内费用为 0 积分。
                     </small>
                   )}
                 </Field>
               ))}
+              <Field>
+                <FieldLabel className="settings-field">
+                  <span>AI 优化单次消耗（{ops.creditName}）</span>
+                  <Input
+                    required
+                    inputMode="decimal"
+                    value={promptEnhanceCost ?? "1"}
+                    aria-describedby={`${formId}-prompt-enhance-cost-help`}
+                    onChange={(event) =>
+                      onPromptEnhanceCostChange?.(event.target.value)
+                    }
+                  />
+                </FieldLabel>
+                <small
+                  id={`${formId}-prompt-enhance-cost-help`}
+                  className={styles.fieldHelp}
+                >
+                  0 为免费，最多两位小数；AI 优化未返回结果时自动全额退回。
+                </small>
+              </Field>
             </FieldGroup>
           </FieldSet>
         </TabsContent>

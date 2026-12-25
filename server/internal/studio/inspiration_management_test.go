@@ -219,7 +219,7 @@ func TestInspirationManagementCategorySearchCombinesFiltersAndPagination(t *test
 		ids   []string
 	}{
 		{"categoryQuery=服装", []string{"coat-enabled"}},
-		{"includeDisabled=true&categoryQuery=服装", []string{"coat-enabled", "coat-disabled", "shirt-disabled"}},
+		{"includeDisabled=true&categoryQuery=服装", []string{"shirt-disabled", "coat-disabled", "coat-enabled"}},
 		{"includeDisabled=true&categoryQuery=服装&status=disabled&q=蓝色", []string{"coat-disabled"}},
 		{"includeDisabled=true&categoryQuery=服装&pageSize=1&page=2", []string{"coat-disabled"}},
 		{"includeDisabled=true&category=服装摄影&categoryQuery=设计", nil},
@@ -233,6 +233,28 @@ func TestInspirationManagementCategorySearchCombinesFiltersAndPagination(t *test
 			if row.ID != test.ids[index] {
 				t.Fatalf("%s: unexpected row %q", test.query, row.ID)
 			}
+		}
+	}
+}
+
+func TestInspirationPromptsOrderNewestFirst(t *testing.T) {
+	s := testSiteServer(t)
+	s.db = isolatedTestDatabase(t)
+	if _, err := s.db.Exec(`INSERT INTO inspiration_prompts(id,title,category,prompt,enabled,sort_order,created_at) VALUES
+		('older-high-sort','较早高排序','摄影','内容',true,999,'2026-10-25T10:00:00Z'),
+		('batch-low-sort','同批低排序','摄影','内容',true,10,'2026-12-25T10:00:00Z'),
+		('batch-high-sort','同批高排序','摄影','内容',true,20,'2026-12-25T10:00:00Z'),
+		('newest-zero-sort','最新一条','摄影','内容',true,0,'2026-12-25T12:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	rows := readInspirationList(t, inspirationRequest(t, s, "GET", "/v1/inspiration/prompts", nil, ""))
+	want := []string{"newest-zero-sort", "batch-high-sort", "batch-low-sort", "older-high-sort"}
+	if len(rows) != len(want) {
+		t.Fatalf("got %d rows, want %d", len(rows), len(want))
+	}
+	for i, id := range want {
+		if rows[i].ID != id {
+			t.Fatalf("row %d: got %q, want %q", i, rows[i].ID, id)
 		}
 	}
 }

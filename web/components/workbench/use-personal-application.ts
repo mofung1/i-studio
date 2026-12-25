@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react'
 
-import type { CommerceTaskType, GenerationModel } from '@/lib/contracts'
+import type {
+  CommerceTaskType,
+  GenerationModel,
+  ImageBackground,
+  ImageQuality,
+  ImageTask,
+} from '@/lib/contracts'
 import type { PublicImageModel } from '@/lib/generation-models'
 import {
   resolvePresetEndpoint,
@@ -40,6 +46,9 @@ interface UsePersonalApplicationOptions {
   moduleCounts: Record<string, number>
   recreateStrength: 'style' | 'high'
   enhancements: string[]
+  background: ImageBackground
+  imageTask: ImageTask
+  quality: ImageQuality
   prompt: string
   requirements: string
   // 应用预设
@@ -58,6 +67,9 @@ interface UsePersonalApplicationOptions {
   setModuleCounts: (counts: Record<string, number>) => void
   setRecreateStrength: (strength: 'style' | 'high') => void
   setEnhancements: (enhancements: string[]) => void
+  setBackground: (background: ImageBackground) => void
+  setImageTask: (imageTask: ImageTask) => void
+  setQuality: (quality: ImageQuality) => void
   setConfigCollapsed: (collapsed: boolean) => void
   setInspirationTemplate: (template: null) => void
   draft: DraftWriter
@@ -91,6 +103,9 @@ export function usePersonalApplication({
   moduleCounts,
   recreateStrength,
   enhancements,
+  background,
+  imageTask,
+  quality,
   prompt,
   requirements,
   setPrompt,
@@ -108,6 +123,9 @@ export function usePersonalApplication({
   setModuleCounts,
   setRecreateStrength,
   setEnhancements,
+  setBackground,
+  setImageTask,
+  setQuality,
   setConfigCollapsed,
   setInspirationTemplate,
   draft,
@@ -124,6 +142,9 @@ export function usePersonalApplication({
       aspectRatio,
       resolution,
       count: expectedCount,
+      background,
+      imageTask,
+      quality,
     }
     if (mode === 'general') return { ...base, style, referenceStrength } as CreationPreset
     return {
@@ -167,6 +188,11 @@ export function usePersonalApplication({
       setModel(endpoint.model)
       setAspectRatio(config.aspectRatio)
       setResolution(config.resolution)
+      // Older presets omit these fields; only fall back to defaults when the
+      // preset does not explicitly record them.
+      setBackground(config.background ?? 'auto')
+      setImageTask(config.imageTask ?? 'generate')
+      setQuality(config.quality ?? 'auto')
       if (mode === 'general') {
         setCount(config.count)
         setStyle(config.style ?? 'unspecified')

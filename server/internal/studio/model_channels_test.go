@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -293,6 +294,70 @@ func TestFrozenChannelRequiredForDynamicProvider(t *testing.T) {
 	s := testAIStore(t)
 	if _, err := (&dynamicImageProvider{server: s}).Submit(context.Background(), map[string]any{"endpointId": "anything"}); err == nil {
 		t.Fatal("execution resolved a live channel")
+	}
+}
+
+func TestActiveEndpointProtocolChangeRejected(t *testing.T) {
+	caps := defaultModelCapabilities()
+	caps.MaskEditing = true
+	caps.TransparentBackground = true
+	caps.Upscale = true
+	caps.Quality = "high"
+	s, model, endpointID := geminiModelTestServer(t, caps)
+	before, err := s.publicModels(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before) != 1 || !before[0].Capabilities.Upscale || !before[0].Capabilities.MaskEditing {
+		t.Fatalf("unexpected public model capabilities: %#v", before)
+	}
+	current, err := s.ai.resolve("image", endpointID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := testEndpointInput("image", "openai_chat")
+	changed.APIKey = ""
+	changed.UpdatedAt = &current.UpdatedAt
+	if _, err := s.ai.save(endpointID, changed); err == nil {
+		t.Fatal("active endpoint protocol change accepted")
+	}
+	raw, _ := json.Marshal(changed)
+	token := s.testAdminToken(domain.User{ID: "operator"})
+	w := operationRequest(s, "PUT", "/v1/admin/ai-endpoints/"+endpointID, string(raw), token, s.router().ServeHTTP)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "主渠道") {
+		t.Fatalf("active endpoint protocol change API response: %d %s", w.Code, w.Body.String())
+	}
+	afterEndpoint, err := s.ai.resolve("image", endpointID, "")
+	if err != nil || afterEndpoint.Protocol != "gemini_native" {
+		t.Fatalf("endpoint protocol changed: %#v err=%v", afterEndpoint, err)
+	}
+	after, err := s.publicModels(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("public catalog changed after rejected protocol edit: %#v vs %#v", before, after)
+	}
+	if _, err := s.db.Exec("UPDATE ai_endpoints SET protocol='openai_chat' WHERE id=$1", endpointID); err == nil {
+		t.Fatal("database trigger allowed active endpoint protocol change")
+	}
+	same := testEndpointInput("image", "gemini_native")
+	same.APIKey = ""
+	same.Name = "Renamed endpoint"
+	same.UpdatedAt = &afterEndpoint.UpdatedAt
+	if _, err := s.ai.save(endpointID, same); err != nil {
+		t.Fatalf("unchanged protocol save rejected: %v", err)
+	}
+	if _, err := s.db.Exec("UPDATE public_model_channels SET is_active=false WHERE public_model_id=$1", model); err != nil {
+		t.Fatal(err)
+	}
+	current, err = s.ai.resolve("image", endpointID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed.UpdatedAt = &current.UpdatedAt
+	if _, err := s.ai.save(endpointID, changed); err != nil {
+		t.Fatalf("protocol change with inactive bindings rejected: %v", err)
 	}
 }
 

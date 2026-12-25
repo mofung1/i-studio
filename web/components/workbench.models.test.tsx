@@ -806,3 +806,110 @@ it('reports a failed model request instead of silently presenting an empty selec
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('模型服务暂不可用')
   expect(container.textContent).not.toContain('正在计算费用')
 })
+
+const restoredExtendedDraft = {
+  prompt: '恢复的描述',
+  requirements: '',
+  productFiles: [],
+  referenceFiles: [],
+  count: 1,
+  model: 'A',
+  endpointId: 'a',
+  aspectRatio: '1:1',
+  resolution: '2K',
+  style: 'unspecified',
+  referenceStrength: 'medium',
+  platform: 'smart',
+  outputLanguage: 'none',
+  moduleMode: 'smart',
+  moduleCounts: {},
+  recreateStrength: 'style',
+  enhancements: [],
+  background: 'transparent',
+  imageTask: 'generate',
+  quality: 'high',
+  inspirationTemplate: null,
+}
+
+it.each([
+  ['legacy capabilities', 'legacy'],
+  ['catalog failure', 'failure'],
+] as const)(
+  'preserves restored extended settings when the catalog has %s',
+  async (_label, scenario) => {
+    vi.mocked(readCreationDraft).mockImplementation(async (_owner, _context, parse) => ({
+      version: 1,
+      source: '{}',
+      savedAt: 1,
+      value: parse(restoredExtendedDraft),
+    }))
+    fetcher.mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname
+      if (path.endsWith('/capabilities')) {
+        if (scenario === 'failure')
+          return new Response(JSON.stringify({ message: '模型服务暂不可用' }), { status: 503 })
+        return Response.json({
+          aiEnabled: true,
+          imageEndpoints: [{ id: 'a', name: '模型 A', model: 'A', isDefault: true }],
+        })
+      }
+      if (path.endsWith('/quote')) return quoteResponse()
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    await act(async () =>
+      root.render(<Workbench initialMode="general" initialTask="product-main" />),
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700)
+    })
+    const writes = vi.mocked(writeCreationDraft).mock.calls
+    expect(writes.length).toBeGreaterThan(0)
+    expect(writes.at(-1)![2]).toMatchObject({
+      background: 'transparent',
+      imageTask: 'generate',
+      quality: 'high',
+    })
+  },
+)
+
+it('resets restored extended settings only when the model explicitly does not support them', async () => {
+  vi.mocked(readCreationDraft).mockImplementation(async (_owner, _context, parse) => ({
+    version: 1,
+    source: '{}',
+    savedAt: 1,
+    value: parse(restoredExtendedDraft),
+  }))
+  fetcher.mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/capabilities'))
+      return Response.json({
+        aiEnabled: true,
+        imageEndpoints: [
+          {
+            id: 'a',
+            name: '模型 A',
+            model: 'A',
+            isDefault: true,
+            capabilities: {
+              referenceImages: true,
+              aspectRatios: ['1:1'],
+              resolutions: ['2K'],
+            },
+          },
+        ],
+      })
+    if (path.endsWith('/quote')) return quoteResponse()
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  await act(async () => root.render(<Workbench initialMode="general" initialTask="product-main" />))
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(700)
+  })
+  const writes = vi.mocked(writeCreationDraft).mock.calls
+  expect(writes.length).toBeGreaterThan(0)
+  expect(writes.at(-1)![2]).toMatchObject({
+    background: 'auto',
+    imageTask: 'generate',
+    quality: 'auto',
+  })
+})

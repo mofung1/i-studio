@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 type modelCapabilities struct {
@@ -15,10 +14,13 @@ type modelCapabilities struct {
 	Quality               string   `json:"quality,omitempty"`
 	AspectRatios          []string `json:"aspectRatios"`
 	Resolutions           []string `json:"resolutions"`
+	// MaskEditResolutions is derived on public reads from the active channel
+	// protocol and must never be persisted back to public_models.capabilities.
+	MaskEditResolutions []string `json:"maskEditResolutions,omitempty"`
 }
 
 func defaultModelCapabilities() modelCapabilities {
-	return modelCapabilities{ReferenceImages: true, AspectRatios: []string{"1:1", "3:4", "4:3", "9:16", "16:9"}, Resolutions: []string{"1K", "2K", "4K"}}
+	return modelCapabilities{ReferenceImages: true, AspectRatios: []string{"1:1", "2:3", "3:4", "4:3", "9:16", "16:9"}, Resolutions: []string{"1K", "2K", "4K"}}
 }
 
 type modelChannel struct {
@@ -64,23 +66,73 @@ func (s *Service) publicModels(onlyAvailable bool) ([]publicModel, error) {
 }
 func queryPublicModels(db modelQueryer, onlyAvailable bool) ([]publicModel, error) {
 	models := []publicModel{}
-	query := "SELECT " + publicModelColumns + " FROM public_models m"
+	// The active binding is unique in normal operation. If legacy or manually
+	// edited data ever exposes multiple active channels with mixed protocols,
+	// any active Gemini native channel applies the conservative 2K mask cap.
+	query := `SELECT m.id,m.name,m.usage_hint,m.price_minor,m.enabled,m.is_default,m.version,m.capabilities,
+ EXISTS(SELECT 1 FROM public_model_channels c JOIN ai_endpoints e ON e.id=c.endpoint_id WHERE c.public_model_id=m.id AND c.is_active AND c.enabled AND e.enabled AND e.purpose='image' AND e.protocol='gemini_native')
+ FROM public_models m`
 	if onlyAvailable {
-		query += " WHERE enabled AND EXISTS(SELECT 1 FROM public_model_channels c JOIN ai_endpoints e ON e.id=c.endpoint_id WHERE c.public_model_id=m.id AND c.is_active AND c.enabled AND e.enabled AND e.purpose='image')"
+		query += " WHERE m.enabled AND EXISTS(SELECT 1 FROM public_model_channels c JOIN ai_endpoints e ON e.id=c.endpoint_id WHERE c.public_model_id=m.id AND c.is_active AND c.enabled AND e.enabled AND e.purpose='image')"
 	}
-	rows, err := db.Query(query + " ORDER BY is_default DESC,created_at,id")
+	rows, err := db.Query(query + " ORDER BY m.is_default DESC,m.created_at,m.id")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		m, err := scanPublicModel(rows)
-		if err != nil {
+		var m publicModel
+		var raw []byte
+		var geminiNativeActive bool
+		if err := rows.Scan(&m.ID, &m.Name, &m.UsageHint, &m.PriceMinor, &m.Enabled, &m.IsDefault, &m.Version, &raw, &geminiNativeActive); err != nil {
 			return nil, err
 		}
+		if err := json.Unmarshal(raw, &m.Capabilities); err != nil {
+			return nil, err
+		}
+		m.Capabilities = normalizePublicCapabilities(m.Capabilities, geminiNativeActive)
 		models = append(models, m)
 	}
 	return models, rows.Err()
+}
+
+// Public catalogs must not advertise mask editing that mask validation would
+// reject. Only Gemini native mask editing is capped at 2K; OpenAI Images 4K
+// mask models remain valid and must keep their full resolution list. Legacy
+// rows could predate the requirement, so normalize them on read even if the
+// data migration has not run yet.
+func normalizePublicCapabilities(c modelCapabilities, geminiNativeActive bool) modelCapabilities {
+	c.MaskEditResolutions = nil
+	if c.MaskEditing && geminiNativeActive && !supportsMaskEditingResolutions(c.Resolutions) {
+		c.MaskEditing = false
+	}
+	if c.MaskEditing {
+		if geminiNativeActive {
+			c.MaskEditResolutions = geminiMaskEditResolutions(c.Resolutions)
+		} else {
+			c.MaskEditResolutions = append([]string(nil), c.Resolutions...)
+		}
+	}
+	return c
+}
+
+func geminiMaskEditResolutions(resolutions []string) []string {
+	capped := make([]string, 0, len(resolutions))
+	for _, v := range resolutions {
+		if v != "4K" {
+			capped = append(capped, v)
+		}
+	}
+	return capped
+}
+
+func supportsMaskEditingResolutions(resolutions []string) bool {
+	for _, v := range resolutions {
+		if v == "1K" || v == "2K" {
+			return true
+		}
+	}
+	return false
 }
 func (s *Service) resolvePublicModel(id, name string) (publicModel, error) {
 	if s.db == nil {
@@ -119,11 +171,22 @@ func validateModelParameters(c modelCapabilities, input map[string]any) error {
 	if stringValue(input["maskAssetId"], "") != "" && !c.MaskEditing {
 		return fmt.Errorf("当前模型未启用局部修改，请选择已验证支持遮罩编辑的模型")
 	}
-	if strings.EqualFold(stringValue(input["background"], ""), "transparent") && !c.TransparentBackground {
+	if normalizedChoice(input, "background") != "" && !c.TransparentBackground {
 		return fmt.Errorf("当前模型未启用透明背景，请选择支持透明底的模型")
 	}
-	if strings.EqualFold(stringValue(input["imageTask"], ""), "upscale") && !c.Upscale {
-		return fmt.Errorf("当前模型未启用原生高清放大，请选择支持高清放大的模型")
+	if normalizedChoice(input, "imageTask") == "upscale" {
+		if !c.Upscale {
+			return fmt.Errorf("当前模型未启用原生高清放大，请选择支持高清放大的模型")
+		}
+		if !c.ReferenceImages {
+			return fmt.Errorf("当前模型不支持参考图片")
+		}
+		if err := validateUpscaleInput(input); err != nil {
+			return err
+		}
+	}
+	if normalizedChoice(input, "quality") != "" && c.Quality != "low" && c.Quality != "medium" && c.Quality != "high" {
+		return fmt.Errorf("当前模型未启用画质档位，请选择支持画质设置的模型")
 	}
 	contains := func(values []string, value string) bool {
 		for _, v := range values {
@@ -143,7 +206,7 @@ func validateModelParameters(c modelCapabilities, input map[string]any) error {
 }
 
 func hasInputImages(input map[string]any) bool {
-	if stringValue(input["modelAssetId"], "") != "" || stringValue(input["sceneAssetId"], "") != "" {
+	if stringValue(input["taskType"], "") == "clothing-set" && (stringValue(input["modelAssetId"], "") != "" || stringValue(input["sceneAssetId"], "") != "") {
 		return true
 	}
 	for _, key := range []string{"referenceAssetIds", "productAssetIds"} {

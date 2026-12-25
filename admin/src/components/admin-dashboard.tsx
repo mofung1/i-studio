@@ -27,7 +27,7 @@ import type {
 import { generationKindLabels } from '@/lib/generation-traces'
 import type { AdminSorting, AdminSortProps, AdminTableToolbarProps } from './admin/data-table'
 import { AdminUserTable } from './admin/user-table'
-import { adminRequest as request } from '@/lib/admin'
+import { adminRequest as request, duplicateAdminModel } from '@/lib/admin'
 import { AdminOverview } from './admin/overview'
 import { AdminModelList } from './admin/model-list'
 import { AdminTaskTable } from './admin/task-table'
@@ -70,6 +70,7 @@ export function AdminDashboard({
   const [giftBudget, setGiftBudget] = useState('1000')
   const [checkinReward, setCheckinReward] = useState('0')
   const [checkinBudget, setCheckinBudget] = useState('1000')
+  const [promptEnhanceCost, setPromptEnhanceCost] = useState('1')
   const [creditAlert, setCreditAlert] = useState('1000')
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -135,6 +136,7 @@ export function AdminDashboard({
         setGiftBudget(String((settings.signupGiftDailyBudgetMinor ?? 100000) / 100))
         setCheckinReward(String((settings.checkinRewardMinor ?? 0) / 100))
         setCheckinBudget(String((settings.checkinDailyBudgetMinor ?? 100000) / 100))
+        setPromptEnhanceCost(String((settings.promptEnhanceCostMinor ?? 100) / 100))
         setCreditAlert(String((settings.dailyCreditAlertMinor ?? 100000) / 100))
       }
     }
@@ -238,7 +240,7 @@ export function AdminDashboard({
         channels: [],
         capabilities: {
           referenceImages: true,
-          aspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
+          aspectRatios: ['1:1', '2:3', '3:4', '4:3', '9:16', '16:9'],
           resolutions: ['1K', '2K', '4K'],
         },
         priceMinor: 0,
@@ -247,6 +249,13 @@ export function AdminDashboard({
       },
     )
     setPrice(String((model?.priceMinor ?? 0) / 100))
+  }
+  function duplicateModel(model: Model) {
+    edit(duplicateAdminModel(model, endpoints))
+  }
+  async function refreshImageEndpoints() {
+    const services = await request<{ endpoints: AIEndpoint[] }>('ai-endpoints')
+    setEndpoints(services.endpoints.filter((item) => item.purpose === 'image'))
   }
   async function saveModel(event: FormEvent) {
     event.preventDefault()
@@ -277,7 +286,8 @@ export function AdminDashboard({
     const budget = parseCredits(giftBudget),
       alert = parseCredits(creditAlert)
     const reward = parseCredits(checkinReward),
-      dailyCheckinBudget = parseCredits(checkinBudget)
+      dailyCheckinBudget = parseCredits(checkinBudget),
+      enhanceCost = parseCredits(promptEnhanceCost)
     if (
       reward === null ||
       dailyCheckinBudget === null ||
@@ -286,6 +296,10 @@ export function AdminDashboard({
       dailyCheckinBudget < 0
     ) {
       setError('签到奖励和预算需为有效非负数量，最多两位小数；单次奖励不超过 100 万')
+      return
+    }
+    if (enhanceCost === null || enhanceCost < 0 || enhanceCost > 100000000) {
+      setError('AI 优化单次消耗需为有效非负数量，最多两位小数；单次不超过 100 万')
       return
     }
     if (budget === null || alert === null || budget < 0 || alert < 0) {
@@ -299,6 +313,7 @@ export function AdminDashboard({
         signupGiftDailyBudgetMinor: budget,
         checkinRewardMinor: reward,
         checkinDailyBudgetMinor: dailyCheckinBudget,
+        promptEnhanceCostMinor: enhanceCost,
         dailyCreditAlertMinor: alert,
       }),
     )
@@ -446,6 +461,7 @@ export function AdminDashboard({
                 endpoints={endpoints}
                 unit={unit}
                 onEdit={edit}
+                onDuplicate={duplicateModel}
               />
             )}
             {view === 'users' && (
@@ -497,6 +513,8 @@ export function AdminDashboard({
                 checkinBudget={checkinBudget}
                 onCheckinRewardChange={setCheckinReward}
                 onCheckinBudgetChange={setCheckinBudget}
+                promptEnhanceCost={promptEnhanceCost}
+                onPromptEnhanceCostChange={setPromptEnhanceCost}
                 creditAlert={creditAlert}
                 onGiftBudgetChange={setGiftBudget}
                 onCreditAlertChange={setCreditAlert}
@@ -566,6 +584,7 @@ export function AdminDashboard({
             busy={busy}
             onChange={setEditing}
             onPriceChange={setPrice}
+            onRefreshEndpoints={refreshImageEndpoints}
             onClose={() => setEditing(null)}
             onSubmit={saveModel}
           />

@@ -398,7 +398,7 @@ describe('task progress in the asset library', () => {
     return { batch, unexpected }
   }
 
-  it('shows a selected task and its delivered images in the wide preview', async () => {
+  it('opens the task parameter modal instead of a side preview panel on wide viewports', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     serveTasks([
       {
@@ -407,19 +407,11 @@ describe('task progress in the asset library', () => {
       },
     ])
     await showTasks()
-    await act(async () => container.querySelector<HTMLButtonElement>('.asset-task-select')!.click())
-    const panel = container.querySelector('aside[aria-labelledby="asset-task-preview-title"]')!
-    expect(panel.textContent).toContain('玻璃温室')
-    const delivered = panel.querySelector('[aria-label="交付图片"]')!
-    expect(delivered.querySelectorAll('button')).toHaveLength(2)
-    await act(async () => button('查看 生成结果 2', delivered).click())
-    const viewer = document.querySelector(
-      '[role="dialog"][aria-label="玻璃温室 · 生成结果 2查看器"]',
-    )!
-    expect(viewer.querySelector('img')?.getAttribute('src')).toBe('/v1/assets/second/content')
+    expect(container.querySelector('aside[aria-labelledby="asset-task-preview-title"]')).toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('article .asset-cover-open')!.click())
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('载入配置继续创作')
     await escape()
-    await act(async () => button('查看配置', panel).click())
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('载入配置继续创作')
   })
 
   it('refreshes only active tasks in one request, merges by ID and stops at terminal states', async () => {

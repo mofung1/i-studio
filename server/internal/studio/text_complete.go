@@ -162,6 +162,8 @@ func textCompleteError(err error) (int, string, string) {
 		switch {
 		case upstream.status == http.StatusTooManyRequests:
 			return http.StatusTooManyRequests, "TEXT_COMPLETE_BUSY", "AI 服务繁忙或额度不足，请稍后重试，或在设置中检查服务额度"
+		case upstream.status == http.StatusPaymentRequired:
+			return http.StatusPaymentRequired, "TEXT_COMPLETE_QUOTA_EXHAUSTED", "文本 AI 服务余额或额度不足，请在后台检查对应渠道账户余额"
 		case upstream.status == http.StatusUnauthorized || upstream.status == http.StatusForbidden:
 			return http.StatusServiceUnavailable, "TEXT_AI_AUTH_FAILED", "文本 AI 服务授权失败，请在设置中检查 API 密钥和模型权限"
 		case upstream.kind == "length":
